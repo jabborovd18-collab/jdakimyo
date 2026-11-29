@@ -121,6 +121,16 @@ const nextConfig = {
         ],
       },
       {
+        // Yashirin ichki nazorat sahifasi — yo'lni robots.txt da oshkor qilmasdan
+        // HTTP sarlavha orqali barcha qidiruv robotlariga indekslashni taqiqlaymiz.
+        source: '/nazorat/:path*',
+        headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }],
+      },
+      {
+        source: '/api/nazorat/:path*',
+        headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }],
+      },
+      {
         // *.vercel.app — SAYTNING UCHINCHI NUSXASI.
         //
         // `jdakimyo.vercel.app` production domeni ham xuddi shu 700

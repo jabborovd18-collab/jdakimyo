@@ -1,0 +1,429 @@
+{
+ "nomi": "Kimyo 0 dan — 1-chorak yakuniy nazorati",
+ "savollar_soni": 30,
+ "otish_chegarasi_foiz": 67,
+ "eslatma": "variantlar[togri] — to'g'ri javob; saytda savollar va variantlar aralashtiriladi, to'g'ri javob brauzerga yuborilmaydi",
+ "savollar": [
+  {
+   "id": "ch1_01",
+   "mavzu_raqami": 1,
+   "mavzu": "Modda va uning xossalari",
+   "savol": "Quyidagilardan qaysi biri jism emas, modda?",
+   "variantlar": [
+    "mis",
+    "mis sim",
+    "mis qozon",
+    "mis tanga"
+   ],
+   "togri": 0,
+   "izoh": "Mis — modda; sim, qozon va tanga undan yasalgan jismlar."
+  },
+  {
+   "id": "ch1_02",
+   "mavzu_raqami": 1,
+   "mavzu": "Modda va uning xossalari",
+   "savol": "Qaysi belgi moddaning emas, jismning xossasi?",
+   "variantlar": [
+    "shakli va o‘lchami",
+    "rangi",
+    "zichligi",
+    "qaynash harorati"
+   ],
+   "togri": 0,
+   "izoh": "Shakl va o‘lcham jismga xos; bitta moddadan har xil shakldagi jismlar yasaladi."
+  },
+  {
+   "id": "ch1_03",
+   "mavzu_raqami": 2,
+   "mavzu": "Fizik va kimyoviy hodisalar",
+   "savol": "Kimyoviy hodisaning asosiy belgisi qaysi?",
+   "variantlar": [
+    "yangi modda hosil bo‘ladi",
+    "moddaning shakli o‘zgaradi",
+    "moddaning agregat holati o‘zgaradi",
+    "modda maydalanadi"
+   ],
+   "togri": 0,
+   "izoh": "Kimyoviy hodisada bir modda boshqa moddaga aylanadi."
+  },
+  {
+   "id": "ch1_04",
+   "mavzu_raqami": 2,
+   "mavzu": "Fizik va kimyoviy hodisalar",
+   "savol": "Qaysi jarayon kimyoviy hodisa?",
+   "variantlar": [
+    "sutning achishi",
+    "muzning erishi",
+    "shakarning suvda erishi",
+    "spirtning bug‘lanishi"
+   ],
+   "togri": 0,
+   "izoh": "Achiganda yangi moddalar hosil bo‘ladi; qolganlarida modda o‘zgarmaydi."
+  },
+  {
+   "id": "ch1_05",
+   "mavzu_raqami": 3,
+   "mavzu": "Atom tuzilishi",
+   "savol": "Atom yadrosi qaysi zarrachalardan tuzilgan?",
+   "variantlar": [
+    "protonlar va neytronlar",
+    "protonlar va elektronlar",
+    "neytronlar va elektronlar",
+    "faqat elektronlar"
+   ],
+   "togri": 0,
+   "izoh": "Elektronlar yadro atrofida harakatlanadi, yadroda emas."
+  },
+  {
+   "id": "ch1_06",
+   "mavzu_raqami": 3,
+   "mavzu": "Atom tuzilishi",
+   "savol": "Nega atom umuman zaryadsiz (neytral)?",
+   "variantlar": [
+    "protonlar soni elektronlar soniga teng",
+    "protonlar soni neytronlar soniga teng",
+    "yadroda faqat neytronlar bor",
+    "elektronlar yadro ichida joylashgan"
+   ],
+   "togri": 0,
+   "izoh": "Har bir proton (+) zaryadini bitta elektron (−) zaryadi muvozanatlaydi."
+  },
+  {
+   "id": "ch1_07",
+   "mavzu_raqami": 4,
+   "mavzu": "Kimyoviy element va uning belgisi",
+   "savol": "Kimyoviy element nima?",
+   "variantlar": [
+    "protonlar soni bir xil bo‘lgan atomlar turi",
+    "massasi bir xil bo‘lgan atomlar",
+    "bitta moddaning molekulalari",
+    "neytronlar soni bir xil bo‘lgan atomlar"
+   ],
+   "togri": 0,
+   "izoh": "Elementni yadrodagi protonlar soni belgilaydi."
+  },
+  {
+   "id": "ch1_08",
+   "mavzu_raqami": 4,
+   "mavzu": "Kimyoviy element va uning belgisi",
+   "savol": "Qaysi belgi va nom juftligi to‘g‘ri?",
+   "variantlar": [
+    "Na — natriy",
+    "S — kremniy",
+    "K — kalsiy",
+    "Cu — kobalt"
+   ],
+   "togri": 0,
+   "izoh": "S — oltingugurt, K — kaliy, Cu — mis."
+  },
+  {
+   "id": "ch1_09",
+   "mavzu_raqami": 5,
+   "mavzu": "Davriy jadval",
+   "savol": "Elementning tartib raqami nimani bildiradi?",
+   "variantlar": [
+    "atomdagi protonlar sonini",
+    "atomdagi neytronlar sonini",
+    "nisbiy atom massasini",
+    "elementning valentligini"
+   ],
+   "togri": 0,
+   "izoh": "Tartib raqami = yadro zaryadi = protonlar soni."
+  },
+  {
+   "id": "ch1_10",
+   "mavzu_raqami": 5,
+   "mavzu": "Davriy jadval",
+   "savol": "Bitta guruhning bosh guruhchasidagi elementlar uchun qaysi fikr to‘g‘ri?",
+   "variantlar": [
+    "kimyoviy xossalari o‘xshash",
+    "nisbiy atom massalari bir xil",
+    "protonlari soni bir xil",
+    "hammasi metallmas"
+   ],
+   "togri": 0,
+   "izoh": "Masalan, Li, Na, K — o‘xshash faol metallar."
+  },
+  {
+   "id": "ch1_11",
+   "mavzu_raqami": 6,
+   "mavzu": "Oddiy va murakkab moddalar. Molekula",
+   "savol": "Qaysi qatorda faqat murakkab moddalar berilgan?",
+   "variantlar": [
+    "H₂O, CO₂, NaCl",
+    "O₂, H₂O, Fe",
+    "N₂, O₃, S",
+    "Cu, CO₂, H₂"
+   ],
+   "togri": 0,
+   "izoh": "Murakkab modda ikki yoki undan ortiq element atomlaridan tuzilgan."
+  },
+  {
+   "id": "ch1_12",
+   "mavzu_raqami": 6,
+   "mavzu": "Oddiy va murakkab moddalar. Molekula",
+   "savol": "Molekula nima?",
+   "variantlar": [
+    "moddaning kimyoviy xossalarini saqlaydigan eng kichik zarrachasi",
+    "elementning eng kichik zarrachasi",
+    "atom yadrosi",
+    "musbat zaryadli zarracha"
+   ],
+   "togri": 0,
+   "izoh": "Elementning eng kichik zarrachasi — atom; moddaniki — molekula."
+  },
+  {
+   "id": "ch1_13",
+   "mavzu_raqami": 7,
+   "mavzu": "Kimyoviy formula. Indeks va koeffitsient",
+   "savol": "3H₂O yozuvida 3 va 2 sonlari nimani bildiradi?",
+   "variantlar": [
+    "3 — molekulalar soni, 2 — bitta molekuladagi vodorod atomlari soni",
+    "3 — vodorod atomlari soni, 2 — molekulalar soni",
+    "3 — kislorod atomlari soni, 2 — molekulalar soni",
+    "ikkalasi ham molekulalar sonini"
+   ],
+   "togri": 0,
+   "izoh": "Oldingi son — koeffitsient (molekulalar soni), pastki son — indeks."
+  },
+  {
+   "id": "ch1_14",
+   "mavzu_raqami": 7,
+   "mavzu": "Kimyoviy formula. Indeks va koeffitsient",
+   "savol": "2O₂ yozuvi nimani bildiradi?",
+   "variantlar": [
+    "ikkita kislorod molekulasi",
+    "ikkita kislorod atomi",
+    "to‘rtta kislorod molekulasi",
+    "bitta kislorod molekulasi"
+   ],
+   "togri": 0,
+   "izoh": "Koeffitsient 2 — molekulalar soni; har birida 2 ta atom, jami 4 ta atom."
+  },
+  {
+   "id": "ch1_15",
+   "mavzu_raqami": 8,
+   "mavzu": "Nisbiy atom massasi",
+   "savol": "Nisbiy atom massasi (Aᵣ) nimani ko‘rsatadi?",
+   "variantlar": [
+    "atom massasi atom massa birligidan necha marta katta ekanini",
+    "atomdagi protonlar sonini",
+    "atomning grammdagi massasini",
+    "atomdagi elektronlar sonini"
+   ],
+   "togri": 0,
+   "izoh": "Atom massa birligi — uglerod atomi massasining 1/12 qismi."
+  },
+  {
+   "id": "ch1_16",
+   "mavzu_raqami": 8,
+   "mavzu": "Nisbiy atom massasi",
+   "savol": "Nega nisbiy atom massasining o‘lchov birligi yo‘q?",
+   "variantlar": [
+    "u ikki massaning nisbati",
+    "u juda kichik son",
+    "u doim butun son bo‘ladi",
+    "u grammda o‘lchanadi"
+   ],
+   "togri": 0,
+   "izoh": "Bir massani boshqasiga bo‘lganda birliklar qisqarib ketadi."
+  },
+  {
+   "id": "ch1_17",
+   "mavzu_raqami": 9,
+   "mavzu": "Nisbiy molekulyar massa (Mᵣ)",
+   "savol": "Nisbiy molekulyar massa qanday hisoblanadi?",
+   "variantlar": [
+    "molekuladagi barcha atomlarning Aᵣ lari yig‘indisi",
+    "faqat eng og‘ir atomning Aᵣ i",
+    "molekuladagi atomlar sonining yig‘indisi",
+    "atomlar Aᵣ larining ko‘paytmasi"
+   ],
+   "togri": 0,
+   "izoh": "Har bir element Aᵣ i indeksiga ko‘paytiriladi va hammasi qo‘shiladi."
+  },
+  {
+   "id": "ch1_18",
+   "mavzu_raqami": 9,
+   "mavzu": "Nisbiy molekulyar massa (Mᵣ)",
+   "savol": "Ca(OH)₂ formulasida qavsdan keyingi 2 nimani bildiradi?",
+   "variantlar": [
+    "OH guruhi ikki marta: 2 ta O va 2 ta H bor",
+    "faqat vodorod atomi ikkita",
+    "faqat kislorod atomi ikkita",
+    "kalsiy atomi ikkita"
+   ],
+   "togri": 0,
+   "izoh": "Qavsdan keyingi indeks qavs ichidagi har bir atomga tegishli."
+  },
+  {
+   "id": "ch1_19",
+   "mavzu_raqami": 10,
+   "mavzu": "Elementning massa ulushi",
+   "savol": "Elementning massa ulushi (ω) nima?",
+   "variantlar": [
+    "element massasining butun modda massasiga nisbati",
+    "element atomlari sonining hamma atomlar soniga nisbati",
+    "elementning nisbiy atom massasi",
+    "moddaning molyar massasi"
+   ],
+   "togri": 0,
+   "izoh": "ω = n · Aᵣ : Mᵣ; foizda ifodalash uchun 100 ga ko‘paytiriladi."
+  },
+  {
+   "id": "ch1_20",
+   "mavzu_raqami": 10,
+   "mavzu": "Elementning massa ulushi",
+   "savol": "Bitta moddadagi barcha elementlar massa ulushlarining yig‘indisi nechaga teng?",
+   "variantlar": [
+    "100 % ga",
+    "50 % ga",
+    "elementlar soniga",
+    "molyar massaga"
+   ],
+   "togri": 0,
+   "izoh": "Qismlar yig‘indisi doim butunga teng."
+  },
+  {
+   "id": "ch1_21",
+   "mavzu_raqami": 11,
+   "mavzu": "Valentlik. Doimiy valentlar",
+   "savol": "Valentlik nima?",
+   "variantlar": [
+    "atomning boshqa atomlar bilan hosil qiladigan bog‘lari soni",
+    "atomdagi elektronlar soni",
+    "atomning massasi",
+    "molekuladagi atomlar soni"
+   ],
+   "togri": 0,
+   "izoh": "Valentlikni atomning «qo‘llari» soni deb tasavvur qilish mumkin."
+  },
+  {
+   "id": "ch1_22",
+   "mavzu_raqami": 11,
+   "mavzu": "Valentlik. Doimiy valentlar",
+   "savol": "Qaysi qatorda faqat doimiy ikki valentli elementlar berilgan?",
+   "variantlar": [
+    "O, Mg, Ca, Zn",
+    "H, Na, K",
+    "Fe, Cu, S",
+    "Al, N, C"
+   ],
+   "togri": 0,
+   "izoh": "H, Na, K — bir valentli; Fe, Cu, S, N, C — o‘zgaruvchan; Al — uch valentli."
+  },
+  {
+   "id": "ch1_23",
+   "mavzu_raqami": 12,
+   "mavzu": "Formuladan valentlikni topish",
+   "savol": "Ikki elementli formuladan valentlik topishning asosiy qoidasi qaysi?",
+   "variantlar": [
+    "birinchi element valentligi × indeksi = ikkinchi element valentligi × indeksi",
+    "valentlik indeksga teng",
+    "valentliklar yig‘indisi doim 8 ga teng",
+    "valentlik tartib raqamiga teng"
+   ],
+   "togri": 0,
+   "izoh": "Ikkala tomondagi «qo‘llar» soni teng bo‘lishi kerak."
+  },
+  {
+   "id": "ch1_24",
+   "mavzu_raqami": 12,
+   "mavzu": "Formuladan valentlikni topish",
+   "savol": "Fe₂O₃ da temirning valentligi nechaga teng?",
+   "variantlar": [
+    "III",
+    "II",
+    "VI",
+    "I"
+   ],
+   "togri": 0,
+   "izoh": "O: 2 × 3 = 6; Fe: 6 : 2 = 3."
+  },
+  {
+   "id": "ch1_25",
+   "mavzu_raqami": 13,
+   "mavzu": "Valentlik bo‘yicha formula tuzish",
+   "savol": "Iks usulida formula tuzishda nima qilinadi?",
+   "variantlar": [
+    "valentliklar almashtirilib indeks qilib yoziladi, keyin qisqartiriladi",
+    "valentliklar qo‘shiladi",
+    "valentliklar ko‘paytiriladi",
+    "indekslar doim 1 qilib yoziladi"
+   ],
+   "togri": 0,
+   "izoh": "Masalan, Al (III) va O (II) → Al₂O₃."
+  },
+  {
+   "id": "ch1_26",
+   "mavzu_raqami": 13,
+   "mavzu": "Valentlik bo‘yicha formula tuzish",
+   "savol": "Alyuminiy (III) va kislorod (II) dan hosil bo‘lgan modda formulasi qaysi?",
+   "variantlar": [
+    "Al₂O₃",
+    "AlO",
+    "Al₃O₂",
+    "AlO₃"
+   ],
+   "togri": 0,
+   "izoh": "Iks usuli: Al ga 2, O ga 3; tekshirish: 3 · 2 = 2 · 3."
+  },
+  {
+   "id": "ch1_27",
+   "mavzu_raqami": 14,
+   "mavzu": "Modda miqdori. Mol",
+   "savol": "1 mol modda tarkibida nechta zarracha bor?",
+   "variantlar": [
+    "6,02·10²³ ta",
+    "6,02 ta",
+    "1 ta",
+    "12 ta"
+   ],
+   "togri": 0,
+   "izoh": "Bu son Avogadro soni (N_A) deyiladi."
+  },
+  {
+   "id": "ch1_28",
+   "mavzu_raqami": 14,
+   "mavzu": "Modda miqdori. Mol",
+   "savol": "1 mol suv (H₂O) va 1 mol kislorod (O₂) uchun qaysi fikr to‘g‘ri?",
+   "variantlar": [
+    "molekulalar soni teng, massalari har xil",
+    "massalari teng",
+    "molekulalar soni har xil",
+    "atomlar soni teng"
+   ],
+   "togri": 0,
+   "izoh": "Mollar teng — molekulalar teng; lekin 18 g va 32 g, atomlar esa 3 va 2 mol."
+  },
+  {
+   "id": "ch1_29",
+   "mavzu_raqami": 15,
+   "mavzu": "Molyar massa",
+   "savol": "Molyar massa (M) nima?",
+   "variantlar": [
+    "1 mol moddaning grammdagi massasi",
+    "1 ta molekulaning massasi",
+    "moddadagi atomlar soni",
+    "1 litr moddaning massasi"
+   ],
+   "togri": 0,
+   "izoh": "Birligi — g/mol."
+  },
+  {
+   "id": "ch1_30",
+   "mavzu_raqami": 15,
+   "mavzu": "Molyar massa",
+   "savol": "Molyar massa (M) va nisbiy molekulyar massa (Mᵣ) orasida qanday bog‘liqlik bor?",
+   "variantlar": [
+    "son jihatdan teng, M ning birligi g/mol",
+    "M doim Mᵣ dan 2 marta katta",
+    "ular bog‘liq emas",
+    "M = Mᵣ · 6,02·10²³"
+   ],
+   "togri": 0,
+   "izoh": "Masalan, H₂O: Mᵣ = 18, M = 18 g/mol."
+  }
+ ],
+ "otish_min_togri": 20
+}

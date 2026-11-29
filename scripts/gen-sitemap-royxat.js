@@ -58,6 +58,7 @@ const YOPIQ_BOLIMLAR = new Set([
   'hamkorlar',
   'login',
   'register',
+  'nazorat',
 ])
 
 /** `app/robots.js` dan barcha `disallow` yo'llarini oladi. */

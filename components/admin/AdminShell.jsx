@@ -6,7 +6,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import Ikon from '@/components/Ikon'
 import { useFon } from '@/components/FonTanlagich'
-import { roleInfo } from '@/lib/roles'
+import { isSuperAdmin, roleInfo } from '@/lib/roles'
 import { AdminBadge } from './AdminUI'
 
 const NAVIGATION = [
@@ -26,6 +26,7 @@ const NAVIGATION = [
     items: [
       { name: 'Quiz banki', href: '/admin/quizzes', ikon: 'quiz', kerak: 'kontent' },
       { name: 'Kimyo 0 dan kursi', href: '/admin/kimyo-0-dan', ikon: 'kolba', kerak: 'kontent' },
+      { name: '1-chorak nazorati', href: '/admin/nazorat', ikon: 'tasdiq', superadminOnly: true },
       { name: 'Reaksiyalar', href: '/admin/reactions', ikon: 'kolba', kerak: 'kontent' },
       { name: 'Kunlik iqtiboslar', href: '/admin/quotes', ikon: 'qalam', kerak: 'kontent' },
       { name: 'Kunlik missiyalar', href: '/admin/missions', ikon: 'olov', kerak: 'gamifikatsiya' },
@@ -107,7 +108,10 @@ export default function AdminShell({ user, huquq, children }) {
 
   const visibleGroups = NAVIGATION.map((section) => ({
     ...section,
-    items: section.items.filter((item) => !item.kerak || huquq[item.kerak]),
+    items: section.items.filter((item) => {
+      if (item.superadminOnly && !isSuperAdmin(user?.role)) return false
+      return !item.kerak || huquq[item.kerak]
+    }),
   })).filter((section) => section.items.length > 0)
 
   const rol = roleInfo(user?.role)

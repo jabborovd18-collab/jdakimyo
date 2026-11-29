@@ -2290,3 +2290,38 @@ model OchiqDarsIshtirokchi {
   @@index([darsId, holat])
   @@index([darsId, ism])
 }
+
+// ═══════════════════════════════════════════════════════════════
+// KIMYO 0 DAN — CHORAK YAKUNIY NAZORATI
+// ═══════════════════════════════════════════════════════════════
+//
+// Nega mavjud `QuizResult` emas, alohida `NazoratUrinish` tanlandi:
+// `QuizResult` da `userId` majburiy (`User` jadvaliga bog'langan), bu nazoratda
+// esa o'quvchi loginsiz, havola orqali ism-familiya kiritib topshiradi.
+// Bundan tashqari, savollar va variantlarning aralashtirilgan tartibi,
+// o'quvchi javoblari, o'tdi/o'tmadi belgisi hamda sutkalik limit uchun
+// `ismKaliti` va `ipXeshi` aynan shu jadvalda saqlanishi shart.
+
+model NazoratUrinish {
+  id               String    @id @default(cuid())
+  nazoratSlug      String    @default("kimyo0dan-1-chorak")
+  ism              String
+  familiya         String
+  ismKaliti        String
+  ipXeshi          String?
+  savolTartibi     Json
+  variantTartibi   Json
+  javoblar         Json
+  holat            String    @default("jarayonda")
+  ball             Int?
+  jamiSavollar     Int       @default(30)
+  foiz             Float?
+  otdi             Boolean?
+  sarflanganSoniya Int?
+  boshlanganVaqt   DateTime  @default(now())
+  yakunlanganVaqt  DateTime?
+
+  @@index([nazoratSlug, holat, yakunlanganVaqt])
+  @@index([nazoratSlug, ismKaliti, boshlanganVaqt])
+  @@index([nazoratSlug, ipXeshi, boshlanganVaqt])
+}
