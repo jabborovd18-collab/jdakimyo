@@ -45,6 +45,7 @@ import {
   shaxsiyAiXabariniBajar,
   guruhAiXabariniBajar,
 } from '@/lib/telegram-ai-handler'
+import { ilovaTelegramTasdiqla } from '@/lib/ilova-kurs-auth'
 
 const SAYT = 'https://www.jdakimyo.uz'
 
@@ -219,8 +220,8 @@ export async function POST(request) {
       return NextResponse.json({ ok: true })
     }
 
-    // 3. AGAR FOYDALANUVCHI AI REJIMIDA BO'LSA
-    if (aiRejimdami(String(chatId))) {
+    // 3. AGAR FOYDALANUVCHI AI REJIMIDA BO'LSA (/start deep-linklar bundan mustasno!)
+    if (aiRejimdami(String(chatId)) && !/^\/start(?:@\w+)?(?:\s|$)/i.test(matn)) {
       await shaxsiyAiXabariniBajar({
         chatId: String(chatId),
         xabar,
@@ -246,7 +247,7 @@ export async function POST(request) {
       chatId: String(chatId),
       matn,
       username: xabar.from?.username || null,
-      ism: xabar.from?.first_name || null,
+      ism: [xabar.from?.first_name, xabar.from?.last_name].filter(Boolean).join(' ') || null,
     })
   } catch (e) {
     console.error('[Telegram webhook]', e.message)
@@ -548,9 +549,17 @@ async function guruhOzgardi({ chatId, chat, holat, eskiHolat, kim }) {
 }
 
 async function buyruqniBajar({ chatId, matn, username, ism }) {
-  // `/start ABC123` — deep link orqali kelgan kod
+  // `/start ABC123` yoki `/start ilova_<token>` — deep link orqali kelgan kod
   const start = matn.match(/^\/start(?:@\w+)?\s+(\S+)$/)
   if (start) {
+    if (start[1].startsWith('ilova_')) {
+      return ilovaTelegramTasdiqla({
+        chatId,
+        token: start[1].slice('ilova_'.length),
+        username,
+        ism,
+      })
+    }
     return bogla({ chatId, kod: start[1], username })
   }
 

@@ -1,0 +1,536 @@
+// app/api/ilova/kurs/holat/route.js
+// /ilova/kurs ilovasi uchun asosiy holat API:
+// foydalanuvchi profili, a'zolik holati, reklama matni, axborot markazi e'lonlari va testlar ro'yxati.
+import { NextResponse } from 'next/server'
+import { getServerSession } from 'next-auth'
+import { authOptions } from '@/app/api/auth/[...nextauth]/route'
+import { prisma } from '@/lib/prisma'
+import {
+  ILOVA_ROBOTS_SARLAVHA,
+  SUKUT_REKLAMA,
+  TOP5_MUKOFOTLAR,
+  YIGIRMA_TORT_SOAT_MS,
+  reytingTartibla,
+  testHolatiniHisobla,
+  testOzlashtirishHolati,
+} from '@/lib/ilova-kurs'
+import {
+  kursAzolikHolati,
+  kursUmumiyReytinginiOl,
+  top5MukofotlarniHisobla,
+} from '@/lib/ilova-kurs-reyting'
+import {
+  DEFAULT_DRIVE_DAVOMIYLIK_SONIYA,
+  testUchunMajburiyVideolar,
+} from '@/lib/ilova-video'
+
+export const dynamic = 'force-dynamic'
+
+export async function GET() {
+  try {
+    const [session, sozlamaDb] = await Promise.all([
+      getServerSession(authOptions),
+      prisma.ilovaSozlama.findUnique({ where: { id: 'asosiy' } }),
+    ])
+    const sozlama = sozlamaDb || { id: 'asosiy', ...SUKUT_REKLAMA, tgAloqaUrl: null }
+
+    const userId = session?.user?.id || null
+    if (!userId) {
+      const faolKurslar = await prisma.kurs.findMany({
+        where: { faol: true },
+        orderBy: [{ tartib: 'asc' }, { createdAt: 'asc' }],
+        select: { id: true, slug: true, nomi: true, qisqaNomi: true, tavsif: true, rang: true },
+      })
+      return NextResponse.json(
+        { authenticated: false, kirishRuxsati: false, sozlama, faolKurslar },
+        { headers: ILOVA_ROBOTS_SARLAVHA },
+      )
+    }
+
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        userId: true,
+        username: true,
+        fullName: true,
+        email: true,
+        avatar: true,
+        university: true,
+        bio: true,
+        role: true,
+        isBanned: true,
+        experience: true,
+        totalPoints: true,
+        level: true,
+        currentStreak: true,
+        longestStreak: true,
+        createdAt: true,
+        telegramUlanish: { select: { username: true, xabarlar: true } },
+        _count: { select: { certificates: true, achievements: true } },
+      },
+    })
+
+    if (!user || user.isBanned) {
+      return NextResponse.json(
+        { authenticated: false, kirishRuxsati: false, sozlama, faolKurslar: [] },
+        { headers: ILOVA_ROBOTS_SARLAVHA },
+      )
+    }
+
+    const azolik = await kursAzolikHolati(user.id, user.role)
+    if (!azolik.kirishRuxsati) {
+      return NextResponse.json(
+        {
+          authenticated: true,
+          kirishRuxsati: false,
+          user,
+          sozlama,
+          faolKurslar: azolik.faolKurslar,
+        },
+        { headers: ILOVA_ROBOTS_SARLAVHA },
+      )
+    }
+
+    // Muddati yetgan 24 soatlik TOP-5 mukofotlarni yengil rejimda tekshiramiz (45s kesh)
+    await top5MukofotlarniHisobla({ majburiy: false })
+
+    const biriktirilganKursIds = azolik.biriktirilganKurslar.map((k) => k.id)
+
+    const [
+      yangiUser,
+      elonlar,
+      testlar,
+      foydalanuvchiUrinishlari,
+      foydalanuvchiMukofotlari,
+      umumiyReyting,
+      savolBelgilar,
+      duelAgg,
+      videolar,
+      videoKorishlar,
+    ] = await Promise.all([
+      prisma.user.findUnique({
+        where: { id: user.id },
+        select: { experience: true, totalPoints: true, level: true, currentStreak: true },
+      }),
+      prisma.kursElon.findMany({
+        where: {
+          faol: true,
+          OR: [{ kursId: null }, { kursId: { in: biriktirilganKursIds } }],
+        },
+        orderBy: [{ pin: 'desc' }, { createdAt: 'desc' }],
+        take: 50,
+        include: {
+          kurs: { select: { id: true, nomi: true, rang: true } },
+          tasdiqlar: { where: { userId: user.id }, select: { id: true, tanishdiAt: true } },
+          _count: { select: { tasdiqlar: true } },
+        },
+      }),
+      prisma.kursMavzuTest.findMany({
+        where: {
+          kursId: { in: biriktirilganKursIds },
+          ...(azolik.adminmi ? {} : { holat: { not: 'qoralama' } }),
+        },
+        orderBy: [{ tartib: 'asc' }, { createdAt: 'desc' }],
+        select: {
+          id: true,
+          kursId: true,
+          slug: true,
+          nomi: true,
+          mavzuNomi: true,
+          tavsif: true,
+          savollarSoni: true,
+          vaqtDaqiqa: true,
+          holat: true,
+          boshlanishVaqti: true,
+          tugashVaqti: true,
+          aralashtir: true,
+          izohKorsat: true,
+          urinishXp: true,
+          tartib: true,
+          majburiyVideoId: true,
+          majburiyVideo: {
+            select: {
+              id: true,
+              kursId: true,
+              nomi: true,
+              holat: true,
+              manbaTuri: true,
+              r2Kalit: true,
+              driveFileId: true,
+              davomiylikSoniya: true,
+            },
+          },
+          kurs: { select: { id: true, nomi: true, rang: true } },
+          _count: {
+            select: {
+              urinishlar: { where: { holat: 'yakunlandi', urinishRaqami: 1 } },
+            },
+          },
+        },
+      }),
+      prisma.kursMavzuUrinish.findMany({
+        where: { userId: user.id },
+        orderBy: { urinishRaqami: 'desc' },
+        select: {
+          id: true,
+          testId: true,
+          urinishRaqami: true,
+          holat: true,
+          ball: true,
+          jamiSavollar: true,
+          foiz: true,
+          sarflanganSoniya: true,
+          yakunlandiXP: true,
+          mukofotTekshirildi: true,
+          boshlanganVaqt: true,
+          yakunlanganVaqt: true,
+        },
+      }),
+      prisma.kursTopMukofot.findMany({
+        where: { userId: user.id, test: { kursId: { in: biriktirilganKursIds } } },
+        include: { test: { select: { nomi: true, mavzuNomi: true } } },
+        orderBy: { olinganVaqt: 'desc' },
+      }),
+      kursUmumiyReytinginiOl({ kursIds: biriktirilganKursIds, limit: 500, tekshir: false }),
+      prisma.ilovaSavolBelgi.findMany({
+        where: { userId: user.id },
+        select: { testId: true, savolId: true, turi: true },
+      }),
+      prisma.kursDuel.aggregate({
+        where: {
+          holat: 'yakunlandi',
+          golibUserId: user.id,
+          kursId: { in: biriktirilganKursIds },
+        },
+        _sum: { berilganXp: true },
+        _count: { id: true },
+      }),
+      prisma.kursVideo.findMany({
+        where: {
+          kursId: { in: biriktirilganKursIds },
+          ...(azolik.adminmi ? {} : { holat: { not: 'qoralama' } }),
+        },
+        orderBy: [{ darsRaqam: 'asc' }, { turRaqami: 'asc' }, { tartib: 'asc' }, { createdAt: 'desc' }],
+        select: {
+          id: true,
+          kursId: true,
+          darsRaqam: true,
+          turRaqami: true,
+          bolim: true,
+          nomi: true,
+          tavsif: true,
+          manbaTuri: true,
+          r2Kalit: true,
+          driveFileId: true,
+          posterUrl: true,
+          davomiylikSoniya: true,
+          hajmBayt: true,
+          holat: true,
+          majburiyKorish: true,
+          kurs: { select: { id: true, nomi: true } },
+        },
+      }),
+      prisma.kursVideoKorish.findMany({
+        where: { userId: user.id },
+      }),
+    ])
+
+    const videoKorishMap = new Map(videoKorishlar.map((k) => [k.videoId, k]))
+
+    const urinishMap = new Map()
+    for (const u of foydalanuvchiUrinishlari) {
+      if (!urinishMap.has(u.testId)) urinishMap.set(u.testId, [])
+      urinishMap.get(u.testId).push(u)
+    }
+    const mukofotByTest = new Map(foydalanuvchiMukofotlari.map((m) => [m.testId, m]))
+
+    const tayyorTestlar = testlar.map((t) => {
+      const list = urinishMap.get(t.id) || []
+      const birinchi = list.find((u) => u.urinishRaqami === 1 && u.holat === 'yakunlandi') || null
+      const jarayonda = list.find((u) => u.holat === 'jarayonda') || null
+      const oxirgi = list.find((u) => u.holat === 'yakunlandi') || null
+      const ozlashtirish = testOzlashtirishHolati(list)
+      const majVideolar = testUchunMajburiyVideolar(t, videolar)
+      const tugaganSoni = majVideolar.filter((v) => videoKorishMap.get(v.id)?.tugallandi).length
+      const kutilayotganVid = majVideolar.find((v) => !videoKorishMap.get(v.id)?.tugallandi) || null
+      const birinchiVid = kutilayotganVid || majVideolar[0] || null
+      const birinchiKorish = birinchiVid ? videoKorishMap.get(birinchiVid.id) : null
+      const birinchiJami = birinchiVid
+        ? Math.max(
+            birinchiVid.davomiylikSoniya || 0,
+            birinchiKorish?.jamiSoniya || 0,
+            birinchiVid.manbaTuri === 'gdrive' ? DEFAULT_DRIVE_DAVOMIYLIK_SONIYA : 0,
+          )
+        : 0
+      const videoQulflangan = Boolean(!azolik.adminmi && kutilayotganVid)
+      const tozaTest = { ...t }
+      if (tozaTest.majburiyVideo) {
+        tozaTest.majburiyVideo = {
+          id: tozaTest.majburiyVideo.id,
+          nomi: tozaTest.majburiyVideo.nomi,
+          holat: tozaTest.majburiyVideo.holat,
+          manbaTuri: tozaTest.majburiyVideo.manbaTuri,
+        }
+      }
+      return {
+        ...tozaTest,
+        haqiqiyHolat: testHolatiniHisobla(t),
+        ishtirokchilarSoni: t._count?.urinishlar || 0,
+        birinchiUrinish: birinchi,
+        jarayondaUrinish: jarayonda,
+        oxirgiUrinish: oxirgi,
+        urinishSoni: ozlashtirish.urinishSoni,
+        ozlashtirish,
+        topMukofot: mukofotByTest.get(t.id) || null,
+        videoQulflangan,
+        majburiyVideoProgress: birinchiVid
+          ? {
+              videoId: birinchiVid.id,
+              nomi: birinchiVid.nomi,
+              bolim: birinchiVid.bolim || 'dars',
+              manbaTuri: birinchiVid.manbaTuri,
+              jamiKerak: majVideolar.length,
+              tugallanganSoni: tugaganSoni,
+              avtomatikNazariy: Boolean(!t.majburiyVideoId && majVideolar.length > 0),
+              tugallandi: !kutilayotganVid,
+              foiz: !kutilayotganVid
+                ? 100
+                : birinchiJami > 0
+                  ? Math.min(99, Math.round(((birinchiKorish?.maxSoniya || 0) / birinchiJami) * 100))
+                  : 0,
+            }
+          : null,
+      }
+    })
+
+    const meningKursReyting = umumiyReyting.find((r) => r.userId === user.id) || null
+
+    // Kurs profil statistikasi (faqat kursga tegishli o'zlashtirish, XP tarkibi, 24s taymerlar)
+    const testById = new Map(tayyorTestlar.map((t) => [t.id, t]))
+    const birinchiTugaganlar = foydalanuvchiUrinishlari.filter(
+      (u) => u.urinishRaqami === 1 && u.holat === 'yakunlandi' && testById.has(u.testId),
+    )
+    const qaytaBonuslar = foydalanuvchiUrinishlari.filter(
+      (u) => u.urinishRaqami > 1 && u.holat === 'yakunlandi' && (u.yakunlandiXP || 0) > 0 && testById.has(u.testId),
+    )
+
+    let asosiyXp = 0
+    let foizYigindi = 0
+    let engYaxshiFoiz = 0
+    for (const u of birinchiTugaganlar) {
+      asosiyXp += u.yakunlandiXP || 0
+      const f = Number(u.foiz) || 0
+      foizYigindi += f
+      if (f > engYaxshiFoiz) engYaxshiFoiz = f
+    }
+    for (const t of tayyorTestlar) {
+      if ((t.ozlashtirish?.engYaxshiFoiz || 0) > engYaxshiFoiz) {
+        engYaxshiFoiz = t.ozlashtirish.engYaxshiFoiz
+      }
+    }
+
+    const ozlashtirishXp = qaytaBonuslar.reduce((acc, u) => acc + (u.yakunlandiXP || 0), 0)
+    const duelXp = duelAgg._sum.berilganXp || 0
+    const duelGalabaSoni = duelAgg._count.id || 0
+    const top5Xp = foydalanuvchiMukofotlari.reduce((acc, m) => acc + (m.xp || 0), 0)
+    const kursXp = asosiyXp + ozlashtirishXp + top5Xp + duelXp
+    const ortachaFoiz =
+      birinchiTugaganlar.length > 0
+        ? Math.round((foizYigindi / birinchiTugaganlar.length) * 10) / 10
+        : 0
+
+    // Hozir 24 soatlik taymeri ketayotgan 1-urinishlar (jonli o'rin bilan)
+    const hozirMs = Date.now()
+    const kutishdagilar = birinchiTugaganlar.filter(
+      (u) =>
+        !u.mukofotTekshirildi &&
+        u.yakunlanganVaqt &&
+        new Date(u.yakunlanganVaqt).getTime() + YIGIRMA_TORT_SOAT_MS > hozirMs,
+    )
+
+    let kutilayotganTop = []
+    if (kutishdagilar.length > 0) {
+      const kutilTestIds = [...new Set(kutishdagilar.map((u) => u.testId))]
+      const raqobatchilar = await prisma.kursMavzuUrinish.findMany({
+        where: {
+          testId: { in: kutilTestIds },
+          holat: 'yakunlandi',
+          urinishRaqami: 1,
+          yakunlanganVaqt: { not: null },
+          user: { role: { notIn: ['admin', 'superadmin'] } },
+        },
+        select: {
+          id: true,
+          testId: true,
+          userId: true,
+          urinishRaqami: true,
+          holat: true,
+          ball: true,
+          sarflanganSoniya: true,
+          yakunlanganVaqt: true,
+        },
+      })
+
+      const byTest = new Map()
+      for (const r of raqobatchilar) {
+        if (!byTest.has(r.testId)) byTest.set(r.testId, [])
+        byTest.get(r.testId).push(r)
+      }
+
+      kutilayotganTop = kutishdagilar.map((u) => {
+        const tartibli = reytingTartibla(byTest.get(u.testId) || [])
+        const idx = tartibli.findIndex((x) => x.userId === user.id)
+        const orin = idx >= 0 ? idx + 1 : null
+        const kutilayotganXp = idx >= 0 && idx < TOP5_MUKOFOTLAR.length ? TOP5_MUKOFOTLAR[idx] : 0
+        const kesimMs = new Date(u.yakunlanganVaqt).getTime() + YIGIRMA_TORT_SOAT_MS
+        const t = testById.get(u.testId)
+        return {
+          testId: u.testId,
+          urinishId: u.id,
+          nomi: t?.nomi || 'Test',
+          mavzuNomi: t?.mavzuNomi || '',
+          orin,
+          kutilayotganXp,
+          qolganSoniya: Math.max(0, Math.ceil((kesimMs - hozirMs) / 1000)),
+        }
+      })
+    }
+
+    const oxirgiTestlar = [...birinchiTugaganlar]
+      .sort((a, b) => new Date(b.yakunlanganVaqt || 0) - new Date(a.yakunlanganVaqt || 0))
+      .slice(0, 12)
+      .map((u) => {
+        const t = testById.get(u.testId)
+        const m = mukofotByTest.get(u.testId) || null
+        return {
+          testId: u.testId,
+          urinishId: u.id,
+          nomi: t?.nomi || 'Test',
+          mavzuNomi: t?.mavzuNomi || '',
+          kursNomi: t?.kurs?.nomi || '',
+          ball: u.ball,
+          jamiSavollar: u.jamiSavollar,
+          foiz: u.foiz,
+          sarflanganSoniya: u.sarflanganSoniya,
+          yakunlandiXP: u.yakunlandiXP,
+          yakunlanganVaqt: u.yakunlanganVaqt,
+          topMukofot: m ? { orin: m.orin, xp: m.xp } : null,
+        }
+      })
+
+    const kurslarKesimi = azolik.biriktirilganKurslar.map((k) => {
+      const kTestlar = tayyorTestlar.filter((t) => t.kursId === k.id)
+      const kYechilgan = kTestlar.filter((t) => Boolean(t.birinchiUrinish)).length
+      return {
+        ...k,
+        jamiTest: kTestlar.length,
+        yechilganTest: kYechilgan,
+      }
+    })
+
+    const jarayonTestSet = new Set(
+      tayyorTestlar.filter((t) => Boolean(t.jarayondaUrinish)).map((t) => t.id),
+    )
+    const yakunlanganTestSet = new Set(
+      tayyorTestlar.filter((t) => (t.urinishSoni || 0) > 0).map((t) => t.id),
+    )
+    const ruxsatMashqTestmi = (tId) =>
+      azolik.adminmi || (yakunlanganTestSet.has(tId) && !jarayonTestSet.has(tId))
+
+    const saqlanganKalitlar = savolBelgilar
+      .filter((b) => b.turi === 'saqlangan' && testById.has(b.testId))
+      .map((b) => `${b.testId}:${b.savolId}`)
+    const saqlanganMashqSoni = savolBelgilar.filter(
+      (b) => b.turi === 'saqlangan' && testById.has(b.testId) && ruxsatMashqTestmi(b.testId),
+    ).length
+    const xatoSavollarSoni = savolBelgilar.filter(
+      (b) => b.turi === 'xato' && testById.has(b.testId) && ruxsatMashqTestmi(b.testId),
+    ).length
+
+    const kursProfilStat = {
+      kursXp,
+      asosiyXp,
+      ozlashtirishXp,
+      duelXp,
+      duelGalabaSoni,
+      top5Xp,
+      yechilganTest: birinchiTugaganlar.length,
+      jamiTest: tayyorTestlar.length,
+      qizilTestlarSoni: tayyorTestlar.filter((t) => t.ozlashtirish?.qizil).length,
+      qaytaYechishSoni: tayyorTestlar.filter((t) => t.ozlashtirish?.qaytaBonusMumkin).length,
+      ortachaFoiz,
+      engYaxshiFoiz,
+      top5Soni: foydalanuvchiMukofotlari.length,
+      oltinSoni: foydalanuvchiMukofotlari.filter((m) => m.orin === 1).length,
+      elonTanishilgan: elonlar.filter((e) => e.tasdiqlar.length > 0).length,
+      elonJami: elonlar.length,
+      xatoSavollarSoni,
+      saqlanganSoni: saqlanganMashqSoni,
+      saqlanganKalitlar,
+      kutilayotganTop,
+      oxirgiTestlar,
+      kurslarKesimi,
+    }
+
+    return NextResponse.json(
+      {
+        authenticated: true,
+        kirishRuxsati: true,
+        adminmi: azolik.adminmi,
+        user: { ...user, ...yangiUser },
+        sozlama,
+        biriktirilganKurslar: azolik.biriktirilganKurslar,
+        elonlar: elonlar.map((e) => ({
+          id: e.id,
+          kursId: e.kursId,
+          kursNomi: e.kurs?.nomi || 'Hammaga',
+          sarlavha: e.sarlavha,
+          matn: e.matn,
+          turi: e.turi,
+          rasmUrl: e.rasmUrl,
+          faylUrl: e.faylUrl,
+          faylNomi: e.faylNomi,
+          havola: e.havola,
+          havolaMatn: e.havolaMatn,
+          pin: e.pin,
+          createdAt: e.createdAt,
+          tanishdim: e.tasdiqlar.length > 0,
+          tanishganlarSoni: e._count?.tasdiqlar || 0,
+        })),
+        testlar: tayyorTestlar,
+        videolar: videolar.map(({ r2Kalit: _r2, driveFileId: _df, ...v }) => {
+          const k = videoKorishMap.get(v.id)
+          const jami = Math.max(
+            v.davomiylikSoniya || 0,
+            k?.jamiSoniya || 0,
+            v.manbaTuri === 'gdrive' ? DEFAULT_DRIVE_DAVOMIYLIK_SONIYA : 0,
+          )
+          const foiz = k?.tugallandi
+            ? 100
+            : jami > 0
+              ? Math.min(99, Math.round(((k?.maxSoniya || 0) / jami) * 100))
+              : 0
+          return {
+            ...v,
+            majburiyKorish: Boolean(v.majburiyKorish || v.bolim === 'dars'),
+            kursNomi: v.kurs?.nomi || '',
+            korish: {
+              maxSoniya: k?.maxSoniya || 0,
+              jamiSoniya: jami,
+              foiz,
+              tugallandi: Boolean(k?.tugallandi),
+            },
+          }
+        }),
+        mukofotTarixi: foydalanuvchiMukofotlari,
+        meningKursReyting,
+        kursProfilStat,
+      },
+      { headers: ILOVA_ROBOTS_SARLAVHA },
+    )
+  } catch (e) {
+    console.error('[ilova holat GET]', e)
+    return NextResponse.json({ error: 'Server xatosi' }, { status: 500, headers: ILOVA_ROBOTS_SARLAVHA })
+  }
+}

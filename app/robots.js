@@ -54,6 +54,8 @@ export default function robots() {
           // Elektron doska QR kirish va skaner ekranlari — indekslanishi kerak emas
           '/doska/auth',
           '/doska/skaner',
+          // Kurs PWA ilovasi (faqat yopiq foydalanuvchilar uchun)
+          '/ilova/',
         ],
       },
     ],

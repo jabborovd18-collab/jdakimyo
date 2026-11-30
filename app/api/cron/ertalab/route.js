@@ -14,6 +14,7 @@ import {
   cronRuxsati, haftalikniTozala, chatniTozala, toshkentHaftaKuni,
 } from '@/lib/cron-ishlar'
 import { iqtibosniTarqat } from '@/lib/iqtibos-yubor'
+import { top5MukofotlarniHisobla } from '@/lib/ilova-kurs-reyting'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
@@ -50,6 +51,12 @@ export async function GET(request) {
     } catch (e) {
       natija.chat = { xato: e.message }
     }
+  }
+
+  try {
+    natija.ilovaTop5 = await top5MukofotlarniHisobla()
+  } catch (e) {
+    natija.ilovaTop5 = { xato: e.message }
   }
 
   return NextResponse.json({ success: true, ...natija })

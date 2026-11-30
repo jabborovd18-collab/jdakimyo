@@ -25,6 +25,7 @@ const NAVIGATION = [
     title: 'Kontent va gamifikatsiya',
     items: [
       { name: 'Quiz banki', href: '/admin/quizzes', ikon: 'quiz', kerak: 'kontent' },
+      { name: 'JDA Kimyo Ilova', href: '/admin/ilova-kurs', ikon: 'ilova', kerak: 'kontent' },
       { name: 'Kimyo 0 dan kursi', href: '/admin/kimyo-0-dan', ikon: 'kolba', kerak: 'kontent' },
       { name: '1-chorak nazorati', href: '/admin/nazorat', ikon: 'tasdiq', superadminOnly: true },
       { name: 'Reaksiyalar', href: '/admin/reactions', ikon: 'kolba', kerak: 'kontent' },

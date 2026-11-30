@@ -7,6 +7,7 @@ import { prisma } from '@/lib/prisma'
 import { verifyCredentials } from '@/lib/credentials'
 import { profilLogYoz } from '@/lib/profil-log'
 import { tokenniAlmashtir, doskaSessiyaYaroqlimi } from '@/lib/doska'
+import { ilovaTokenniAlmashtir } from '@/lib/ilova-kurs-auth'
 import { soravchiIp } from '@/lib/ip-cheklov'
 import { authMaxfiyKaliti } from '@/lib/auth-maxfiy-kalit'
 import { parolIzi, sessiyaYaroqlimi } from '@/lib/auth-sessiya'
@@ -72,6 +73,17 @@ export const authOptions = {
           doskaSessiyaId: natija.sessiyaId || null,
         }
       }
+    }),
+    // ─── JDA KIMYO ILOVA (/ilova/kurs) — Telegram / Email OTP / Ro'yxatdan o'tish tokeni ───
+    CredentialsProvider({
+      id: 'ilova-kod',
+      name: 'JDA Kimyo Ilova',
+      credentials: {
+        token: { label: 'Ilova tokeni', type: 'text' },
+      },
+      async authorize(credentials) {
+        return await ilovaTokenniAlmashtir(credentials?.token)
+      }
     })
   ],
   session: {
@@ -112,6 +124,7 @@ export const authOptions = {
         email &&
         account?.provider !== 'credentials' &&
         account?.provider !== 'doska' &&
+        account?.provider !== 'ilova-kod' &&
         user?.isBanned === undefined
       if (qoshimchaTekshiruv) {
         try {

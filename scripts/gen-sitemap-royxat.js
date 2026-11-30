@@ -59,6 +59,7 @@ const YOPIQ_BOLIMLAR = new Set([
   'login',
   'register',
   'nazorat',
+  'ilova',
 ])
 
 /** `app/robots.js` dan barcha `disallow` yo'llarini oladi. */
