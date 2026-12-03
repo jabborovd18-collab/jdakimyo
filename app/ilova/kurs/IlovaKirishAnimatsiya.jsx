@@ -45,11 +45,11 @@ export default function IlovaKirishAnimatsiya({ onTugadi }) {
     setChiqmoqda(true)
     ochishTimerRef.current = setTimeout(() => {
       if (onTugadi) onTugadi()
-    }, 340)
+    }, 480)
   }, [onTugadi])
 
   const taymerniRejala = useCallback(
-    (ms = 2650) => {
+    (ms = 4900) => {
       if (yakunTimerRef.current) clearTimeout(yakunTimerRef.current)
       yakunTimerRef.current = setTimeout(() => {
         yakunla()
@@ -69,7 +69,7 @@ export default function IlovaKirishAnimatsiya({ onTugadi }) {
         setOvozHolat('ijro')
         if (foydalanuvchiBosdi) {
           setIjroSoni((c) => c + 1)
-          taymerniRejala(2500)
+          taymerniRejala(4500)
         }
       } else {
         setOvozHolat('kutmoqda')
@@ -85,7 +85,7 @@ export default function IlovaKirishAnimatsiya({ onTugadi }) {
       window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
     ovozniIshgaTushir(false)
-    taymerniRejala(kamHarakat ? 1100 : 2750)
+    taymerniRejala(kamHarakat ? 1400 : 4900)
 
     return () => {
       if (yakunTimerRef.current) clearTimeout(yakunTimerRef.current)
@@ -121,7 +121,7 @@ export default function IlovaKirishAnimatsiya({ onTugadi }) {
       setOvozHolat(nat.ijroEtildi ? 'ijro' : 'kutmoqda')
       if (nat.ijroEtildi) {
         setIjroSoni((c) => c + 1)
-        taymerniRejala(2400)
+        taymerniRejala(4500)
       }
     }
   }
@@ -129,7 +129,7 @@ export default function IlovaKirishAnimatsiya({ onTugadi }) {
   return (
     <div
       onClick={ekrangaTegildi}
-      className={`fixed inset-0 z-[100] flex flex-col items-center justify-between overflow-hidden bg-[#060a1c] px-5 pt-[max(16px,env(safe-area-inset-top))] pb-[max(24px,env(safe-area-inset-bottom))] select-none transition-all duration-350 ${
+      className={`fixed inset-0 z-[100] flex flex-col items-center justify-between overflow-hidden bg-[#060a1c] px-5 pt-[max(16px,env(safe-area-inset-top))] pb-[max(24px,env(safe-area-inset-bottom))] select-none transition-all duration-500 ease-out will-change-[transform,opacity] ${
         chiqmoqda ? 'opacity-0 scale-105 pointer-events-none' : 'opacity-100 scale-100'
       }`}
       role="dialog"
@@ -269,18 +269,18 @@ export default function IlovaKirishAnimatsiya({ onTugadi }) {
           {/* Zarba to'lqin halqalari */}
           <span
             className="absolute inset-5 rounded-full border-2 border-cyan-400/60"
-            style={{ animation: 'jdaTolqin 1.6s cubic-bezier(0.16, 1, 0.3, 1) 0.45s both' }}
+            style={{ animation: 'jdaTolqin 2.3s cubic-bezier(0.16, 1, 0.3, 1) 0.75s both' }}
           />
           <span
             className="absolute inset-8 rounded-full border border-fuchsia-400/50"
-            style={{ animation: 'jdaTolqin 1.8s cubic-bezier(0.16, 1, 0.3, 1) 0.75s both' }}
+            style={{ animation: 'jdaTolqin 2.5s cubic-bezier(0.16, 1, 0.3, 1) 1.35s both' }}
           />
 
           {/* Aylanuvchi tashqi kvant o'lchov halqasi */}
           <svg
             viewBox="0 0 200 200"
             className="absolute inset-0 h-full w-full"
-            style={{ animation: 'jdaSpinSlow 14s linear infinite' }}
+            style={{ animation: 'jdaSpinSlow 16s linear infinite' }}
           >
             <circle
               cx="100"
@@ -323,7 +323,7 @@ export default function IlovaKirishAnimatsiya({ onTugadi }) {
                 stroke="url(#jdaOrb1)"
                 strokeWidth="2.6"
                 strokeDasharray="380"
-                style={{ animation: 'jdaOrbitChizish 0.9s ease-out 0.05s both' }}
+                style={{ animation: 'jdaOrbitChizish 1.35s ease-out 0.1s both' }}
               />
               <circle cx="178" cy="100" r="4.5" fill="#22d3ee">
                 <animateTransform
@@ -331,7 +331,7 @@ export default function IlovaKirishAnimatsiya({ onTugadi }) {
                   type="rotate"
                   from="0 100 100"
                   to="360 100 100"
-                  dur="2.4s"
+                  dur="2.8s"
                   repeatCount="indefinite"
                 />
               </circle>
@@ -347,7 +347,7 @@ export default function IlovaKirishAnimatsiya({ onTugadi }) {
                 stroke="url(#jdaOrb2)"
                 strokeWidth="2.6"
                 strokeDasharray="380"
-                style={{ animation: 'jdaOrbitChizish 0.9s ease-out 0.2s both' }}
+                style={{ animation: 'jdaOrbitChizish 1.35s ease-out 0.38s both' }}
               />
               <circle cx="22" cy="100" r="4.5" fill="#f472b6">
                 <animateTransform
@@ -355,7 +355,7 @@ export default function IlovaKirishAnimatsiya({ onTugadi }) {
                   type="rotate"
                   from="360 100 100"
                   to="0 100 100"
-                  dur="2.1s"
+                  dur="2.4s"
                   repeatCount="indefinite"
                 />
               </circle>
@@ -371,7 +371,7 @@ export default function IlovaKirishAnimatsiya({ onTugadi }) {
                 stroke="url(#jdaOrb1)"
                 strokeWidth="2.2"
                 strokeDasharray="380"
-                style={{ animation: 'jdaOrbitChizish 0.9s ease-out 0.35s both' }}
+                style={{ animation: 'jdaOrbitChizish 1.35s ease-out 0.65s both' }}
               />
             </g>
           </svg>
@@ -379,7 +379,7 @@ export default function IlovaKirishAnimatsiya({ onTugadi }) {
           {/* Markaziy yadro + JDA Kimyo alanga emblemasi */}
           <div
             className="absolute flex h-20 w-20 items-center justify-center rounded-2xl border border-cyan-300/50 bg-[#0b1332]/90 shadow-[0_0_40px_rgba(34,211,238,0.45)]"
-            style={{ animation: 'jdaYadroOchilish 0.75s cubic-bezier(0.22, 1, 0.36, 1) 0.3s both' }}
+            style={{ animation: 'jdaYadroOchilish 1.15s cubic-bezier(0.22, 1, 0.36, 1) 0.45s both' }}
           >
             <img
               src="/ilova/kurs/icon-192.png"
@@ -392,7 +392,7 @@ export default function IlovaKirishAnimatsiya({ onTugadi }) {
         {/* Kinetik Sarlavha */}
         <div
           className="mt-4 space-y-2"
-          style={{ animation: 'jdaMatnKirish 0.7s cubic-bezier(0.16, 1, 0.3, 1) 0.65s both' }}
+          style={{ animation: 'jdaMatnKirish 1.05s cubic-bezier(0.16, 1, 0.3, 1) 1.15s both' }}
         >
           <div className="text-3xl font-black tracking-wider">
             <span className="bg-gradient-to-r from-cyan-200 via-white to-cyan-300 bg-clip-text text-transparent">
@@ -406,11 +406,18 @@ export default function IlovaKirishAnimatsiya({ onTugadi }) {
 
         <div
           className="mt-2 flex flex-col items-center gap-2.5"
-          style={{ animation: 'jdaSubKirish 0.6s ease-out 0.95s both' }}
+          style={{ animation: 'jdaSubKirish 0.85s ease-out 1.75s both' }}
         >
           <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-4 py-1.5 text-[11.5px] font-bold text-cyan-100 shadow-[0_0_20px_rgba(34,211,238,0.12)]">
             <Ikon nom="uchqun" olcham={13} className="text-amber-300" />
             <span>Sizdan mas’uliyat — bizdan natija</span>
+          </div>
+
+          <div
+            className="text-[11px] font-semibold text-slate-300/85 tracking-wide"
+            style={{ animation: 'jdaSubKirish 0.8s ease-out 2.25s both' }}
+          >
+            Video darslar · Sinov testlari · Masala daftari
           </div>
 
           {/* Mini audio-ekvalayzer */}
@@ -447,7 +454,7 @@ export default function IlovaKirishAnimatsiya({ onTugadi }) {
           <div
             key={`bar_${ijroSoni}`}
             className="h-full w-full origin-left rounded-full bg-gradient-to-r from-cyan-400 via-sky-300 to-fuchsia-500"
-            style={{ animation: 'jdaProgress 2.6s linear both' }}
+            style={{ animation: 'jdaProgress 4.75s cubic-bezier(0.22, 1, 0.36, 1) both' }}
           />
         </div>
         <div className="text-[10px] font-medium text-slate-400">

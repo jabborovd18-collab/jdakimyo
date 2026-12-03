@@ -5,7 +5,7 @@
   "start_url": "/ilova/kurs",
   "scope": "/ilova/kurs",
   "display": "standalone",
-  "orientation": "portrait",
+  "orientation": "any",
   "background_color": "#080d22",
   "theme_color": "#080d22",
   "icons": [
@@ -19,7 +19,13 @@
       "src": "/ilova/kurs/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "/ilova/kurs/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }

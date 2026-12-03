@@ -22,7 +22,7 @@ import {
   testHolatiniHisobla,
 } from '@/lib/ilova-kurs'
 import { kursAzolikHolati } from '@/lib/ilova-kurs-reyting'
-import { testUchunMajburiyVideolar } from '@/lib/ilova-video'
+import { testDarsRaqaminiAjrat, testUchunMajburiyVideolar } from '@/lib/ilova-video'
 
 export const dynamic = 'force-dynamic'
 
@@ -43,7 +43,7 @@ async function noyobDuelKodi() {
   return String(Date.now()).slice(-6)
 }
 
-async function ochiqKursSavollariniOl(kursId, userId = null, adminmi = false) {
+async function ochiqKursSavollariniOl(kursId, userId = null, adminmi = false, sinovDarsChegarasi = null) {
   const [testlar, videolar, korishlar] = await Promise.all([
     prisma.kursMavzuTest.findMany({
       where: { kursId, holat: 'faol' },
@@ -88,10 +88,29 @@ async function ochiqKursSavollariniOl(kursId, userId = null, adminmi = false) {
   const ochiqlar = testlar.filter((t) => {
     if (!testHolatiniHisobla(t).ochiq) return false
     if (adminmi) return true
+    if (sinovDarsChegarasi != null) {
+      const darsR = testDarsRaqaminiAjrat(t)
+      if (darsR != null && darsR > Number(sinovDarsChegarasi)) return false
+    }
     const kerakli = testUchunMajburiyVideolar(t, videolar)
     return kerakli.every((v) => tugaganSet.has(v.id))
   })
   return duelSavollariniTanla(ochiqlar, DUEL_SAVOL_SONI)
+}
+
+async function sinovDuelXonasiRuxsatlimi(savollar = [], sinovDarsChegarasi = null) {
+  if (sinovDarsChegarasi == null) return true
+  const testIds = [...new Set((Array.isArray(savollar) ? savollar : []).map((s) => s?.testId).filter(Boolean))]
+  if (testIds.length === 0) return true
+  const testlar = await prisma.kursMavzuTest.findMany({
+    where: { id: { in: testIds } },
+    select: { id: true, slug: true, nomi: true, tartib: true },
+  })
+  const chegara = Number(sinovDarsChegarasi)
+  return testlar.every((t) => {
+    const darsR = testDarsRaqaminiAjrat(t)
+    return darsR == null || darsR <= chegara
+  })
 }
 
 function mijozDuelHolati(duel, joriyUserId) {
@@ -335,7 +354,13 @@ export async function GET(request) {
     }
 
     const userId = session.user.id
-    const azolik = await kursAzolikHolati(userId, session.user.role)
+    const [dbUser, azolik] = await Promise.all([
+      prisma.user.findUnique({ where: { id: userId }, select: { isBanned: true } }),
+      kursAzolikHolati(userId, session.user.role),
+    ])
+    if (!dbUser || dbUser.isBanned) {
+      return NextResponse.json({ error: 'Kirish cheklangan' }, { status: 403, headers: ILOVA_ROBOTS_SARLAVHA })
+    }
     if (!azolik.kirishRuxsati) {
       return NextResponse.json({ error: 'Kurs a’zoligi yo‘q' }, { status: 403, headers: ILOVA_ROBOTS_SARLAVHA })
     }
@@ -405,10 +430,12 @@ export async function GET(request) {
       }
     }
 
+    const duelKurslar = azolik.biriktirilganKurslar.filter((k) => k.manba !== 'kurs_azo')
+
     return NextResponse.json(
       {
         success: true,
-        kurslar: azolik.biriktirilganKurslar,
+        kurslar: duelKurslar,
         aktivDuel: aktivHolat,
         statistika: {
           bugungiXpSoni,
@@ -443,14 +470,21 @@ export async function POST(request) {
     }
 
     const userId = session.user.id
-    const azolik = await kursAzolikHolati(userId, session.user.role)
+    const [dbUser, azolik] = await Promise.all([
+      prisma.user.findUnique({ where: { id: userId }, select: { isBanned: true } }),
+      kursAzolikHolati(userId, session.user.role),
+    ])
+    if (!dbUser || dbUser.isBanned) {
+      return NextResponse.json({ error: 'Kirish cheklangan' }, { status: 403, headers: ILOVA_ROBOTS_SARLAVHA })
+    }
     if (!azolik.kirishRuxsati) {
       return NextResponse.json({ error: 'Kurs a’zoligi yo‘q' }, { status: 403, headers: ILOVA_ROBOTS_SARLAVHA })
     }
 
-    const tana = await request.json()
+    const tana = await request.json().catch(() => ({}))
     const amal = tana?.amal
-    const allowedKursIds = azolik.biriktirilganKurslar.map((k) => k.id)
+    const duelKurslar = azolik.biriktirilganKurslar.filter((k) => k.manba !== 'kurs_azo')
+    const allowedKursIds = duelKurslar.map((k) => k.id)
 
     if (amal === 'navbat' || amal === 'yaratish') {
       // Agar o'quvchining hozir davom etayotgan jonli dueli bo'lsa, ikkinchi parallel duel ochtirmaymiz
@@ -473,7 +507,8 @@ export async function POST(request) {
       }
 
       const kursId = String(tana?.kursId || allowedKursIds[0] || '').trim()
-      if (!kursId || (!azolik.adminmi && !allowedKursIds.includes(kursId))) {
+      const ruxsatKurs = duelKurslar.find((k) => k.id === kursId)
+      if (!kursId || (!azolik.adminmi && !ruxsatKurs)) {
         return NextResponse.json({ error: 'Kurs tanlanmagan' }, { status: 400, headers: ILOVA_ROBOTS_SARLAVHA })
       }
 
@@ -484,7 +519,7 @@ export async function POST(request) {
       })
 
       if (amal === 'navbat') {
-        const nomzod = await prisma.kursDuel.findFirst({
+        const nomzodlar = await prisma.kursDuel.findMany({
           where: {
             kursId,
             turi: 'navbat',
@@ -494,8 +529,16 @@ export async function POST(request) {
             createdAt: { gte: new Date(Date.now() - 45 * 1000) },
           },
           orderBy: { createdAt: 'asc' },
-          select: { id: true },
+          take: 5,
+          select: { id: true, savollar: true },
         })
+        let nomzod = null
+        for (const n of nomzodlar) {
+          if (azolik.adminmi || (await sinovDuelXonasiRuxsatlimi(n.savollar, ruxsatKurs?.sinovDarsChegarasi))) {
+            nomzod = n
+            break
+          }
+        }
 
         if (nomzod) {
           const hozir = new Date()
@@ -518,7 +561,12 @@ export async function POST(request) {
         }
       }
 
-      const savollar = await ochiqKursSavollariniOl(kursId, userId, azolik.adminmi)
+      const savollar = await ochiqKursSavollariniOl(
+        kursId,
+        userId,
+        azolik.adminmi,
+        azolik.adminmi ? null : ruxsatKurs?.sinovDarsChegarasi ?? null,
+      )
       if (savollar.length < DUEL_SAVOL_SONI) {
         return NextResponse.json(
           { error: `Duel uchun nazariy videosi ko‘rilgan ochiq testlarda kamida ${DUEL_SAVOL_SONI} ta savol bo‘lishi kerak.` },
@@ -585,9 +633,16 @@ export async function POST(request) {
           { headers: ILOVA_ROBOTS_SARLAVHA },
         )
       }
-      if (!azolik.adminmi && !allowedKursIds.includes(xona.kursId)) {
+      const joinKurs = azolik.biriktirilganKurslar.find((k) => k.id === xona.kursId)
+      if (!azolik.adminmi && !joinKurs) {
         return NextResponse.json(
           { error: 'Bu duel siz a’zo bo‘lmagan kurs uchun ochilgan.' },
+          { status: 403, headers: ILOVA_ROBOTS_SARLAVHA },
+        )
+      }
+      if (!azolik.adminmi && !(await sinovDuelXonasiRuxsatlimi(xona.savollar, joinKurs?.sinovDarsChegarasi))) {
+        return NextResponse.json(
+          { error: `Bu dueldagi savollar 3 kunlik sinov chegarasidan (1–${joinKurs?.sinovDarsChegarasi}-dars) tashqarida.` },
           { status: 403, headers: ILOVA_ROBOTS_SARLAVHA },
         )
       }

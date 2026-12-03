@@ -48,6 +48,7 @@ export default function TestMuharrirModal({
   const [mavzuNomi, setMavzuNomi] = useState(tahrirTest?.mavzuNomi || '')
   const [tavsif, setTavsif] = useState(tahrirTest?.tavsif || '')
   const [vaqtDaqiqa, setVaqtDaqiqa] = useState(tahrirTest?.vaqtDaqiqa || 20)
+  const [savolBankDanSoni, setSavolBankDanSoni] = useState(tahrirTest?.savolBankDanSoni || 0)
   const [holat, setHolat] = useState(tahrirTest?.holat || 'qoralama')
   const [boshlanishVaqti, setBoshlanishVaqti] = useState(
     tahrirTest?.boshlanishVaqti ? toshkentDatetimeLocal(tahrirTest.boshlanishVaqti) : '',
@@ -170,6 +171,7 @@ export default function TestMuharrirModal({
           mavzuNomi,
           tavsif,
           vaqtDaqiqa,
+          savolBankDanSoni: Number(savolBankDanSoni) || 0,
           holat,
           boshlanishVaqti: boshlanishVaqti || null,
           tugashVaqti: tugashVaqti || null,
@@ -252,9 +254,9 @@ export default function TestMuharrirModal({
               required
             />
           </div>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-3 gap-2">
             <div>
-              <label className="block text-xs font-semibold text-[var(--v3-xira)] mb-1">Vaqt (daqiqa)</label>
+              <label className="block text-xs font-semibold text-[var(--v3-xira)] mb-1">Vaqt (daq)</label>
               <input
                 type="number"
                 min={1}
@@ -265,7 +267,19 @@ export default function TestMuharrirModal({
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[var(--v3-xira)] mb-1">Qo‘lda holati</label>
+              <label className="block text-xs font-semibold text-[var(--v3-xira)] mb-1">Bankdan (soni)</label>
+              <input
+                type="number"
+                min={0}
+                max={200}
+                value={savolBankDanSoni}
+                onChange={(e) => setSavolBankDanSoni(Number(e.target.value))}
+                title="0 = yuqoridagi savollar, >0 = dars savollar bankidan tasodifiy"
+                className="v3-kirish w-full text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-[var(--v3-xira)] mb-1">Holati</label>
               <select
                 value={holat}
                 onChange={(e) => setHolat(e.target.value)}

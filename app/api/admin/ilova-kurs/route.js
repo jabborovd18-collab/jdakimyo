@@ -12,6 +12,7 @@ import {
   testOzlashtirishHolati,
 } from '@/lib/ilova-kurs'
 import { top5MukofotlarniHisobla } from '@/lib/ilova-kurs-reyting'
+import { yettiKategoriyaTaminla } from '@/lib/ilova-daraxt'
 import { toshkentSanaParsla } from '@/lib/sana'
 
 export const dynamic = 'force-dynamic'
@@ -47,6 +48,7 @@ export async function GET(request) {
       return NextResponse.json({ error: "Ruxsat yo'q" }, { status: 403 })
     }
 
+    await yettiKategoriyaTaminla()
     const url = new URL(request.url)
 
     // Foydalanuvchi qidirish (kursga qo'shish uchun)
@@ -289,7 +291,7 @@ export async function POST(request) {
       return NextResponse.json({ error: "Ruxsat yo'q" }, { status: 403 })
     }
 
-    const tana = await request.json()
+    const tana = await request.json().catch(() => ({}))
     const turi = tana?.turi
 
     if (turi === 'sozlama_saqla') {
@@ -297,14 +299,42 @@ export async function POST(request) {
       const reklamaMatn = String(tana.reklamaMatn || '').trim().slice(0, 3000) || null
       const tgAloqaUrl = xavfsizHavola(tana.tgAloqaUrl, 500)
       const tgAloqaMatn = String(tana.tgAloqaMatn || '').trim().slice(0, 80) || SUKUT_REKLAMA.tgAloqaMatn
+      const tolovKartaRaqam = String(tana.tolovKartaRaqam || '').trim().slice(0, 40) || null
+      const tolovKartaEgasi = String(tana.tolovKartaEgasi || '').trim().slice(0, 120) || null
+      const tolovIzoh = String(tana.tolovIzoh || '').trim().slice(0, 1000) || null
+      const sinovKun = Math.max(1, Math.min(30, parseInt(String(tana.sinovKun ?? 3), 10) || 3))
+      const sinovDarsSoni = Math.max(1, Math.min(20, parseInt(String(tana.sinovDarsSoni ?? 3), 10) || 3))
       const afzalliklar = Array.isArray(tana.afzalliklar)
         ? tana.afzalliklar.map((x) => String(x || '').trim()).filter(Boolean).slice(0, 8)
         : SUKUT_REKLAMA.afzalliklar
 
       const sozlama = await prisma.ilovaSozlama.upsert({
         where: { id: 'asosiy' },
-        create: { id: 'asosiy', reklamaSarlavha, reklamaMatn, afzalliklar, tgAloqaUrl, tgAloqaMatn },
-        update: { reklamaSarlavha, reklamaMatn, afzalliklar, tgAloqaUrl, tgAloqaMatn },
+        create: {
+          id: 'asosiy',
+          reklamaSarlavha,
+          reklamaMatn,
+          afzalliklar,
+          tgAloqaUrl,
+          tgAloqaMatn,
+          tolovKartaRaqam,
+          tolovKartaEgasi,
+          tolovIzoh,
+          sinovKun,
+          sinovDarsSoni,
+        },
+        update: {
+          reklamaSarlavha,
+          reklamaMatn,
+          afzalliklar,
+          tgAloqaUrl,
+          tgAloqaMatn,
+          tolovKartaRaqam,
+          tolovKartaEgasi,
+          tolovIzoh,
+          sinovKun,
+          sinovDarsSoni,
+        },
       })
       return NextResponse.json({ success: true, sozlama })
     }
@@ -319,13 +349,38 @@ export async function POST(request) {
       const reklamaMatn = String(tana.reklamaMatn || '').trim().slice(0, 2000) || null
       const tgAloqa = String(tana.tgAloqa || '').trim().slice(0, 300) || null
       const rang = ['blue', 'emerald', 'amber', 'purple', 'rose'].includes(tana.rang) ? tana.rang : 'blue'
+      const otaId = tana.otaId ? String(tana.otaId).trim() : null
+      const turkumTuri = ['nazariy', 'quiz', 'masala', 'elementlar', 'reaksiyalar', 'audio'].includes(tana.turkumTuri)
+        ? tana.turkumTuri
+        : 'nazariy'
+      const ketmaKet = tana.ketmaKet !== false
+      const otishFoiz = Math.max(50, Math.min(100, parseInt(String(tana.otishFoiz ?? 80), 10) || 80))
+      const quizKetmaKetSoni = Math.max(1, Math.min(10, parseInt(String(tana.quizKetmaKetSoni ?? 3), 10) || 3))
+      const narxSom = Math.max(0, parseInt(String(tana.narxSom ?? 0), 10) || 0)
+      const obunaKun = Math.max(0, parseInt(String(tana.obunaKun ?? 30), 10) || 0)
       const faol = tana.faol !== false
       const tartib = Number.isFinite(Number(tana.tartib)) ? Number(tana.tartib) : 0
 
       if (tana.id) {
         const kurs = await prisma.kurs.update({
           where: { id: String(tana.id) },
-          data: { nomi, qisqaNomi, tavsif, reklamaMatn, tgAloqa, rang, faol, tartib },
+          data: {
+            nomi,
+            qisqaNomi,
+            tavsif,
+            reklamaMatn,
+            tgAloqa,
+            rang,
+            otaId: otaId && otaId !== String(tana.id) ? otaId : null,
+            turkumTuri,
+            ketmaKet,
+            otishFoiz,
+            quizKetmaKetSoni,
+            narxSom,
+            obunaKun,
+            faol,
+            tartib,
+          },
         })
         return NextResponse.json({ success: true, kurs })
       }
@@ -335,7 +390,24 @@ export async function POST(request) {
       if (bor) slug = `${slug}-${Date.now().toString(36).slice(-4)}`
 
       const kurs = await prisma.kurs.create({
-        data: { slug, nomi, qisqaNomi, tavsif, reklamaMatn, tgAloqa, rang, faol, tartib },
+        data: {
+          slug,
+          nomi,
+          qisqaNomi,
+          tavsif,
+          reklamaMatn,
+          tgAloqa,
+          rang,
+          otaId,
+          turkumTuri,
+          ketmaKet,
+          otishFoiz,
+          quizKetmaKetSoni,
+          narxSom,
+          obunaKun,
+          faol,
+          tartib,
+        },
       })
       return NextResponse.json({ success: true, kurs })
     }
@@ -352,6 +424,15 @@ export async function POST(request) {
       if (!kursId || !userId) {
         return NextResponse.json({ error: 'Kurs va o‘quvchini tanlang' }, { status: 400 })
       }
+      const kurs = await prisma.kurs.findUnique({
+        where: { id: kursId },
+        select: { id: true, obunaKun: true },
+      })
+      if (!kurs) {
+        return NextResponse.json({ error: 'Kurs topilmadi' }, { status: 404 })
+      }
+      const kun = Math.max(0, Number(kurs.obunaKun) || 0)
+      const tugashAt = kun > 0 ? new Date(Date.now() + kun * 86400000) : null
       const izoh = String(tana.izoh || '').trim().slice(0, 200) || null
       const azolik = await prisma.kursAzolik.upsert({
         where: { kursId_userId: { kursId, userId } },
@@ -359,11 +440,17 @@ export async function POST(request) {
           kursId,
           userId,
           holat: 'faol',
+          manba: 'admin',
+          tugashAt,
+          sinovDarsChegarasi: null,
           qoshganAdminId: user.id,
           izoh,
         },
         update: {
           holat: 'faol',
+          manba: 'admin',
+          tugashAt,
+          sinovDarsChegarasi: null,
           qoshganAdminId: user.id,
           ...(izoh !== null ? { izoh } : {}),
         },
@@ -391,11 +478,15 @@ export async function POST(request) {
         return NextResponse.json({ error: 'Kurs va test nomini kiriting.' }, { status: 400 })
       }
 
-      const norm = savollarniNormallashtir(tana.savollar)
-      if (!norm.ok) {
-        return NextResponse.json({ error: norm.xato }, { status: 400 })
+      const savolBankDanSoni = Math.max(0, Math.min(200, Number.parseInt(String(tana.savolBankDanSoni ?? 0), 10) || 0))
+      const xomSavollar = Array.isArray(tana.savollar) ? tana.savollar : []
+      let norm = { ok: true, savollar: [] }
+      if (savolBankDanSoni <= 0 || xomSavollar.length > 0) {
+        norm = savollarniNormallashtir(tana.savollar)
+        if (!norm.ok) {
+          return NextResponse.json({ error: norm.xato }, { status: 400 })
+        }
       }
-
       const vaqtDaqiqa = Math.max(1, Math.min(240, Number.parseInt(String(tana.vaqtDaqiqa ?? 20), 10) || 20))
       const holat = ['qoralama', 'faol', 'yopiq'].includes(tana.holat) ? tana.holat : 'qoralama'
       const boshlanishVaqti = tana.boshlanishVaqti ? toshkentSanaParsla(tana.boshlanishVaqti) : null
@@ -450,6 +541,7 @@ export async function POST(request) {
             tavsif,
             savollar: norm.savollar,
             savollarSoni: norm.savollar.length,
+            savolBankDanSoni,
             vaqtDaqiqa,
             holat,
             boshlanishVaqti,
@@ -476,6 +568,7 @@ export async function POST(request) {
           tavsif,
           savollar: norm.savollar,
           savollarSoni: norm.savollar.length,
+          savolBankDanSoni,
           vaqtDaqiqa,
           holat,
           boshlanishVaqti,

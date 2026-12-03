@@ -21,8 +21,11 @@ import {
 } from '@/lib/ilova-kurs-reyting'
 import {
   DEFAULT_DRIVE_DAVOMIYLIK_SONIYA,
+  testDarsRaqaminiAjrat,
   testUchunMajburiyVideolar,
 } from '@/lib/ilova-video'
+import { sinovHuquqiniTekshir } from '@/lib/ilova-daraxt'
+import { darsZanjiriniHisobla } from '@/lib/ilova-zanjir'
 
 export const dynamic = 'force-dynamic'
 
@@ -66,7 +69,8 @@ export async function GET() {
         currentStreak: true,
         longestStreak: true,
         createdAt: true,
-        telegramUlanish: { select: { username: true, xabarlar: true } },
+        ilovaSinovBoshlandiAt: true,
+        telegramUlanish: { select: { chatId: true, username: true, xabarlar: true } },
         _count: { select: { certificates: true, achievements: true } },
       },
     })
@@ -78,27 +82,19 @@ export async function GET() {
       )
     }
 
-    const azolik = await kursAzolikHolati(user.id, user.role)
-    if (!azolik.kirishRuxsati) {
-      return NextResponse.json(
-        {
-          authenticated: true,
-          kirishRuxsati: false,
-          user,
-          sozlama,
-          faolKurslar: azolik.faolKurslar,
-        },
-        { headers: ILOVA_ROBOTS_SARLAVHA },
-      )
-    }
-
-    // Muddati yetgan 24 soatlik TOP-5 mukofotlarni yengil rejimda tekshiramiz (45s kesh)
-    await top5MukofotlarniHisobla({ majburiy: false })
+    const [azolik, sinovHuquqi] = await Promise.all([
+      kursAzolikHolati(user.id, user.role),
+      sinovHuquqiniTekshir(user),
+      // Muddati yetgan 24 soatlik TOP-5 mukofotlarni yengil rejimda tekshiramiz (45s kesh)
+      top5MukofotlarniHisobla({ majburiy: false }),
+    ])
 
     const biriktirilganKursIds = azolik.biriktirilganKurslar.map((k) => k.id)
+    const kursOrFilter = biriktirilganKursIds.length > 0
+      ? [{ kursId: null }, { kursId: { in: biriktirilganKursIds } }]
+      : [{ kursId: null }]
 
     const [
-      yangiUser,
       elonlar,
       testlar,
       foydalanuvchiUrinishlari,
@@ -108,15 +104,17 @@ export async function GET() {
       duelAgg,
       videolar,
       videoKorishlar,
+      qollanmalar,
+      qollanmaOqishlar,
+      masalaToplamlar,
+      masalaTopshiriqlar,
+      audiolar,
+      audioTinglashlar,
     ] = await Promise.all([
-      prisma.user.findUnique({
-        where: { id: user.id },
-        select: { experience: true, totalPoints: true, level: true, currentStreak: true },
-      }),
       prisma.kursElon.findMany({
         where: {
           faol: true,
-          OR: [{ kursId: null }, { kursId: { in: biriktirilganKursIds } }],
+          OR: kursOrFilter,
         },
         orderBy: [{ pin: 'desc' }, { createdAt: 'desc' }],
         take: 50,
@@ -126,49 +124,52 @@ export async function GET() {
           _count: { select: { tasdiqlar: true } },
         },
       }),
-      prisma.kursMavzuTest.findMany({
-        where: {
-          kursId: { in: biriktirilganKursIds },
-          ...(azolik.adminmi ? {} : { holat: { not: 'qoralama' } }),
-        },
-        orderBy: [{ tartib: 'asc' }, { createdAt: 'desc' }],
-        select: {
-          id: true,
-          kursId: true,
-          slug: true,
-          nomi: true,
-          mavzuNomi: true,
-          tavsif: true,
-          savollarSoni: true,
-          vaqtDaqiqa: true,
-          holat: true,
-          boshlanishVaqti: true,
-          tugashVaqti: true,
-          aralashtir: true,
-          izohKorsat: true,
-          urinishXp: true,
-          tartib: true,
-          majburiyVideoId: true,
-          majburiyVideo: {
+      biriktirilganKursIds.length > 0
+        ? prisma.kursMavzuTest.findMany({
+            where: {
+              kursId: { in: biriktirilganKursIds },
+              ...(azolik.adminmi ? {} : { holat: { not: 'qoralama' } }),
+            },
+            orderBy: [{ tartib: 'asc' }, { createdAt: 'desc' }],
             select: {
               id: true,
               kursId: true,
+              slug: true,
               nomi: true,
+              mavzuNomi: true,
+              tavsif: true,
+              savollarSoni: true,
+              savolBankDanSoni: true,
+              vaqtDaqiqa: true,
               holat: true,
-              manbaTuri: true,
-              r2Kalit: true,
-              driveFileId: true,
-              davomiylikSoniya: true,
+              boshlanishVaqti: true,
+              tugashVaqti: true,
+              aralashtir: true,
+              izohKorsat: true,
+              urinishXp: true,
+              tartib: true,
+              majburiyVideoId: true,
+              majburiyVideo: {
+                select: {
+                  id: true,
+                  kursId: true,
+                  nomi: true,
+                  holat: true,
+                  manbaTuri: true,
+                  r2Kalit: true,
+                  driveFileId: true,
+                  davomiylikSoniya: true,
+                },
+              },
+              kurs: { select: { id: true, nomi: true, rang: true } },
+              _count: {
+                select: {
+                  urinishlar: { where: { holat: 'yakunlandi', urinishRaqami: 1 } },
+                },
+              },
             },
-          },
-          kurs: { select: { id: true, nomi: true, rang: true } },
-          _count: {
-            select: {
-              urinishlar: { where: { holat: 'yakunlandi', urinishRaqami: 1 } },
-            },
-          },
-        },
-      }),
+          })
+        : Promise.resolve([]),
       prisma.kursMavzuUrinish.findMany({
         where: { userId: user.id },
         orderBy: { urinishRaqami: 'desc' },
@@ -187,56 +188,166 @@ export async function GET() {
           yakunlanganVaqt: true,
         },
       }),
-      prisma.kursTopMukofot.findMany({
-        where: { userId: user.id, test: { kursId: { in: biriktirilganKursIds } } },
-        include: { test: { select: { nomi: true, mavzuNomi: true } } },
-        orderBy: { olinganVaqt: 'desc' },
-      }),
-      kursUmumiyReytinginiOl({ kursIds: biriktirilganKursIds, limit: 500, tekshir: false }),
+      biriktirilganKursIds.length > 0
+        ? prisma.kursTopMukofot.findMany({
+            where: { userId: user.id, test: { kursId: { in: biriktirilganKursIds } } },
+            include: { test: { select: { nomi: true, mavzuNomi: true } } },
+            orderBy: { olinganVaqt: 'desc' },
+          })
+        : Promise.resolve([]),
+      biriktirilganKursIds.length > 0
+        ? kursUmumiyReytinginiOl({ kursIds: biriktirilganKursIds, limit: 500, tekshir: false })
+        : Promise.resolve([]),
       prisma.ilovaSavolBelgi.findMany({
         where: { userId: user.id },
         select: { testId: true, savolId: true, turi: true },
       }),
-      prisma.kursDuel.aggregate({
-        where: {
-          holat: 'yakunlandi',
-          golibUserId: user.id,
-          kursId: { in: biriktirilganKursIds },
-        },
-        _sum: { berilganXp: true },
-        _count: { id: true },
+      biriktirilganKursIds.length > 0
+        ? prisma.kursDuel.aggregate({
+            where: {
+              holat: 'yakunlandi',
+              golibUserId: user.id,
+              kursId: { in: biriktirilganKursIds },
+            },
+            _sum: { berilganXp: true },
+            _count: { id: true },
+          })
+        : Promise.resolve({ _sum: { berilganXp: 0 }, _count: { id: 0 } }),
+      biriktirilganKursIds.length > 0
+        ? prisma.kursVideo.findMany({
+            where: {
+              kursId: { in: biriktirilganKursIds },
+              ...(azolik.adminmi ? {} : { holat: { not: 'qoralama' } }),
+            },
+            orderBy: [{ darsRaqam: 'asc' }, { turRaqami: 'asc' }, { tartib: 'asc' }, { createdAt: 'desc' }],
+            select: {
+              id: true,
+              kursId: true,
+              darsRaqam: true,
+              turRaqami: true,
+              bolim: true,
+              nomi: true,
+              tavsif: true,
+              manbaTuri: true,
+              r2Kalit: true,
+              driveFileId: true,
+              posterUrl: true,
+              davomiylikSoniya: true,
+              hajmBayt: true,
+              holat: true,
+              majburiyKorish: true,
+              kurs: { select: { id: true, nomi: true } },
+            },
+          })
+        : Promise.resolve([]),
+      prisma.kursVideoKorish.findMany({
+        where: { userId: user.id },
       }),
-      prisma.kursVideo.findMany({
-        where: {
-          kursId: { in: biriktirilganKursIds },
-          ...(azolik.adminmi ? {} : { holat: { not: 'qoralama' } }),
-        },
-        orderBy: [{ darsRaqam: 'asc' }, { turRaqami: 'asc' }, { tartib: 'asc' }, { createdAt: 'desc' }],
+      biriktirilganKursIds.length > 0
+        ? prisma.kursQollanma.findMany({
+            where: {
+              kursId: { in: biriktirilganKursIds },
+              ...(azolik.adminmi ? {} : { holat: 'faol' }),
+            },
+            orderBy: [{ darsRaqam: 'asc' }, { tartib: 'asc' }, { createdAt: 'asc' }],
+          })
+        : Promise.resolve([]),
+      prisma.kursQollanmaOqish.findMany({
+        where: { userId: user.id },
+      }),
+      biriktirilganKursIds.length > 0
+        ? prisma.kursMasalaToplam.findMany({
+            where: {
+              kursId: { in: biriktirilganKursIds },
+              ...(azolik.adminmi ? {} : { holat: 'faol' }),
+            },
+            orderBy: [{ darsRaqam: 'asc' }, { tartib: 'asc' }, { createdAt: 'asc' }],
+            select: {
+              id: true,
+              kursId: true,
+              darsRaqam: true,
+              alohidaDars: true,
+              nomi: true,
+              tavsif: true,
+              pdfBetlar: true,
+              masalaSoni: true,
+              yashilMin: true,
+              binafshaMax: true,
+              kulrangMax: true,
+              sariqMax: true,
+              qizilMax: true,
+              majburiy: true,
+              holat: true,
+              tartib: true,
+              kurs: { select: { id: true, nomi: true } },
+            },
+          })
+        : Promise.resolve([]),
+      prisma.kursMasalaTopshiriq.findMany({
+        where: { userId: user.id },
         select: {
           id: true,
-          kursId: true,
-          darsRaqam: true,
-          turRaqami: true,
-          bolim: true,
-          nomi: true,
-          tavsif: true,
-          manbaTuri: true,
-          r2Kalit: true,
-          driveFileId: true,
-          posterUrl: true,
-          davomiylikSoniya: true,
-          hajmBayt: true,
+          toplamId: true,
+          yashilSoni: true,
+          binafshaSoni: true,
+          kulrangSoni: true,
+          sariqSoni: true,
+          qizilSoni: true,
+          otdi: true,
           holat: true,
-          majburiyKorish: true,
-          kurs: { select: { id: true, nomi: true } },
+          providerMeta: true,
+          updatedAt: true,
         },
       }),
-      prisma.kursVideoKorish.findMany({
+      biriktirilganKursIds.length > 0
+        ? prisma.kursAudio.findMany({
+            where: {
+              kursId: { in: biriktirilganKursIds },
+              ...(azolik.adminmi ? {} : { holat: 'faol' }),
+            },
+            orderBy: [{ darsRaqam: 'asc' }, { tartib: 'asc' }, { createdAt: 'asc' }],
+            select: {
+              id: true,
+              kursId: true,
+              darsRaqam: true,
+              nomi: true,
+              tavsif: true,
+              muqovaUrl: true,
+              davomiylikSoniya: true,
+              holat: true,
+              tartib: true,
+              kurs: { select: { id: true, nomi: true } },
+            },
+          })
+        : Promise.resolve([]),
+      prisma.kursAudioTinglash.findMany({
         where: { userId: user.id },
       }),
     ])
 
     const videoKorishMap = new Map(videoKorishlar.map((k) => [k.videoId, k]))
+    const qollanmaOqishMap = new Map(qollanmaOqishlar.map((q) => [q.qollanmaId, q]))
+    const masalaTopshiriqMap = new Map(masalaTopshiriqlar.map((m) => [m.toplamId, m]))
+    const audioTinglashMap = new Map(audioTinglashlar.map((a) => [a.audioId, a]))
+    const vidById = new Map(videolar.map((v) => [v.id, v]))
+    const videoKorishPlain = Object.fromEntries(
+      videoKorishlar.map((k) => {
+        const v = vidById.get(k.videoId)
+        const jami = Math.max(
+          v?.davomiylikSoniya || 0,
+          k.jamiSoniya || 0,
+          v?.manbaTuri === 'gdrive' ? DEFAULT_DRIVE_DAVOMIYLIK_SONIYA : 0,
+        )
+        const foiz = k.tugallandi ? 100 : jami > 0 ? Math.min(99, Math.round(((k.maxSoniya || 0) / jami) * 100)) : 0
+        return [k.videoId, { maxSoniya: k.maxSoniya, jamiSoniya: jami, tugallandi: k.tugallandi, foiz }]
+      }),
+    )
+    const qollanmaOqishPlain = Object.fromEntries(
+      qollanmaOqishlar.map((q) => [q.qollanmaId, q]),
+    )
+    const masalaTopshiriqPlain = Object.fromEntries(
+      masalaTopshiriqlar.map((m) => [m.toplamId, m]),
+    )
 
     const urinishMap = new Map()
     for (const u of foydalanuvchiUrinishlari) {
@@ -244,6 +355,32 @@ export async function GET() {
       urinishMap.get(u.testId).push(u)
     }
     const mukofotByTest = new Map(foydalanuvchiMukofotlari.map((m) => [m.testId, m]))
+
+    // Har bir ochiq kurs uchun avtomatik dars zanjirini (1-bosqich: Video+PDF -> 2-bosqich: 3x80% Quiz + Masala) hisoblaymiz
+    const darsZanjirlari = {}
+    const darsByTestId = new Map()
+    const urinishObjMap = Object.fromEntries(urinishMap.entries())
+    for (const k of azolik.biriktirilganKurslar) {
+      const zanjir = darsZanjiriniHisobla({
+        kurs: k,
+        videolar,
+        qollanmalar,
+        testlar,
+        masalaToplamlar,
+        videoKorishMap: videoKorishPlain,
+        qollanmaOqishMap: qollanmaOqishPlain,
+        testUrinishMap: urinishObjMap,
+        masalaTopshiriqMap: masalaTopshiriqPlain,
+        sinovDarsChegarasi: k.sinovDarsChegarasi ?? null,
+        adminmi: azolik.adminmi,
+      })
+      darsZanjirlari[k.id] = zanjir
+      for (const d of zanjir) {
+        for (const dt of d.testlar) {
+          darsByTestId.set(dt.id, { dars: d, testHolat: dt })
+        }
+      }
+    }
 
     const tayyorTestlar = testlar.map((t) => {
       const list = urinishMap.get(t.id) || []
@@ -264,6 +401,11 @@ export async function GET() {
           )
         : 0
       const videoQulflangan = Boolean(!azolik.adminmi && kutilayotganVid)
+      const zanjirMalumot = darsByTestId.get(t.id)
+      const darsObj = zanjirMalumot?.dars || null
+      const dtHolat = zanjirMalumot?.testHolat || null
+      const pdfQulflangan = Boolean(!azolik.adminmi && darsObj && !darsObj.bosqich1.pdfTugadi)
+      const darsQulflangan = Boolean(!azolik.adminmi && darsObj && !darsObj.ochiq)
       const tozaTest = { ...t }
       if (tozaTest.majburiyVideo) {
         tozaTest.majburiyVideo = {
@@ -275,6 +417,8 @@ export async function GET() {
       }
       return {
         ...tozaTest,
+        darsRaqam: testDarsRaqaminiAjrat(t),
+        savollarSoni: t.savolBankDanSoni > 0 ? t.savolBankDanSoni : t.savollarSoni,
         haqiqiyHolat: testHolatiniHisobla(t),
         ishtirokchilarSoni: t._count?.urinishlar || 0,
         birinchiUrinish: birinchi,
@@ -284,6 +428,13 @@ export async function GET() {
         ozlashtirish,
         topMukofot: mukofotByTest.get(t.id) || null,
         videoQulflangan,
+        pdfQulflangan,
+        darsQulflangan,
+        qulfSababi: darsObj?.qulfSababi || null,
+        kalitYopiq: Boolean(dtHolat?.kalitYopiq),
+        joriyKetmaKet: dtHolat?.joriyKetmaKet || 0,
+        maxKetmaKet: dtHolat?.maxKetmaKet || 0,
+        kerakliKetmaKet: dtHolat?.kerakliSoni || 3,
         majburiyVideoProgress: birinchiVid
           ? {
               videoId: birinchiVid.id,
@@ -419,15 +570,17 @@ export async function GET() {
         }
       })
 
-    const kurslarKesimi = azolik.biriktirilganKurslar.map((k) => {
-      const kTestlar = tayyorTestlar.filter((t) => t.kursId === k.id)
-      const kYechilgan = kTestlar.filter((t) => Boolean(t.birinchiUrinish)).length
-      return {
-        ...k,
-        jamiTest: kTestlar.length,
-        yechilganTest: kYechilgan,
-      }
-    })
+    const kurslarKesimi = azolik.biriktirilganKurslar
+      .filter((k) => k.manba !== 'kurs_azo')
+      .map((k) => {
+        const kTestlar = tayyorTestlar.filter((t) => t.kursId === k.id)
+        const kYechilgan = kTestlar.filter((t) => Boolean(t.birinchiUrinish)).length
+        return {
+          ...k,
+          jamiTest: kTestlar.length,
+          yechilganTest: kYechilgan,
+        }
+      })
 
     const jarayonTestSet = new Set(
       tayyorTestlar.filter((t) => Boolean(t.jarayondaUrinish)).map((t) => t.id),
@@ -473,14 +626,58 @@ export async function GET() {
       kurslarKesimi,
     }
 
+    const tayyorVideolar = videolar.map(({ r2Kalit: _r2, driveFileId: _df, ...v }) => {
+      const k = videoKorishMap.get(v.id)
+      const jami = Math.max(
+        v.davomiylikSoniya || 0,
+        k?.jamiSoniya || 0,
+        v.manbaTuri === 'gdrive' ? DEFAULT_DRIVE_DAVOMIYLIK_SONIYA : 0,
+      )
+      const foiz = k?.tugallandi
+        ? 100
+        : jami > 0
+          ? Math.min(99, Math.round(((k?.maxSoniya || 0) / jami) * 100))
+          : 0
+      return {
+        ...v,
+        majburiyKorish: Boolean(v.majburiyKorish || v.bolim === 'dars'),
+        kursNomi: v.kurs?.nomi || '',
+        korish: {
+          maxSoniya: k?.maxSoniya || 0,
+          jamiSoniya: jami,
+          foiz,
+          tugallandi: Boolean(k?.tugallandi),
+          oxirgiHeartbeatAt: k?.oxirgiHeartbeatAt ? new Date(k.oxirgiHeartbeatAt).toISOString() : null,
+        },
+      }
+    })
+
+    // Telefon <-> Kompyuter orasida 1 bosishda davom ettirish uchun oxirgi chala ko'rilgan ochiq video
+    const oxirgiFaolVideo =
+      tayyorVideolar
+        .filter((v) => v.holat === 'faol' && !v.korish?.tugallandi && (v.korish?.maxSoniya || 0) >= 3)
+        .sort(
+          (a, b) =>
+            new Date(b.korish?.oxirgiHeartbeatAt || 0).getTime() -
+            new Date(a.korish?.oxirgiHeartbeatAt || 0).getTime(),
+        )[0] || null
+
+    const korinadiganKurslar = azolik.biriktirilganKurslar.filter((k) => k.manba !== 'kurs_azo')
+
     return NextResponse.json(
       {
         authenticated: true,
         kirishRuxsati: true,
+        obunaliRuxsat: azolik.adminmi || korinadiganKurslar.length > 0,
         adminmi: azolik.adminmi,
-        user: { ...user, ...yangiUser },
+        user,
         sozlama,
-        biriktirilganKurslar: azolik.biriktirilganKurslar,
+        sinovHuquqi,
+        kursDaraxti: azolik.kursDaraxti,
+        tekisKurslar: azolik.tekisKurslar,
+        biriktirilganKurslar: korinadiganKurslar,
+        darsZanjirlari,
+        oqilmaganElonlarSoni: elonlar.filter((e) => e.tasdiqlar.length === 0).length,
         elonlar: elonlar.map((e) => ({
           id: e.id,
           kursId: e.kursId,
@@ -498,31 +695,68 @@ export async function GET() {
           tanishdim: e.tasdiqlar.length > 0,
           tanishganlarSoni: e._count?.tasdiqlar || 0,
         })),
-        testlar: tayyorTestlar,
-        videolar: videolar.map(({ r2Kalit: _r2, driveFileId: _df, ...v }) => {
-          const k = videoKorishMap.get(v.id)
-          const jami = Math.max(
-            v.davomiylikSoniya || 0,
-            k?.jamiSoniya || 0,
-            v.manbaTuri === 'gdrive' ? DEFAULT_DRIVE_DAVOMIYLIK_SONIYA : 0,
-          )
-          const foiz = k?.tugallandi
+        qollanmalar: qollanmalar.map(({ r2Kalit: _rk, faylUrl: _fu, ...q }) => {
+          const o = qollanmaOqishMap.get(q.id)
+          const betlar = Array.isArray(o?.korilganBetlar) ? o.korilganBetlar : []
+          const minS = Math.max(15, Number(q.minOqishSoniya) || 120)
+          const foiz = o?.tugallandi
             ? 100
-            : jami > 0
-              ? Math.min(99, Math.round(((k?.maxSoniya || 0) / jami) * 100))
-              : 0
+            : Math.min(99, Math.round((((o?.yigilganSoniya || 0) / minS) * 0.65 + (betlar.length / Math.max(1, q.betlarSoni || 1)) * 0.35) * 100))
           return {
-            ...v,
-            majburiyKorish: Boolean(v.majburiyKorish || v.bolim === 'dars'),
-            kursNomi: v.kurs?.nomi || '',
-            korish: {
-              maxSoniya: k?.maxSoniya || 0,
-              jamiSoniya: jami,
+            ...q,
+            oqish: {
+              oxirgiBet: o?.oxirgiBet || 1,
+              korilganBetlar: betlar,
+              yigilganSoniya: o?.yigilganSoniya || 0,
               foiz,
-              tugallandi: Boolean(k?.tugallandi),
+              tugallandi: Boolean(o?.tugallandi),
             },
           }
         }),
+        masalaToplamlar: masalaToplamlar.map((m) => {
+          const top = masalaTopshiriqMap.get(m.id)
+          return {
+            ...m,
+            kursNomi: m.kurs?.nomi || '',
+            topshiriq: top
+              ? {
+                  yashilSoni: top.yashilSoni || 0,
+                  binafshaSoni: top.binafshaSoni || 0,
+                  kulrangSoni: top.kulrangSoni || 0,
+                  sariqSoni: top.sariqSoni || 0,
+                  qizilSoni: top.qizilSoni || 0,
+                  otdi: Boolean(top.otdi),
+                  holat: top.holat || 'kutilmoqda',
+                  updatedAt: top.updatedAt,
+                }
+              : null,
+          }
+        }),
+        audiolar: audiolar.map((a) => {
+          const t = audioTinglashMap.get(a.id)
+          const ruxsatKurs = azolik.biriktirilganKurslar.find((k) => k.id === a.kursId)
+          const qulflangan =
+            !azolik.adminmi &&
+            ruxsatKurs?.sinovDarsChegarasi != null &&
+            a.darsRaqam > Number(ruxsatKurs.sinovDarsChegarasi)
+          const jami = Math.max(Number(a.davomiylikSoniya) || 0, Number(t?.jamiSoniya) || 0)
+          const oxirgi = Math.max(0, Number(t?.oxirgiSoniya) || 0)
+          const foiz = t?.tinglandi ? 100 : jami > 0 ? Math.min(99, Math.round((oxirgi / jami) * 100)) : 0
+          return {
+            ...a,
+            kursNomi: a.kurs?.nomi || '',
+            qulflangan,
+            tinglash: {
+              oxirgiSoniya: oxirgi,
+              jamiSoniya: jami,
+              foiz,
+              tinglandi: Boolean(t?.tinglandi),
+            },
+          }
+        }),
+        testlar: tayyorTestlar,
+        videolar: tayyorVideolar,
+        oxirgiFaolVideo,
         mukofotTarixi: foydalanuvchiMukofotlari,
         meningKursReyting,
         kursProfilStat,

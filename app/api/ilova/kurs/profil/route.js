@@ -17,7 +17,18 @@ export async function POST(request) {
       )
     }
 
-    const tana = await request.json()
+    const dbUser = await prisma.user.findUnique({
+      where: { id: session.user.id },
+      select: { id: true, isBanned: true },
+    })
+    if (!dbUser || dbUser.isBanned) {
+      return NextResponse.json(
+        { error: 'Hisobingiz faol emas' },
+        { status: 403, headers: ILOVA_ROBOTS_SARLAVHA },
+      )
+    }
+
+    const tana = await request.json().catch(() => ({}))
     const fullName = String(tana?.fullName || '').trim().slice(0, 80)
     const university = String(tana?.university || '').trim().slice(0, 120) || null
     const bio = String(tana?.bio || '').trim().slice(0, 240) || null

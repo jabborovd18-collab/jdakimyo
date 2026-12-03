@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import Ikon from '@/components/Ikon'
 import { qachon } from '@/lib/sana'
+import { ilovaFetch } from '@/lib/ilova-fetch'
 
 function soatDaqiqaFormat(soniya) {
   const s = Math.max(0, Number(soniya) || 0)
@@ -42,9 +43,13 @@ export default function IlovaReytingBolimi({ joriyUserId, boshlangichMalumot = n
       const qs = new URLSearchParams()
       if (kId) qs.set('kursId', kId)
       if (tId) qs.set('testId', tId)
-      const res = await fetch(`/api/ilova/kurs/reyting?${qs.toString()}`, { cache: 'no-store' })
-      const data = await res.json()
-      if (res.ok) {
+      const res = await ilovaFetch(`/api/ilova/kurs/reyting?${qs.toString()}`, {
+        cache: 'no-store',
+        timeoutMs: 12000,
+        retry: 1,
+      })
+      const data = await res.json().catch(() => null)
+      if (res.ok && data) {
         setMalumot(data)
         if (!kId && !tId) {
           try {
@@ -52,6 +57,8 @@ export default function IlovaReytingBolimi({ joriyUserId, boshlangichMalumot = n
           } catch {}
         }
       }
+    } catch {
+      // oflayn holatda saqlangan kesh ko'rinib turaveradi
     } finally {
       setYuklanmoqda(false)
     }

@@ -17,7 +17,13 @@ export async function GET(request) {
     }
 
     const userId = session.user.id
-    const azolik = await kursAzolikHolati(userId, session.user.role)
+    const [dbUser, azolik] = await Promise.all([
+      prisma.user.findUnique({ where: { id: userId }, select: { isBanned: true } }),
+      kursAzolikHolati(userId, session.user.role),
+    ])
+    if (!dbUser || dbUser.isBanned) {
+      return NextResponse.json({ error: 'Kirish cheklangan' }, { status: 403, headers: ILOVA_ROBOTS_SARLAVHA })
+    }
     if (!azolik.kirishRuxsati) {
       return NextResponse.json({ error: 'Kurs a’zoligi topilmadi' }, { status: 403, headers: ILOVA_ROBOTS_SARLAVHA })
     }
@@ -160,7 +166,7 @@ export async function POST(request) {
     }
 
     const userId = session.user.id
-    const tana = await request.json()
+    const tana = await request.json().catch(() => ({}))
     const amal = tana?.amal
     const testId = String(tana?.testId || '').trim()
     const savolId = String(tana?.savolId || '').trim()
@@ -169,7 +175,13 @@ export async function POST(request) {
       return NextResponse.json({ error: 'Test va savol ID kerak' }, { status: 400, headers: ILOVA_ROBOTS_SARLAVHA })
     }
 
-    const azolik = await kursAzolikHolati(userId, session.user.role)
+    const [dbUser, azolik] = await Promise.all([
+      prisma.user.findUnique({ where: { id: userId }, select: { isBanned: true } }),
+      kursAzolikHolati(userId, session.user.role),
+    ])
+    if (!dbUser || dbUser.isBanned) {
+      return NextResponse.json({ error: 'Kirish cheklangan' }, { status: 403, headers: ILOVA_ROBOTS_SARLAVHA })
+    }
     if (!azolik.kirishRuxsati) {
       return NextResponse.json({ error: 'Ruxsat yo‘q' }, { status: 403, headers: ILOVA_ROBOTS_SARLAVHA })
     }

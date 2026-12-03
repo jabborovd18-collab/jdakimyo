@@ -46,6 +46,8 @@ import {
   guruhAiXabariniBajar,
 } from '@/lib/telegram-ai-handler'
 import { ilovaTelegramTasdiqla } from '@/lib/ilova-kurs-auth'
+import { tolovniQarorQil } from '@/lib/ilova-tolov'
+import { isAdminRole } from '@/lib/roles'
 
 const SAYT = 'https://www.jdakimyo.uz'
 
@@ -306,6 +308,46 @@ async function koprukka(yangilik, chatId) {
 async function saytTugmasi(cb) {
   const qiymat = String(cb.data || '')
   const chat = cb.message?.chat
+
+  // ── To'lov chekini 1-klik tasdiqlash / rad etish (Superadmin) ──
+  if (qiymat.startsWith('sayt:tolov:')) {
+    const [, , amal, tolovId] = qiymat.split(':')
+    const tgId = String(cb.from?.id || chat?.id || '')
+    const ulangan = tgId
+      ? await prisma.telegramUlanish.findUnique({
+          where: { chatId: tgId },
+          select: { user: { select: { id: true, role: true } } },
+        })
+      : null
+    if (!ulangan?.user || !isAdminRole(ulangan.user.role)) {
+      return tugmaJavobi(cb.id, 'Bu tugma faqat admin uchun.', true)
+    }
+
+    const qaror = amal === 'rad' ? 'rad' : 'tasdiqlash'
+    const natija = await tolovniQarorQil({
+      tolovId,
+      adminUserId: ulangan.user.id,
+      adminRole: ulangan.user.role,
+      qaror,
+    })
+
+    if (!natija.ok) {
+      return tugmaJavobi(cb.id, natija.xato || 'Bajarib bo‘lmadi', true)
+    }
+
+    await tugmaJavobi(cb.id, qaror === 'tasdiqlash' ? 'Tasdiqlandi ✓' : 'Rad etildi ✗')
+    if (chat?.id && cb.message?.message_id) {
+      const holatBelgisi = qaror === 'tasdiqlash' ? '✅ <b>TASDIQLANDI</b>' : '❌ <b>RAD ETILDI</b>'
+      const eskiMatn = cb.message.text || 'To‘lov cheki'
+      await xabarniTahrirla(
+        String(chat.id),
+        cb.message.message_id,
+        `${eskiMatn}\n\n${holatBelgisi}`,
+        [],
+      ).catch(() => {})
+    }
+    return { ok: true }
+  }
 
   // ── Yangilikni guruhlarga tarqatish ──
   if (qiymat.startsWith('sayt:yangilik:')) {

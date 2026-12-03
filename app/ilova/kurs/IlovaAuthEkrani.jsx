@@ -1,7 +1,8 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { signIn } from 'next-auth/react'
+import QRCode from 'qrcode'
 import toast from 'react-hot-toast'
 import Ikon from '@/components/Ikon'
 import { ilovaFetch } from '@/lib/ilova-fetch'
@@ -15,12 +16,13 @@ function eskiKeshniTozala() {
 
 const AUTH_TABS = [
   { id: 'kirish', label: 'Kirish' },
-  { id: 'royxat', label: "Ro'yxatdan o'tish" },
+  { id: 'qr', label: 'QR kod' },
   { id: 'telegram', label: 'Telegram' },
-  { id: 'email', label: 'Email kodi' },
+  { id: 'email', label: 'Email' },
+  { id: 'royxat', label: 'Yangi' },
 ]
 
-export default function IlovaAuthEkrani({ onSuccess }) {
+export default function IlovaAuthEkrani({ onSuccess, hideQr = false, compact = false }) {
   const [tab, setTab] = useState('kirish')
   const [yuklanmoqda, setYuklanmoqda] = useState(false)
   const [xato, setXato] = useState('')
@@ -38,11 +40,27 @@ export default function IlovaAuthEkrani({ onSuccess }) {
   // Telegram holati
   const [tgToken, setTgToken] = useState('')
   const [tgUrl, setTgUrl] = useState('')
+  const [tgQrUrl, setTgQrUrl] = useState('')
+
+  // QR kod holati (kompyuterdan telefon orqali kirish)
+  const [qrToken, setQrToken] = useState('')
+  const [qrKod, setQrKod] = useState('')
+  const [qrRasmUrl, setQrRasmUrl] = useState('')
+  const [qrTugashMs, setQrTugashMs] = useState(0)
+  const [qrQolganSoniya, setQrQolganSoniya] = useState(0)
+  const [qrYuklanmoqda, setQrYuklanmoqda] = useState(false)
+  const qrAvtoBoshlandiRef = useRef(false)
 
   // Email OTP holati
   const [otpEmail, setOtpEmail] = useState('')
   const [otpToken, setOtpToken] = useState('')
   const [otpKod, setOtpKod] = useState('')
+
+  useEffect(() => {
+    if (!hideQr && typeof window !== 'undefined' && window.innerWidth >= 768) {
+      setTab('qr')
+    }
+  }, [hideQr])
 
   // Telegram tasdiq polling (ekran o'chiq paytda kutadi, Telegramdan qaytganda darhol tekshiradi)
   useEffect(() => {
@@ -179,6 +197,17 @@ export default function IlovaAuthEkrani({ onSuccess }) {
       }
       setTgToken(data.token)
       setTgUrl(data.tgUrl)
+      try {
+        const qr = await QRCode.toDataURL(data.tgUrl, {
+          width: 240,
+          margin: 2,
+          errorCorrectionLevel: 'M',
+          color: { dark: '#070c29', light: '#ffffff' },
+        })
+        setTgQrUrl(qr)
+      } catch {
+        setTgQrUrl('')
+      }
       window.open(data.tgUrl, '_blank', 'noopener,noreferrer')
     } catch {
       setXato('Tarmoq xatosi')
@@ -186,6 +215,121 @@ export default function IlovaAuthEkrani({ onSuccess }) {
       setYuklanmoqda(false)
     }
   }
+
+  const qrBoshla = useCallback(async () => {
+    setXato('')
+    setQrYuklanmoqda(true)
+    setQrRasmUrl('')
+    setQrToken('')
+    setQrKod('')
+    try {
+      const res = await ilovaFetch('/api/ilova/kurs/auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ amal: 'qr_boshla' }),
+        timeoutMs: 14000,
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok || !data?.token) {
+        setXato(data.error || 'QR kod yaratib bo‘lmadi')
+        return
+      }
+      const manzil = `${window.location.origin}/ilova/kurs/qr/${data.token}`
+      const qr = await QRCode.toDataURL(manzil, {
+        width: 340,
+        margin: 2,
+        errorCorrectionLevel: 'M',
+        color: { dark: '#070c29', light: '#ffffff' },
+      })
+      setQrToken(data.token)
+      setQrKod(data.kod || '')
+      setQrRasmUrl(qr)
+      const tugash = data.tugashVaqti ? new Date(data.tugashVaqti).getTime() : Date.now() + 300000
+      setQrTugashMs(tugash)
+      setQrQolganSoniya(Math.max(0, Math.ceil((tugash - Date.now()) / 1000)))
+    } catch {
+      setXato('QR kod yaratishda tarmoq xatosi')
+    } finally {
+      setQrYuklanmoqda(false)
+    }
+  }, [])
+
+  const qrMuddatiOtgan = !qrTugashMs || qrQolganSoniya <= 0
+
+  useEffect(() => {
+    if (tab !== 'qr') {
+      qrAvtoBoshlandiRef.current = false
+      return
+    }
+    if (!hideQr && !qrAvtoBoshlandiRef.current && !qrToken && !qrTugashMs && !qrYuklanmoqda) {
+      qrAvtoBoshlandiRef.current = true
+      qrBoshla()
+    }
+  }, [tab, hideQr, qrToken, qrTugashMs, qrYuklanmoqda, qrBoshla])
+
+  useEffect(() => {
+    if (!qrTugashMs || tab !== 'qr') return undefined
+    const t = setInterval(() => {
+      setQrQolganSoniya(Math.max(0, Math.ceil((qrTugashMs - Date.now()) / 1000)))
+    }, 1000)
+    return () => clearInterval(t)
+  }, [qrTugashMs, tab])
+
+  useEffect(() => {
+    if (tab !== 'qr' || !qrToken || qrMuddatiOtgan) return undefined
+    let toxtadi = false
+    let sorovKetmoqda = false
+
+    const tekshir = async () => {
+      if (sorovKetmoqda || toxtadi || document.hidden) return
+      sorovKetmoqda = true
+      try {
+        const res = await ilovaFetch(`/api/ilova/kurs/auth?token=${encodeURIComponent(qrToken)}`, {
+          cache: 'no-store',
+          timeoutMs: 10000,
+        })
+        const data = await res.json().catch(() => ({}))
+        if (toxtadi) return
+        if (data.holat === 'tasdiqlangan') {
+          clearInterval(timer)
+          setYuklanmoqda(true)
+          eskiKeshniTozala()
+          const authRes = await signIn('ilova-kod', { token: qrToken, redirect: false })
+          setYuklanmoqda(false)
+          if (authRes?.ok) {
+            toast.success('Kompyuterda kirdingiz!')
+            setQrToken('')
+            await onSuccess()
+          } else {
+            setXato('Sessiya ochilmadi. Qayta urinib ko‘ring.')
+          }
+        } else if (data.holat === 'muddati_tugagan' || data.holat === 'bekor') {
+          clearInterval(timer)
+          setQrToken('')
+          setQrKod('')
+          setQrRasmUrl('')
+          setQrQolganSoniya(0)
+        }
+      } catch {
+        // internet qisqa uzilsa keyingi poll da tekshiradi
+      } finally {
+        sorovKetmoqda = false
+      }
+    }
+
+    const timer = setInterval(tekshir, 2200)
+    const onFocusOrVis = () => {
+      if (!document.hidden) tekshir()
+    }
+    window.addEventListener('focus', onFocusOrVis)
+    document.addEventListener('visibilitychange', onFocusOrVis)
+    return () => {
+      toxtadi = true
+      clearInterval(timer)
+      window.removeEventListener('focus', onFocusOrVis)
+      document.removeEventListener('visibilitychange', onFocusOrVis)
+    }
+  }, [tab, qrToken, qrMuddatiOtgan, onSuccess])
 
   const emailKodYubor = async (e) => {
     e.preventDefault()
@@ -243,26 +387,29 @@ export default function IlovaAuthEkrani({ onSuccess }) {
     }
   }
 
+  const korinadiganTablar = hideQr ? AUTH_TABS.filter((t) => t.id !== 'qr') : AUTH_TABS
+
   return (
-    <div className="mx-auto max-w-md px-4 pt-6 pb-12 space-y-5">
-      {/* Ilova brendi */}
-      <div className="text-center space-y-2.5">
-        <img
-          src="/ilova/kurs/icon-192.png"
-          alt="JDA Kimyo"
-          className="mx-auto h-20 w-20 rounded-2xl border border-cyan-400/30 shadow-[0_0_28px_rgba(34,211,238,0.28)]"
-        />
-        <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-white">JDA Kimyo</h1>
-          <p className="text-xs font-semibold text-cyan-200/90 mt-1">
-            Sizdan mas’uliyat — bizdan natija
-          </p>
+    <div className={compact ? 'space-y-4' : 'mx-auto max-w-md px-4 pt-6 pb-12 space-y-5'}>
+      {!compact && (
+        <div className="text-center space-y-2.5">
+          <img
+            src="/ilova/kurs/icon-192.png"
+            alt="JDA Kimyo"
+            className="mx-auto h-20 w-20 rounded-2xl border border-cyan-400/30 shadow-[0_0_28px_rgba(34,211,238,0.28)]"
+          />
+          <div>
+            <h1 className="text-2xl font-extrabold tracking-tight text-white">JDA Kimyo</h1>
+            <p className="text-xs font-semibold text-cyan-200/90 mt-1">
+              Sizdan mas’uliyat — bizdan natija
+            </p>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Tablar */}
-      <div className="grid grid-cols-4 gap-1 rounded-2xl border border-white/10 bg-[#0d142c] p-1">
-        {AUTH_TABS.map((t) => (
+      <div className={`grid ${hideQr ? 'grid-cols-4' : 'grid-cols-5'} gap-1 rounded-2xl border border-white/10 bg-[#0d142c] p-1`}>
+        {korinadiganTablar.map((t) => (
           <button
             key={t.id}
             type="button"
@@ -386,6 +533,63 @@ export default function IlovaAuthEkrani({ onSuccess }) {
           </form>
         )}
 
+        {tab === 'qr' && !hideQr && (
+          <div className="space-y-3.5 text-center">
+            <div className="space-y-1">
+              <div className="inline-flex items-center gap-1.5 text-sm font-extrabold text-white">
+                <Ikon nom="skaner" olcham={16} className="text-cyan-300" />
+                <span>Telefon orqali QR kirish</span>
+              </div>
+              <p className="text-[11px] text-slate-300 leading-relaxed">
+                Telefon kamerasi bilan skanerlang yoki telefondagi <strong className="text-cyan-200">Profil → Kompyuterda ochish</strong> ga kodni kiriting.
+              </p>
+            </div>
+
+            {qrYuklanmoqda ? (
+              <div className="mx-auto flex h-48 w-48 items-center justify-center rounded-2xl border border-white/15 bg-white/5">
+                <div className="h-7 w-7 rounded-full border-2 border-cyan-400 border-t-transparent animate-spin" />
+              </div>
+            ) : qrRasmUrl && qrQolganSoniya > 0 ? (
+              <div className="space-y-3">
+                <div className="mx-auto inline-block rounded-2xl bg-white p-2.5 shadow-xl">
+                  <img src={qrRasmUrl} alt="Kirish QR kodi" className="h-44 w-44 block" />
+                </div>
+                {qrKod && (
+                  <div className="rounded-xl border border-cyan-400/25 bg-cyan-500/10 px-3 py-2">
+                    <div className="text-[10px] uppercase tracking-wider text-cyan-200">
+                      6 xonali tezkor kod ({Math.floor(qrQolganSoniya / 60)}:{String(qrQolganSoniya % 60).padStart(2, '0')})
+                    </div>
+                    <div className="font-mono text-xl font-extrabold tracking-[0.28em] text-white mt-0.5">
+                      {qrKod.slice(0, 3)} {qrKod.slice(3)}
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="rounded-2xl border border-white/10 bg-[#080d22] p-5 space-y-3">
+                <p className="text-xs text-slate-300">{xato ? 'QR kod yuklanmadi.' : 'QR kod muddati tugadi.'}</p>
+                <button
+                  type="button"
+                  onClick={qrBoshla}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-cyan-500 px-4 py-2.5 text-xs font-extrabold text-slate-950"
+                >
+                  <Ikon nom="yangilash" olcham={14} /> Yangi QR kod olish
+                </button>
+              </div>
+            )}
+
+            {qrRasmUrl && qrQolganSoniya > 0 && (
+              <button
+                type="button"
+                onClick={qrBoshla}
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-400 hover:text-cyan-300"
+              >
+                <Ikon nom="yangilash" olcham={12} /> QR kodni yangilash
+              </button>
+            )}
+          </div>
+        )}
+
         {tab === 'telegram' && (
           <div className="space-y-4 text-center">
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-sky-500/20 text-sky-300 border border-sky-400/30">
@@ -410,6 +614,11 @@ export default function IlovaAuthEkrani({ onSuccess }) {
               </button>
             ) : (
               <div className="space-y-3 rounded-2xl border border-sky-400/30 bg-sky-500/10 p-4">
+                {tgQrUrl && (
+                  <div className="mx-auto inline-block rounded-xl bg-white p-2 shadow">
+                    <img src={tgQrUrl} alt="Telegram QR" className="h-32 w-32 block" />
+                  </div>
+                )}
                 <p className="text-xs text-sky-200 font-semibold animate-pulse">
                   Telegram botda &quot;Start / Boshlash&quot; tugmasini bosing — ilova o‘zi kiradi...
                 </p>
@@ -426,6 +635,7 @@ export default function IlovaAuthEkrani({ onSuccess }) {
                   onClick={() => {
                     setTgToken('')
                     setTgUrl('')
+                    setTgQrUrl('')
                   }}
                   className="text-[11px] text-slate-400 underline"
                 >

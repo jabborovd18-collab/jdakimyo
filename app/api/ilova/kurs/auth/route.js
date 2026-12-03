@@ -5,12 +5,15 @@
 // 3) Ilova ichida ro'yxatdan o'tish
 import { NextResponse } from 'next/server'
 import { randomBytes, randomInt } from 'node:crypto'
+import { getServerSession } from 'next-auth'
+import { authOptions } from '@/app/api/auth/[...nextauth]/route'
 import { prisma } from '@/lib/prisma'
 import { soravchiIp, chekloqniTekshir, urinishniQayd } from '@/lib/ip-cheklov'
 import { emailniTekshir } from '@/lib/auth-tekshiruv'
 import { pochtaSozlanganmi, xatYubor } from '@/lib/pochta'
 import { ILOVA_ROBOTS_SARLAVHA } from '@/lib/ilova-kurs'
 import { botUsernameOl, ilovaRoyxatdanOt } from '@/lib/ilova-kurs-auth'
+import { vaqtBoyichaTeng } from '@/lib/xavfsiz'
 
 export const dynamic = 'force-dynamic'
 
@@ -30,7 +33,7 @@ export async function GET(request) {
   }
 
   const yozuv = await prisma.ilovaKirishKod.findFirst({
-    where: { token, turi: 'telegram' },
+    where: { token, turi: { in: ['telegram', 'qr'] } },
     select: { holat: true, tugashVaqti: true, tgUsername: true },
   })
 
@@ -50,7 +53,7 @@ export async function GET(request) {
 export async function POST(request) {
   try {
     const ip = soravchiIp(request)
-    const tana = await request.json()
+    const tana = await request.json().catch(() => ({}))
     const amal = tana?.amal
 
     if (amal === 'tg_boshla') {
@@ -187,7 +190,7 @@ export async function POST(request) {
         where: { token },
         select: { id: true, kod: true, urinish: true },
       })
-      if (!yozuv || yozuv.kod !== kod) {
+      if (!yozuv || !vaqtBoyichaTeng(yozuv.kod, kod)) {
         if (yozuv && yozuv.urinish >= 5) {
           await prisma.ilovaKirishKod.update({ where: { id: yozuv.id }, data: { holat: 'bekor' } })
         }
@@ -224,6 +227,128 @@ export async function POST(request) {
       }
 
       return NextResponse.json({ success: true, token: natija.token }, { headers: ILOVA_ROBOTS_SARLAVHA })
+    }
+
+    if (amal === 'qr_boshla') {
+      const ruxsat = await chekloqniTekshir('ilova_qr', ip)
+      if (!ruxsat.ok) {
+        return NextResponse.json(
+          { error: 'Juda ko‘p QR so‘rovi. 1 daqiqadan keyin urinib ko‘ring.' },
+          { status: 429, headers: ILOVA_ROBOTS_SARLAVHA },
+        )
+      }
+      await urinishniQayd('ilova_qr', ip)
+
+      const hozir = new Date()
+      let kod = String(randomInt(100000, 1000000))
+      for (let i = 0; i < 5; i += 1) {
+        const band = await prisma.ilovaKirishKod.findFirst({
+          where: { turi: 'qr', kod, holat: 'kutilmoqda', tugashVaqti: { gt: hozir } },
+          select: { id: true },
+        })
+        if (!band) break
+        kod = String(randomInt(100000, 1000000))
+      }
+
+      const token = randomBytes(20).toString('hex')
+      const tugashVaqti = new Date(hozir.getTime() + 5 * 60 * 1000)
+      await prisma.ilovaKirishKod.create({
+        data: {
+          token,
+          kod,
+          turi: 'qr',
+          holat: 'kutilmoqda',
+          tugashVaqti,
+        },
+      })
+
+      return NextResponse.json(
+        { success: true, token, kod, tugashVaqti: tugashVaqti.toISOString() },
+        { headers: ILOVA_ROBOTS_SARLAVHA },
+      )
+    }
+
+    if (amal === 'qr_tasdiqla' || amal === 'qr_kod_tasdiqla') {
+      const session = await getServerSession(authOptions)
+      if (!session?.user?.id) {
+        return NextResponse.json(
+          { error: 'Avval telefonda hisobingizga kiring.' },
+          { status: 401, headers: ILOVA_ROBOTS_SARLAVHA },
+        )
+      }
+      const dbUser = await prisma.user.findUnique({
+        where: { id: session.user.id },
+        select: { id: true, isBanned: true, username: true },
+      })
+      if (!dbUser || dbUser.isBanned) {
+        return NextResponse.json(
+          { error: 'Hisobingiz faol emas.' },
+          { status: 403, headers: ILOVA_ROBOTS_SARLAVHA },
+        )
+      }
+
+      if (amal === 'qr_tasdiqla') {
+        const token = String(tana.token || '').trim()
+        if (token.length < 10 || token.length > 128) {
+          return NextResponse.json({ error: 'QR havolasi noto‘g‘ri.' }, { status: 400, headers: ILOVA_ROBOTS_SARLAVHA })
+        }
+        const yangilandi = await prisma.ilovaKirishKod.updateMany({
+          where: {
+            token,
+            turi: 'qr',
+            holat: 'kutilmoqda',
+            tugashVaqti: { gt: new Date() },
+          },
+          data: { holat: 'tasdiqlangan', userId: dbUser.id },
+        })
+        if (yangilandi.count !== 1) {
+          return NextResponse.json(
+            { error: 'Bu QR kod eskirgan yoki allaqachon ishlatilgan.' },
+            { status: 400, headers: ILOVA_ROBOTS_SARLAVHA },
+          )
+        }
+        return NextResponse.json({ success: true }, { headers: ILOVA_ROBOTS_SARLAVHA })
+      }
+
+      const kalit = `${ip}_${dbUser.id}`
+      const ruxsat = await chekloqniTekshir('ilova_qr_tasdiq', kalit)
+      if (!ruxsat.ok) {
+        return NextResponse.json(
+          { error: 'Juda ko‘p noto‘g‘ri urinish. Birozdan keyin urinib ko‘ring.' },
+          { status: 429, headers: ILOVA_ROBOTS_SARLAVHA },
+        )
+      }
+
+      const kod = String(tana.kod || '').replace(/\D/g, '').trim()
+      if (!/^\d{6}$/.test(kod)) {
+        return NextResponse.json({ error: '6 xonali kodni kiriting.' }, { status: 400, headers: ILOVA_ROBOTS_SARLAVHA })
+      }
+
+      const hozir = new Date()
+      const nomzod = await prisma.ilovaKirishKod.findFirst({
+        where: { turi: 'qr', kod, holat: 'kutilmoqda', tugashVaqti: { gt: hozir } },
+        orderBy: { createdAt: 'desc' },
+        select: { id: true },
+      })
+      if (!nomzod) {
+        await urinishniQayd('ilova_qr_tasdiq', kalit)
+        return NextResponse.json(
+          { error: 'Kod topilmadi yoki muddati tugagan. Kompyuterda QR kodni yangilang.' },
+          { status: 400, headers: ILOVA_ROBOTS_SARLAVHA },
+        )
+      }
+
+      const tasdiq = await prisma.ilovaKirishKod.updateMany({
+        where: { id: nomzod.id, holat: 'kutilmoqda' },
+        data: { holat: 'tasdiqlangan', userId: dbUser.id },
+      })
+      if (tasdiq.count !== 1) {
+        return NextResponse.json(
+          { error: 'Kod allaqachon ishlatilgan.' },
+          { status: 400, headers: ILOVA_ROBOTS_SARLAVHA },
+        )
+      }
+      return NextResponse.json({ success: true }, { headers: ILOVA_ROBOTS_SARLAVHA })
     }
 
     return NextResponse.json({ error: 'Noma’lum amal' }, { status: 400, headers: ILOVA_ROBOTS_SARLAVHA })

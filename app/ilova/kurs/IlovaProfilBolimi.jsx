@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { createPortal } from 'react-dom'
 import Link from 'next/link'
 import { signOut } from 'next-auth/react'
 import toast from 'react-hot-toast'
@@ -51,6 +52,7 @@ export default function IlovaProfilBolimi({
   onMashq,
   onOrnatish,
   onKirishQayta,
+  onQrSkanerOch,
   standalone,
 }) {
   const user = holat?.user || {}
@@ -107,10 +109,11 @@ export default function IlovaProfilBolimi({
     e.preventDefault()
     setSaqlanmoqda(true)
     try {
-      const res = await fetch('/api/ilova/kurs/profil', {
+      const res = await ilovaFetch('/api/ilova/kurs/profil', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(forma),
+        timeoutMs: 15000,
       })
       const data = await res.json()
       if (!res.ok) {
@@ -402,6 +405,20 @@ export default function IlovaProfilBolimi({
 
       {/* 6. Kurs sozlamalari va chiqish */}
       <div className="space-y-2">
+        <button
+          type="button"
+          onClick={() => onQrSkanerOch?.()}
+          className="jda-bosish w-full rounded-2xl border border-cyan-400/35 bg-gradient-to-r from-cyan-500/15 to-sky-500/10 px-4 py-3 text-left text-xs font-bold text-cyan-200 flex items-center justify-between"
+        >
+          <div>
+            <div>Kompyuterda ochish (QR skaner)</div>
+            <div className="text-[10.5px] font-normal text-slate-300 mt-0.5">
+              Saytdagi QR kodni telefon ilovasi bilan skanerlab ochish
+            </div>
+          </div>
+          <Ikon nom="skaner" olcham={18} className="shrink-0 text-cyan-300" />
+        </button>
+
         <div className="rounded-2xl border border-white/10 bg-[#0d142c] px-4 py-3 flex items-center justify-between text-xs">
           <span className="text-slate-300">Axborot markazi e'lonlari</span>
           <span className="font-bold text-emerald-300">
@@ -465,80 +482,83 @@ export default function IlovaProfilBolimi({
       </div>
 
       {/* Profilni tahrirlash modali */}
-      {tahrirModal && (
-        <div
-          onClick={() => setTahrirModal(false)}
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 p-4"
-        >
+      {tahrirModal &&
+        typeof document !== 'undefined' &&
+        createPortal(
           <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-3xl border border-cyan-400/30 bg-[#0d142c] p-5 space-y-3"
+            onClick={() => setTahrirModal(false)}
+            className="fixed inset-0 z-[95] flex items-end sm:items-center justify-center bg-black/75 p-4"
           >
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-extrabold text-white">Kurs profilini tahrirlash</h3>
-              <button type="button" onClick={() => setTahrirModal(false)} className="text-slate-400">
-                ✕
-              </button>
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-md rounded-3xl border border-cyan-400/30 bg-[#0d142c] p-5 space-y-3"
+            >
+              <div className="flex items-center justify-between">
+                <h3 className="text-base font-extrabold text-white">Kurs profilini tahrirlash</h3>
+                <button type="button" onClick={() => setTahrirModal(false)} className="text-slate-400">
+                  ✕
+                </button>
+              </div>
+              <form onSubmit={profilniSaqla} className="space-y-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">Ism-familiya *</label>
+                  <input
+                    type="text"
+                    required
+                    minLength={2}
+                    maxLength={80}
+                    value={forma.fullName}
+                    onChange={(e) => setForma((p) => ({ ...p, fullName: e.target.value }))}
+                    className="w-full rounded-xl border border-white/15 bg-[#080d22] px-3.5 py-2.5 text-[16px] text-white outline-none focus:border-cyan-400"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">
+                    O‘qish joyi / Maktab / Sinf (ixtiyoriy)
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={120}
+                    value={forma.university}
+                    onChange={(e) => setForma((p) => ({ ...p, university: e.target.value }))}
+                    placeholder="Masalan: 15-maktab, 10-sinf"
+                    className="w-full rounded-xl border border-white/15 bg-[#080d22] px-3.5 py-2.5 text-[16px] text-white outline-none focus:border-cyan-400"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">
+                    Kursdagi maqsad (ixtiyoriy)
+                  </label>
+                  <textarea
+                    rows={2}
+                    maxLength={240}
+                    value={forma.bio}
+                    onChange={(e) => setForma((p) => ({ ...p, bio: e.target.value }))}
+                    placeholder="Masalan: Milliy sertifikatda A+ olish"
+                    className="w-full rounded-xl border border-white/15 bg-[#080d22] px-3.5 py-2.5 text-[16px] text-white outline-none focus:border-cyan-400"
+                  />
+                </div>
+                <div className="flex gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setTahrirModal(false)}
+                    className="flex-1 rounded-xl border border-white/15 bg-white/5 py-3 text-xs font-bold text-slate-200"
+                  >
+                    Bekor
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={saqlanmoqda}
+                    className="flex-1 rounded-xl bg-gradient-to-r from-cyan-500 to-fuchsia-500 py-3 text-xs font-extrabold text-white disabled:opacity-50"
+                  >
+                    {saqlanmoqda ? 'Saqlanmoqda...' : 'Saqlash'}
+                  </button>
+                </div>
+              </form>
             </div>
-            <form onSubmit={profilniSaqla} className="space-y-3">
-              <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">Ism-familiya *</label>
-                <input
-                  type="text"
-                  required
-                  minLength={2}
-                  maxLength={80}
-                  value={forma.fullName}
-                  onChange={(e) => setForma((p) => ({ ...p, fullName: e.target.value }))}
-                  className="w-full rounded-xl border border-white/15 bg-[#080d22] px-3.5 py-2.5 text-[16px] text-white outline-none focus:border-cyan-400"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">
-                  O‘qish joyi / Maktab / Sinf (ixtiyoriy)
-                </label>
-                <input
-                  type="text"
-                  maxLength={120}
-                  value={forma.university}
-                  onChange={(e) => setForma((p) => ({ ...p, university: e.target.value }))}
-                  placeholder="Masalan: 15-maktab, 10-sinf"
-                  className="w-full rounded-xl border border-white/15 bg-[#080d22] px-3.5 py-2.5 text-[16px] text-white outline-none focus:border-cyan-400"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">
-                  Kursdagi maqsad (ixtiyoriy)
-                </label>
-                <textarea
-                  rows={2}
-                  maxLength={240}
-                  value={forma.bio}
-                  onChange={(e) => setForma((p) => ({ ...p, bio: e.target.value }))}
-                  placeholder="Masalan: Milliy sertifikatda A+ olish"
-                  className="w-full rounded-xl border border-white/15 bg-[#080d22] px-3.5 py-2.5 text-[16px] text-white outline-none focus:border-cyan-400"
-                />
-              </div>
-              <div className="flex gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() => setTahrirModal(false)}
-                  className="flex-1 rounded-xl border border-white/15 bg-white/5 py-3 text-xs font-bold text-slate-200"
-                >
-                  Bekor
-                </button>
-                <button
-                  type="submit"
-                  disabled={saqlanmoqda}
-                  className="flex-1 rounded-xl bg-gradient-to-r from-cyan-500 to-fuchsia-500 py-3 text-xs font-extrabold text-white disabled:opacity-50"
-                >
-                  {saqlanmoqda ? 'Saqlanmoqda...' : 'Saqlash'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body,
+        )}
     </div>
   )
 }

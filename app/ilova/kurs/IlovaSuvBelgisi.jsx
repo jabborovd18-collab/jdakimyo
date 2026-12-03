@@ -104,21 +104,26 @@ export default function IlovaSuvBelgisi({
 
   return (
     <>
-      {/* Dinamik shaxsiy suv belgisi (rasmga olinsa egasi ko'rinadi) */}
+      {/* Dinamik shaxsiy suv belgisi (ko'zga xalaqit bermaydi, rasmga olinsa egasi ko'rinadi) */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 z-20 overflow-hidden select-none opacity-[0.045]"
+        className="pointer-events-none fixed inset-0 z-20 overflow-hidden select-none opacity-[0.022]"
       >
         <div
-          className="grid grid-cols-2 gap-16 py-10"
-          style={{ transform: 'rotate(-24deg) scale(1.25)' }}
+          className="grid grid-cols-2 gap-24 py-14"
+          style={{ transform: 'rotate(-24deg) scale(1.2)' }}
         >
-          {Array.from({ length: 12 }).map((_, i) => (
+          {Array.from({ length: 6 }).map((_, i) => (
           <div
             key={i}
-            className="text-center font-mono text-[11px] font-extrabold tracking-widest text-cyan-200 whitespace-nowrap"
+            className="text-center font-mono text-[10px] font-semibold tracking-wider text-cyan-200 whitespace-nowrap"
           >
-            {belgi}
+            <div>{belgi}</div>
+            {i % 2 === 0 && (
+              <div className="text-[8px] tracking-widest opacity-80 mt-0.5">
+                PROCTORED EXAM · JDA KIMYO
+              </div>
+            )}
           </div>
           ))}
         </div>
@@ -126,7 +131,7 @@ export default function IlovaSuvBelgisi({
 
       {/* PrintScreen / Fon rejimida xiralashtirish qalqoni */}
       {yashirildi && (
-        <div className="fixed inset-0 z-[95] flex flex-col items-center justify-center bg-[#060a1c]/95 backdrop-blur-xl p-6 text-center select-none">
+        <div className="fixed inset-0 z-[110] flex flex-col items-center justify-center bg-[#060a1c]/95 backdrop-blur-xl p-6 text-center select-none">
           <div className="text-base font-extrabold text-white">Ekran himoyalangan</div>
           <p className="text-xs text-slate-300 mt-1.5 max-w-xs">
             Test savollarini nusxalash va tarqatish taqiqlangan.

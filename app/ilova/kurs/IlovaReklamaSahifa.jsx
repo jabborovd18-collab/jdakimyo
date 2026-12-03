@@ -116,7 +116,7 @@ export default function IlovaReklamaSahifa({ user, sozlama, faolKurslar = [], on
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          {sozlama?.tgAloqaUrl && (
+          {sozlama?.tgAloqaUrl && /^(?:https?:\/\/|tg:\/\/)/i.test(sozlama.tgAloqaUrl) && (
             <a
               href={sozlama.tgAloqaUrl}
               target="_blank"

@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import Ikon from '@/components/Ikon'
 import { sanaVaqt, qachon } from '@/lib/sana'
@@ -15,13 +15,20 @@ import IlovaDuelBolimi from './IlovaDuelBolimi'
 import IlovaKirishAnimatsiya from './IlovaKirishAnimatsiya'
 import IlovaSuvBelgisi from './IlovaSuvBelgisi'
 import IlovaVideolarBolimi from './IlovaVideolarBolimi'
+import { davomiylikFormat } from './IlovaVideoPleyer'
+import IlovaMaskot from './IlovaMaskot'
+import IlovaKursDaraxtBolimi from './IlovaKursDaraxtBolimi'
+import IlovaTolovModal from './IlovaTolovModal'
+import IlovaQollanmaPleyer from './IlovaQollanmaPleyer'
+import IlovaMasalaBolimi from './IlovaMasalaBolimi'
+import IlovaQrSkanerModal from './IlovaQrSkanerModal'
 
 const HOLAT_KESH = 'jda_ilova_holat_cache_v1'
 const REYTING_KESH = 'jda_ilova_reyting_cache_v1'
 const KIRISH_SESSIYA = 'jda_ilova_kirish_v1'
 
 const NAV = [
-  { id: 'markaz', label: 'Markaz', ikon: 'elon' },
+  { id: 'markaz', label: 'Asosiy', ikon: 'elon' },
   { id: 'testlar', label: 'Testlar', ikon: 'quiz' },
   { id: 'duel', label: 'Duel', ikon: 'chaqmoq' },
   { id: 'reyting', label: 'Reyting', ikon: 'kubok' },
@@ -38,14 +45,23 @@ export default function IlovaKursIlova() {
   const [aktivMashq, setAktivMashq] = useState(null)
   const [aktivVideolar, setAktivVideolar] = useState(false)
   const [fokusVideoId, setFokusVideoId] = useState(null)
+  const [fokusVideoQism, setFokusVideoQism] = useState(null)
   const [duelKod, setDuelKod] = useState('')
   const [ornatishModal, setOrnatishModal] = useState(false)
+  const [elonModal, setElonModal] = useState(false)
+  const [qrSkanerModal, setQrSkanerModal] = useState(false)
+  const [tolovKurs, setTolovKurs] = useState(null)
+  const [aktivQollanma, setAktivQollanma] = useState(null)
+  const [aktivMasalaToplamId, setAktivMasalaToplamId] = useState(null)
+  const [qaytishMasalaToplamId, setQaytishMasalaToplamId] = useState(null)
+  const [ichkiKursOchiq, setIchkiKursOchiq] = useState(false)
   const [deferredPrompt, setDeferredPrompt] = useState(null)
   const [ichkiBrauzer, setIchkiBrauzer] = useState(false)
   const [iosSafari, setIosSafari] = useState(false)
   const [standalone, setStandalone] = useState(false)
   const [kirishKorinmoqda, setKirishKorinmoqda] = useState(false)
   const [oflayn, setOflayn] = useState(false)
+  const oxirgiSyncMsRef = useRef(0)
 
   // Har bir yangi sessiyada (ilovaga kirishda) bir marta movshen grafikali kirishni ko'rsatish
   useEffect(() => {
@@ -76,6 +92,7 @@ export default function IlovaKursIlova() {
   }, [])
 
   const yukla = useCallback(async () => {
+    oxirgiSyncMsRef.current = Date.now()
     try {
       const res = await ilovaFetch('/api/ilova/kurs/holat', {
         cache: 'no-store',
@@ -140,7 +157,7 @@ export default function IlovaKursIlova() {
     yukla()
   }, [yukla])
 
-  // Tarmoq uzilib qaytganda avtomatik xabar berish va ma'lumotlarni yangilash
+  // Tarmoq uzilib qaytganda va Telefon <-> Kompyuter oynasiga qaytilganda avtomatik sinxronlash
   useEffect(() => {
     if (typeof window === 'undefined') return undefined
     setOflayn(navigator.onLine === false)
@@ -149,13 +166,42 @@ export default function IlovaKursIlova() {
       setOflayn(false)
       yukla()
     }
+    const oynagaQaytdi = () => {
+      if (document.hidden || navigator.onLine === false) return
+      if (aktivTest || aktivMashq || aktivMasalaToplamId || aktivVideolar || tab === 'duel') return
+      if (Date.now() - oxirgiSyncMsRef.current >= 15000) {
+        yukla()
+      }
+    }
     window.addEventListener('offline', onOffline)
     window.addEventListener('online', onOnline)
+    document.addEventListener('visibilitychange', oynagaQaytdi)
+    window.addEventListener('focus', oynagaQaytdi)
     return () => {
       window.removeEventListener('offline', onOffline)
       window.removeEventListener('online', onOnline)
+      document.removeEventListener('visibilitychange', oynagaQaytdi)
+      window.removeEventListener('focus', oynagaQaytdi)
     }
-  }, [yukla])
+  }, [yukla, aktivTest, aktivMashq, aktivMasalaToplamId, aktivVideolar, tab])
+
+  // Modal yoki to'liq ekran oyna ochiq bo'lganda orqa sahifa scrollini qulflash
+  const modalOchiq = Boolean(
+    kirishKorinmoqda ||
+      elonModal ||
+      ornatishModal ||
+      tolovKurs ||
+      aktivQollanma ||
+      aktivMasalaToplamId,
+  )
+  useEffect(() => {
+    if (typeof document === 'undefined' || !modalOchiq) return undefined
+    const oldingiOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.body.style.overflow = oldingiOverflow
+    }
+  }, [modalOchiq])
 
   // PWA Service Worker + iOS/Telegram brauzer aniqlash + ?duel=XXXX havola
   useEffect(() => {
@@ -274,7 +320,7 @@ export default function IlovaKursIlova() {
         <IlovaSuvBelgisi
           username={holat.user?.username || ''}
           userId={holat.user?.userId || ''}
-          faolBlurHimoya={Boolean(aktivTest || aktivMashq || aktivVideolar)}
+          faolBlurHimoya={Boolean(aktivTest || aktivMashq)}
         />
       )}
 
@@ -353,9 +399,9 @@ export default function IlovaKursIlova() {
         />
       ) : (
         <>
-          {/* Tepada ixcham header */}
-          <header className="sticky top-0 z-30 border-b border-white/10 bg-[#080d22]/90 backdrop-blur-md">
-            <div className="mx-auto max-w-lg px-4 py-3 flex items-center justify-between gap-3">
+          {/* Tepada ixcham header + Kompyuter navigatsiyasi */}
+          <header className="sticky top-0 z-30 transform-gpu border-b border-white/10 bg-[#080d22]/90 backdrop-blur-md">
+            <div className="mx-auto max-w-lg md:max-w-3xl lg:max-w-5xl px-4 py-3 flex items-center justify-between gap-3">
               <button
                 type="button"
                 onClick={() => setKirishKorinmoqda(true)}
@@ -371,20 +417,75 @@ export default function IlovaKursIlova() {
                 </div>
               </button>
 
-              {!standalone && (iosSafari || deferredPrompt) && (
+              {/* Kompyuter ekrani uchun yuqori navigatsiya */}
+              <nav className="hidden lg:flex items-center gap-1 rounded-2xl border border-white/10 bg-white/[0.04] p-1">
+                {NAV.map((item) => {
+                  const aktiv = tab === item.id
+                  const qizilNuqta =
+                    item.id === 'testlar' && (holat.kursProfilStat?.qizilTestlarSoni || 0) > 0
+                  return (
+                    <button
+                      key={`top-${item.id}`}
+                      type="button"
+                      onClick={() => {
+                        setAktivVideolar(false)
+                        if (tab !== item.id) {
+                          setTab(item.id)
+                          window.scrollTo({ top: 0, behavior: 'instant' })
+                        }
+                      }}
+                      className={`jda-bosish relative inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs transition-colors ${
+                        aktiv
+                          ? 'bg-cyan-500/20 text-cyan-200 font-extrabold'
+                          : 'text-slate-300 hover:text-white font-semibold'
+                      }`}
+                    >
+                      <Ikon nom={item.ikon} olcham={15} />
+                      <span>{item.label}</span>
+                      {qizilNuqta && <span className="h-2 w-2 rounded-full bg-rose-500" />}
+                    </button>
+                  )
+                })}
+              </nav>
+
+              <div className="flex items-center gap-2 shrink-0">
                 <button
                   type="button"
-                  onClick={ornatishBosildi}
-                  className="shrink-0 rounded-xl border border-cyan-400/40 bg-cyan-500/15 px-3 py-1.5 text-[11px] font-bold text-cyan-200"
+                  onClick={() => setQrSkanerModal(true)}
+                  aria-label="Kompyuterga QR skaner"
+                  title="Kompyuterdagi QR kodni skanerlash"
+                  className="jda-bosish flex h-9 w-9 items-center justify-center rounded-xl border border-cyan-400/35 bg-cyan-500/10 text-cyan-200 hover:bg-cyan-500/20"
                 >
-                  O‘rnatish
+                  <Ikon nom="skaner" olcham={18} />
                 </button>
-              )}
+                <button
+                  type="button"
+                  onClick={() => setElonModal(true)}
+                  aria-label="Bildirishnomalar va e'lonlar"
+                  className="jda-bosish relative flex h-9 w-9 items-center justify-center rounded-xl border border-white/15 bg-white/5 text-slate-200 hover:bg-white/10"
+                >
+                  <Ikon nom="qongiroq" olcham={18} />
+                  {(holat.oqilmaganElonlarSoni || 0) > 0 && (
+                    <span className="absolute -top-1 -right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-500 px-1 text-[9.5px] font-extrabold text-white ring-2 ring-[#080d22]">
+                      {holat.oqilmaganElonlarSoni}
+                    </span>
+                  )}
+                </button>
+                {!standalone && (iosSafari || deferredPrompt) && (
+                  <button
+                    type="button"
+                    onClick={ornatishBosildi}
+                    className="shrink-0 rounded-xl border border-cyan-400/40 bg-cyan-500/15 px-3 py-1.5 text-[11px] font-bold text-cyan-200"
+                  >
+                    O‘rnatish
+                  </button>
+                )}
+              </div>
             </div>
           </header>
 
           {/* Asosiy kontent (120Hz silliq almashish) */}
-          <main key={`${tab}-${aktivVideolar ? 'v' : ''}`} className="jda-silliq-ekran mx-auto max-w-lg px-4 pt-4 pb-28 space-y-4">
+          <main key={`${tab}-${aktivVideolar ? 'v' : ''}`} className="jda-silliq-ekran mx-auto max-w-lg md:max-w-3xl lg:max-w-5xl px-4 pt-4 pb-28 lg:pb-10 space-y-4">
             {/* 1. AXBOROT MARKAZI */}
             {tab === 'markaz' && aktivVideolar && (
               <IlovaVideolarBolimi
@@ -392,31 +493,44 @@ export default function IlovaKursIlova() {
                 username={holat.user?.username || ''}
                 userId={holat.user?.userId || ''}
                 fokusVideoId={fokusVideoId}
+                fokusVideoQism={fokusVideoQism}
                 onTugallandi={() => yukla()}
                 onOrqaga={() => {
                   setAktivVideolar(false)
                   setFokusVideoId(null)
+                  setFokusVideoQism(null)
+                  yukla()
+                  if (qaytishMasalaToplamId) {
+                    setAktivMasalaToplamId(qaytishMasalaToplamId)
+                    setQaytishMasalaToplamId(null)
+                  }
                 }}
               />
             )}
 
             {tab === 'markaz' && !aktivVideolar && (
               <div className="space-y-4">
+                {!ichkiKursOchiq && (
+                  <>
                 {/* Qisqa dashboard karta */}
                 <div className="rounded-3xl border border-cyan-400/25 bg-gradient-to-br from-[#101b3f] to-[#1d1136] p-4 space-y-3">
                   <div className="flex items-center justify-between gap-2">
-                    <div>
-                      <div className="text-xs text-slate-300">Salom,</div>
-                      <div className="text-lg font-extrabold text-white">
-                        {holat.user?.fullName || holat.user?.username}
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <IlovaMaskot holat="salom" olcham={52} />
+                      <div className="min-w-0">
+                        <div className="text-xs text-slate-300">Salom,</div>
+                        <div className="text-lg font-extrabold text-white truncate">
+                          {holat.user?.fullName || holat.user?.username}
+                        </div>
                       </div>
                     </div>
                     <button
                       type="button"
                       onClick={() => setTab('testlar')}
-                      className="rounded-xl bg-gradient-to-r from-cyan-500 to-fuchsia-500 px-3.5 py-2 text-xs font-bold text-white shadow"
+                      className="jda-bosish shrink-0 rounded-xl bg-gradient-to-r from-cyan-500 to-fuchsia-500 px-3 sm:px-3.5 py-2 text-xs font-bold text-white shadow"
                     >
-                      Testlarga o‘tish →
+                      <span className="sm:hidden">Testlar →</span>
+                      <span className="hidden sm:inline">Testlarga o‘tish →</span>
                     </button>
                   </div>
                   <div className="grid grid-cols-3 gap-2 text-center">
@@ -458,7 +572,7 @@ export default function IlovaKursIlova() {
                     <button
                       type="button"
                       onClick={() => setTab('testlar')}
-                      className="shrink-0 rounded-xl bg-rose-500 px-3 py-2 text-xs font-extrabold text-white"
+                      className="jda-bosish shrink-0 rounded-xl bg-rose-500 px-3 py-2 text-xs font-extrabold text-white"
                     >
                       Tuzatish
                     </button>
@@ -479,12 +593,57 @@ export default function IlovaKursIlova() {
                     <button
                       type="button"
                       onClick={() => setTab('testlar')}
-                      className="shrink-0 rounded-xl bg-amber-400/20 border border-amber-400/40 px-3 py-2 text-xs font-bold text-amber-200"
+                      className="jda-bosish shrink-0 rounded-xl bg-amber-400/20 border border-amber-400/40 px-3 py-2 text-xs font-bold text-amber-200"
                     >
                       Ochish
                     </button>
                   </div>
                 ) : null}
+
+                {/* Telefon <-> Kompyuter 1 bosishda kelgan joydan davom ettirish kartasi */}
+                {holat.oxirgiFaolVideo && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFokusVideoId(holat.oxirgiFaolVideo.id)
+                      setFokusVideoQism(null)
+                      setAktivVideolar(true)
+                      window.scrollTo({ top: 0, behavior: 'instant' })
+                    }}
+                    className="jda-bosish w-full rounded-2xl border border-emerald-400/35 bg-gradient-to-r from-[#0c1c32] via-[#0e2038] to-[#0f1a33] p-3.5 text-left space-y-2 shadow-[0_8px_24px_rgba(16,185,129,0.12)]"
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/20 text-emerald-300 border border-emerald-400/35">
+                          <Ikon nom="play" olcham={18} />
+                        </span>
+                        <div className="min-w-0">
+                          <div className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-300">
+                            Kelgan joydan davom ettirish
+                          </div>
+                          <div className="text-xs sm:text-sm font-extrabold text-white truncate">
+                            {holat.oxirgiFaolVideo.nomi}
+                          </div>
+                          <div className="text-[10.5px] text-slate-300 truncate">
+                            {holat.oxirgiFaolVideo.kursNomi}
+                            {holat.oxirgiFaolVideo.korish?.maxSoniya > 0
+                              ? ` · ${davomiylikFormat(holat.oxirgiFaolVideo.korish.maxSoniya)} (${holat.oxirgiFaolVideo.korish.foiz}%)`
+                              : ''}
+                          </div>
+                        </div>
+                      </div>
+                      <span className="shrink-0 rounded-xl bg-emerald-400 px-3 py-1.5 text-[11px] font-extrabold text-slate-950">
+                        Davom →
+                      </span>
+                    </div>
+                    <div className="h-1.5 w-full rounded-full bg-white/10 overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-gradient-to-r from-cyan-400 to-emerald-400"
+                        style={{ width: `${Math.max(5, holat.oxirgiFaolVideo.korish?.foiz || 0)}%` }}
+                      />
+                    </div>
+                  </button>
+                )}
 
                 {/* Video Kutubxona (Dars va Masala Usuli videolari) */}
                 {(holat.videolar?.length > 0 || holat.adminmi) && (
@@ -511,93 +670,30 @@ export default function IlovaKursIlova() {
                     </span>
                   </button>
                 )}
-
-                <div className="flex items-center justify-between">
-                  <h2 className="text-sm font-extrabold text-white">Axborot markazi</h2>
-                  <span className="text-[11px] text-slate-400">{holat.elonlar?.length || 0} ta xabar</span>
-                </div>
-
-                {!holat.elonlar || holat.elonlar.length === 0 ? (
-                  <div className="rounded-2xl border border-white/10 bg-[#0d142c] py-10 text-center text-xs text-slate-400">
-                    Hozircha e'lonlar yo‘q.
-                  </div>
-                ) : (
-                  <div className="space-y-3">
-                    {holat.elonlar.map((el) => (
-                      <article
-                        key={el.id}
-                        className={`rounded-2xl border p-4 space-y-3 ${
-                          el.pin
-                            ? 'border-amber-400/40 bg-[#121936]'
-                            : 'border-white/10 bg-[#0d142c]'
-                        }`}
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                          <div className="flex items-center gap-1.5">
-                            {el.pin && (
-                              <span className="rounded-full bg-amber-400/20 px-2 py-0.5 font-bold text-amber-200">
-                                Muhim
-                              </span>
-                            )}
-                            <span className="rounded-full bg-cyan-500/15 px-2.5 py-0.5 font-semibold text-cyan-200">
-                              {el.kursNomi}
-                            </span>
-                          </div>
-                          <span className="text-slate-400">{qachon(el.createdAt)}</span>
-                        </div>
-
-                        <h3 className="text-base font-bold text-white">{el.sarlavha}</h3>
-                        <p className="text-xs text-slate-200 leading-relaxed whitespace-pre-line">{el.matn}</p>
-
-                        {el.rasmUrl && (
-                          <img
-                            src={el.rasmUrl}
-                            alt={el.sarlavha}
-                            className="w-full max-h-64 rounded-xl border border-white/10 object-cover"
-                          />
-                        )}
-
-                        <div className="flex flex-wrap items-center gap-2 pt-1">
-                          {el.faylUrl && (
-                            <a
-                              href={el.faylUrl}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-xs font-bold text-white"
-                            >
-                              <Ikon nom="fayl" olcham={14} />
-                              {el.faylNomi || 'PDF faylni ochish'}
-                            </a>
-                          )}
-                          {el.havola && (
-                            <a
-                              href={el.havola}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="inline-flex items-center gap-1.5 rounded-xl bg-cyan-500/20 border border-cyan-400/40 px-3 py-2 text-xs font-bold text-cyan-200"
-                            >
-                              <Ikon nom="tashqi" olcham={14} />
-                              {el.havolaMatn || 'Havolani ochish'}
-                            </a>
-                          )}
-                          <button
-                            type="button"
-                            disabled={el.tanishdim}
-                            onClick={() => elonTanishdim(el.id)}
-                            className={`ml-auto inline-flex items-center gap-1 rounded-xl px-3 py-2 text-xs font-bold ${
-                              el.tanishdim
-                                ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30'
-                                : 'bg-white/15 text-white hover:bg-white/20'
-                            }`}
-                          >
-                            <Ikon nom="belgi" olcham={14} />
-                            {el.tanishdim ? 'Tanishdim ✓' : 'Tanishdim'}
-                          </button>
-                        </div>
-                      </article>
-                    ))}
-                  </div>
+                  </>
                 )}
+
+                <IlovaKursDaraxtBolimi
+                  kursDaraxti={holat.kursDaraxti || []}
+                  darsZanjirlari={holat.darsZanjirlari || {}}
+                  qollanmalar={holat.qollanmalar || []}
+                  audiolar={holat.audiolar || []}
+                  testlar={holat.testlar || []}
+                  masalaToplamlar={holat.masalaToplamlar || []}
+                  sinovHuquqi={holat.sinovHuquqi || null}
+                  onTolovOch={(k) => setTolovKurs(k)}
+                  onVideoOch={(vidId) => {
+                    setFokusVideoId(vidId)
+                    setFokusVideoQism(null)
+                    setAktivVideolar(true)
+                    window.scrollTo({ top: 0, behavior: 'instant' })
+                  }}
+                  onQollanmaOch={(q) => setAktivQollanma(q)}
+                  onTestOch={(tId) => testniOch(tId)}
+                  onMasalaOch={(toplamId) => setAktivMasalaToplamId(toplamId)}
+                  onHolatYangilandi={() => yukla()}
+                  onIchkiBolimOzgardi={setIchkiKursOchiq}
+                />
               </div>
             )}
 
@@ -754,7 +850,16 @@ export default function IlovaKursIlova() {
                               </div>
                             )}
 
-                            {t.videoQulflangan && t.majburiyVideoProgress && (
+                            {t.darsQulflangan ? (
+                              <div className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 flex items-center gap-2 text-[11px] text-slate-300">
+                                <Ikon nom="qulf" olcham={14} className="text-slate-400 shrink-0" />
+                                <span>
+                                  {t.qulfSababi === 'sinov_chegara'
+                                    ? 'Ushbu dars 3 kunlik sinov chegarasidan tashqarida.'
+                                    : 'Avval oldingi darsning video, qo‘llanma va 3×80% testini yakunlang.'}
+                                </span>
+                              </div>
+                            ) : t.videoQulflangan && t.majburiyVideoProgress ? (
                               <div className="rounded-xl border border-amber-400/40 bg-amber-500/10 px-3 py-2 flex items-start gap-2 text-[11px] text-amber-100">
                                 <Ikon nom="qulf" olcham={15} className="text-amber-300 shrink-0 mt-0.5" />
                                 <div>
@@ -766,10 +871,25 @@ export default function IlovaKursIlova() {
                                   oxirigacha ko‘ring ({t.majburiyVideoProgress.foiz}%).
                                 </div>
                               </div>
-                            )}
+                            ) : t.pdfQulflangan ? (
+                              <div className="rounded-xl border border-amber-400/40 bg-amber-500/10 px-3 py-2 flex items-start gap-2 text-[11px] text-amber-100">
+                                <Ikon nom="qulf" olcham={15} className="text-amber-300 shrink-0 mt-0.5" />
+                                <div>
+                                  Testni ochish uchun avval ushbu darsning PDF qo‘llanmasini to‘liq o‘qib chiqing.
+                                </div>
+                              </div>
+                            ) : null}
 
                             <div className="flex items-center gap-2">
-                              {t.videoQulflangan && t.majburiyVideoProgress ? (
+                              {t.darsQulflangan ? (
+                                <button
+                                  type="button"
+                                  onClick={() => setTab('markaz')}
+                                  className="jda-bosish flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/5 text-slate-300 py-2.5 text-xs font-bold"
+                                >
+                                  <Ikon nom="qulf" olcham={13} /> Dars zanjirini ko‘rish
+                                </button>
+                              ) : t.videoQulflangan && t.majburiyVideoProgress ? (
                                 <button
                                   type="button"
                                   onClick={() => {
@@ -781,6 +901,20 @@ export default function IlovaKursIlova() {
                                   className="jda-bosish flex-1 rounded-xl bg-amber-400 text-slate-950 py-2.5 text-xs font-extrabold shadow"
                                 >
                                   1-qadam: Videoni ko‘rish →
+                                </button>
+                              ) : t.pdfQulflangan ? (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const q = (holat.qollanmalar || []).find(
+                                      (item) => item.kursId === t.kursId && Number(item.darsRaqam) === Number(t.darsRaqam),
+                                    )
+                                    if (q) setAktivQollanma(q)
+                                    else setTab('markaz')
+                                  }}
+                                  className="jda-bosish flex-1 rounded-xl bg-amber-400 text-slate-950 py-2.5 text-xs font-extrabold shadow"
+                                >
+                                  1-qadam: PDF qo‘llanmani o‘qish →
                                 </button>
                               ) : (h.ochiq || holat.adminmi) && (
                                 <button
@@ -860,14 +994,15 @@ export default function IlovaKursIlova() {
                 onMashq={(turi) => setAktivMashq(turi)}
                 onOrnatish={ornatishBosildi}
                 onKirishQayta={() => setKirishKorinmoqda(true)}
+                onQrSkanerOch={() => setQrSkanerModal(true)}
                 standalone={standalone}
               />
             )}
           </main>
 
-          {/* Pastki Bottom Navigation (iPhone safe-area bilan) */}
+          {/* Pastki Bottom Navigation (iPhone safe-area bilan, faqat telefon/planshetda) */}
           <nav
-            className="fixed bottom-0 inset-x-0 z-40 border-t border-white/10 bg-[#0a1026]/95 backdrop-blur-lg"
+            className="lg:hidden fixed bottom-0 inset-x-0 z-40 transform-gpu border-t border-white/10 bg-[#0a1026]/95 backdrop-blur-lg"
             style={{ paddingBottom: 'max(8px, env(safe-area-inset-bottom))' }}
           >
             <div className="mx-auto max-w-lg grid grid-cols-5 px-1.5 pt-1.5">
@@ -887,10 +1022,13 @@ export default function IlovaKursIlova() {
                         window.scrollTo({ top: 0, behavior: 'instant' })
                       }
                     }}
-                    className={`jda-bosish relative flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl ${
-                      aktiv ? 'text-cyan-300' : 'text-slate-400 hover:text-slate-200'
+                    className={`jda-bosish relative flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl transition-colors duration-200 ${
+                      aktiv ? 'text-cyan-300 bg-cyan-400/10' : 'text-slate-400 hover:text-slate-200'
                     }`}
                   >
+                    {aktiv && (
+                      <span className="absolute top-0 h-0.5 w-6 rounded-full bg-cyan-300 shadow-[0_0_8px_rgba(103,232,249,0.85)]" />
+                    )}
                     <span className="relative">
                       <Ikon nom={item.ikon} olcham={20} />
                       {qizilNuqta && (
@@ -908,6 +1046,152 @@ export default function IlovaKursIlova() {
         </>
       )}
 
+      {/* Bildirishnomalar & Axborot markazi modali */}
+      {elonModal && (
+        <div
+          onClick={() => setElonModal(false)}
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 p-3 sm:p-4 backdrop-blur-sm"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="jda-sheet-kirish jda-scroll w-full max-w-lg max-h-[86dvh] overflow-y-auto rounded-3xl border border-cyan-400/30 bg-[#0d142c] p-5 space-y-3.5 shadow-2xl"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h3 className="text-base font-extrabold text-white">Axborot markazi</h3>
+                <p className="text-[11px] text-slate-400">{holat?.elonlar?.length || 0} ta e’lon va xabar</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setElonModal(false)}
+                className="rounded-xl border border-white/10 bg-white/5 px-2.5 py-1 text-xs text-slate-300"
+              >
+                ✕
+              </button>
+            </div>
+
+            {!holat?.elonlar || holat.elonlar.length === 0 ? (
+              <div className="rounded-2xl border border-white/10 bg-[#080d22] py-10 text-center text-xs text-slate-400">
+                Hozircha e’lonlar yo‘q.
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {holat.elonlar.map((el) => (
+                  <article
+                    key={el.id}
+                    className={`rounded-2xl border p-4 space-y-2.5 ${
+                      el.pin ? 'border-amber-400/40 bg-[#121936]' : 'border-white/10 bg-[#080d22]'
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                      <div className="flex items-center gap-1.5">
+                        {el.pin && (
+                          <span className="rounded-full bg-amber-400/20 px-2 py-0.5 font-bold text-amber-200">
+                            Muhim
+                          </span>
+                        )}
+                        <span className="rounded-full bg-cyan-500/15 px-2.5 py-0.5 font-semibold text-cyan-200">
+                          {el.kursNomi}
+                        </span>
+                      </div>
+                      <span className="text-slate-400">{qachon(el.createdAt)}</span>
+                    </div>
+                    <h4 className="text-sm font-bold text-white">{el.sarlavha}</h4>
+                    <p className="text-xs text-slate-200 leading-relaxed whitespace-pre-line">{el.matn}</p>
+                    {el.rasmUrl && (
+                      <img
+                        src={el.rasmUrl}
+                        alt={el.sarlavha}
+                        className="w-full max-h-56 rounded-xl border border-white/10 object-cover"
+                      />
+                    )}
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                      {el.faylUrl && (
+                        <a
+                          href={el.faylUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-bold text-white"
+                        >
+                          <Ikon nom="fayl" olcham={13} />
+                          {el.faylNomi || 'Faylni ochish'}
+                        </a>
+                      )}
+                      {el.havola && (
+                        <a
+                          href={el.havola}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-cyan-500/20 border border-cyan-400/40 px-3 py-1.5 text-xs font-bold text-cyan-200"
+                        >
+                          <Ikon nom="tashqi" olcham={13} />
+                          {el.havolaMatn || 'Havola'}
+                        </a>
+                      )}
+                      <button
+                        type="button"
+                        disabled={el.tanishdim}
+                        onClick={() => elonTanishdim(el.id)}
+                        className={`ml-auto inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-bold ${
+                          el.tanishdim
+                            ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30'
+                            : 'bg-white/15 text-white hover:bg-white/20'
+                        }`}
+                      >
+                        <Ikon nom="belgi" olcham={13} />
+                        {el.tanishdim ? 'Tanishdim ✓' : 'Tanishdim'}
+                      </button>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Obuna / 3 kunlik sinov / To'lov modali */}
+      {tolovKurs && (
+        <IlovaTolovModal
+          kurs={tolovKurs}
+          sinovHuquqi={holat?.sinovHuquqi || null}
+          onYopish={() => setTolovKurs(null)}
+          onTelegramgaOtish={() => setTab('profil')}
+          onYangila={yukla}
+        />
+      )}
+
+      {/* Himoyalangan in-app PDF qo'llanma viewer */}
+      {aktivQollanma && (
+        <IlovaQollanmaPleyer
+          qollanma={aktivQollanma}
+          username={holat?.user?.username || ''}
+          userId={holat?.user?.userId || ''}
+          onTugallandi={() => yukla()}
+          onYopish={() => setAktivQollanma(null)}
+        />
+      )}
+
+      {/* Daftar masala tekshirgich oynasi */}
+      {aktivMasalaToplamId && (
+        <IlovaMasalaBolimi
+          toplamId={aktivMasalaToplamId}
+          username={holat?.user?.username || ''}
+          userId={holat?.user?.userId || ''}
+          onYopish={() => setAktivMasalaToplamId(null)}
+          onVideoOch={(vidId, qism = null) => {
+            setQaytishMasalaToplamId(aktivMasalaToplamId)
+            setAktivMasalaToplamId(null)
+            setFokusVideoId(vidId)
+            setFokusVideoQism(qism)
+            setTab('markaz')
+            setAktivVideolar(true)
+            window.scrollTo({ top: 0, behavior: 'instant' })
+          }}
+          onHolatYangilandi={() => yukla()}
+        />
+      )}
+
       {/* iPhone / Android O'rnatish yo'riqnomasi modali */}
       {ornatishModal && (
         <div
@@ -916,7 +1200,7 @@ export default function IlovaKursIlova() {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-3xl border border-cyan-400/30 bg-[#0d142c] p-5 space-y-3"
+            className="jda-sheet-kirish w-full max-w-md rounded-3xl border border-cyan-400/30 bg-[#0d142c] p-5 space-y-3"
           >
             <div className="flex items-center justify-between">
               <h3 className="text-base font-extrabold text-white">Ilova qilib o‘rnatish</h3>
@@ -939,6 +1223,8 @@ export default function IlovaKursIlova() {
           </div>
         </div>
       )}
+
+      <IlovaQrSkanerModal ochiq={qrSkanerModal} onYopish={() => setQrSkanerModal(false)} />
     </div>
   )
 }

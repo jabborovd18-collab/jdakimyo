@@ -6,7 +6,7 @@ import { getServerSession } from 'next-auth'
 import { authOptions } from '@/app/api/auth/[...nextauth]/route'
 import { prisma } from '@/lib/prisma'
 import { ILOVA_ROBOTS_SARLAVHA } from '@/lib/ilova-kurs'
-import { kursAzolikHolati } from '@/lib/ilova-kurs-reyting'
+import { kursAzolikHolati, kursZanjiriniYukle } from '@/lib/ilova-kurs-reyting'
 import {
   DEFAULT_DRIVE_DAVOMIYLIK_SONIYA,
   VIDEO_HAVOLA_MUDDATI,
@@ -18,6 +18,48 @@ import {
 
 export const dynamic = 'force-dynamic'
 
+async function videoRuxsatTekshir({ video, azolik, userId }) {
+  if (!video || !video.kurs?.faol) {
+    return NextResponse.json({ error: 'Video topilmadi' }, { status: 404, headers: ILOVA_ROBOTS_SARLAVHA })
+  }
+  const ruxsatKurs = azolik.biriktirilganKurslar.find((k) => k.id === video.kursId)
+  if (!azolik.adminmi && !ruxsatKurs) {
+    return NextResponse.json({ error: 'Siz bu kurs a’zosi emassiz' }, { status: 403, headers: ILOVA_ROBOTS_SARLAVHA })
+  }
+  if (
+    !azolik.adminmi &&
+    ruxsatKurs?.sinovDarsChegarasi != null &&
+    Number(video.darsRaqam) > Number(ruxsatKurs.sinovDarsChegarasi)
+  ) {
+    return NextResponse.json(
+      { error: `3 kunlik sinovda faqat 1–${ruxsatKurs.sinovDarsChegarasi}-darslar ochiq.` },
+      { status: 403, headers: ILOVA_ROBOTS_SARLAVHA },
+    )
+  }
+  if (!azolik.adminmi && video.holat !== 'faol') {
+    return NextResponse.json(
+      { error: video.holat === 'qoralama' ? 'Video topilmadi' : 'Bu video vaqtincha yopilgan' },
+      { status: video.holat === 'qoralama' ? 404 : 403, headers: ILOVA_ROBOTS_SARLAVHA },
+    )
+  }
+  if (!azolik.adminmi && ruxsatKurs?.ketmaKet && Number(video.darsRaqam) > 0) {
+    const zanjir = await kursZanjiriniYukle({
+      kurs: ruxsatKurs,
+      userId,
+      sinovDarsChegarasi: ruxsatKurs.sinovDarsChegarasi ?? null,
+      adminmi: false,
+    })
+    const dars = zanjir.find((d) => d.videolar?.some((v) => v.id === video.id))
+    if (dars && !dars.ochiq) {
+      return NextResponse.json(
+        { error: 'Bu videoni ochish uchun avval oldingi darslarni yakunlang.' },
+        { status: 403, headers: ILOVA_ROBOTS_SARLAVHA },
+      )
+    }
+  }
+  return null
+}
+
 function korishXulosasi(v, k) {
   const tayanchJami = v.manbaTuri === 'gdrive' ? DEFAULT_DRIVE_DAVOMIYLIK_SONIYA : 0
   if (!k) {
@@ -26,6 +68,7 @@ function korishXulosasi(v, k) {
       jamiSoniya: Math.max(v.davomiylikSoniya || 0, tayanchJami),
       foiz: 0,
       tugallandi: false,
+      oxirgiHeartbeatAt: null,
     }
   }
   const jami = Math.max(v.davomiylikSoniya || 0, k.jamiSoniya || 0, tayanchJami)
@@ -35,6 +78,7 @@ function korishXulosasi(v, k) {
     jamiSoniya: jami,
     foiz,
     tugallandi: Boolean(k.tugallandi),
+    oxirgiHeartbeatAt: k.oxirgiHeartbeatAt ? new Date(k.oxirgiHeartbeatAt).toISOString() : null,
   }
 }
 
@@ -88,18 +132,8 @@ export async function GET(request) {
         include: { kurs: { select: { id: true, nomi: true, faol: true } } },
       })
 
-      if (!video || !video.kurs?.faol) {
-        return NextResponse.json({ error: 'Video topilmadi' }, { status: 404, headers: ILOVA_ROBOTS_SARLAVHA })
-      }
-      if (!azolik.adminmi && !biriktirilganIds.includes(video.kursId)) {
-        return NextResponse.json({ error: 'Siz bu kurs a’zosi emassiz' }, { status: 403, headers: ILOVA_ROBOTS_SARLAVHA })
-      }
-      if (!azolik.adminmi && video.holat !== 'faol') {
-        return NextResponse.json(
-          { error: video.holat === 'qoralama' ? 'Video topilmadi' : 'Bu video vaqtincha yopilgan' },
-          { status: video.holat === 'qoralama' ? 404 : 403, headers: ILOVA_ROBOTS_SARLAVHA },
-        )
-      }
+      const ruxsatXato = await videoRuxsatTekshir({ video, azolik, userId: dbUser.id })
+      if (ruxsatXato) return ruxsatXato
 
       // Ko'rish sessiyasini ochamiz/yangilaymiz (wall-clock boshlanish vaqti)
       const hozir = new Date()
@@ -192,11 +226,20 @@ export async function GET(request) {
       }),
     ])
     const korishMap = new Map(korishlar.map((k) => [k.videoId, k]))
+    const kursChegara = new Map(
+      azolik.biriktirilganKurslar.map((k) => [k.id, k.sinovDarsChegarasi ?? null]),
+    )
+    const ruxsatVideolar = azolik.adminmi
+      ? videolar
+      : videolar.filter((v) => {
+          const ch = kursChegara.get(v.kursId)
+          return ch == null || Number(v.darsRaqam) <= Number(ch)
+        })
 
     return NextResponse.json(
       {
         success: true,
-        videolar: videolar.map((v) => xavfsizVideoMeta(v, korishMap.get(v.id))),
+        videolar: ruxsatVideolar.map((v) => xavfsizVideoMeta(v, korishMap.get(v.id))),
       },
       { headers: ILOVA_ROBOTS_SARLAVHA },
     )
@@ -236,13 +279,8 @@ export async function POST(request) {
       where: { id: videoId },
       include: { kurs: { select: { id: true, faol: true } } },
     })
-    const biriktirilganIds = azolik.biriktirilganKurslar.map((k) => k.id)
-    if (!video || !video.kurs?.faol || (!azolik.adminmi && !biriktirilganIds.includes(video.kursId))) {
-      return NextResponse.json({ error: 'Video topilmadi' }, { status: 404, headers: ILOVA_ROBOTS_SARLAVHA })
-    }
-    if (!azolik.adminmi && video.holat !== 'faol') {
-      return NextResponse.json({ error: 'Video faol emas' }, { status: 403, headers: ILOVA_ROBOTS_SARLAVHA })
-    }
+    const ruxsatXato = await videoRuxsatTekshir({ video, azolik, userId: dbUser.id })
+    if (ruxsatXato) return ruxsatXato
 
     const avvalgi = await prisma.kursVideoKorish.findUnique({
       where: { videoId_userId: { videoId: video.id, userId: dbUser.id } },

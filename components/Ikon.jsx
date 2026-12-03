@@ -692,6 +692,26 @@ const YOLLAR = {
       <line x1="15" y1="6" x2="15" y2="21" />
     </>
   ),
+  pauza: (
+    <>
+      <rect x="6" y="4" width="4" height="16" rx="1" />
+      <rect x="14" y="4" width="4" height="16" rx="1" />
+    </>
+  ),
+  ovozsiz: (
+    <>
+      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+      <line x1="22" y1="9" x2="16" y2="15" />
+      <line x1="16" y1="9" x2="22" y2="15" />
+    </>
+  ),
+  ekranAylantir: (
+    <>
+      <rect x="4" y="9" width="14" height="10" rx="2" />
+      <path d="M18 5.5A7.5 7.5 0 0 0 8.5 3.5" />
+      <polyline points="16 2.5 18.5 5.5 15 6.5" />
+    </>
+  ),
 }
 
 /**

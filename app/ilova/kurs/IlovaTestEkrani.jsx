@@ -59,10 +59,11 @@ export default function IlovaTestEkrani({
     })
     if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(8)
     try {
-      const res = await fetch('/api/ilova/kurs/mashq', {
+      const res = await ilovaFetch('/api/ilova/kurs/mashq', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ amal: 'belgila', testId: test.id, savolId }),
+        timeoutMs: 10000,
       })
       if (!res.ok) throw new Error('err')
     } catch {
@@ -238,10 +239,24 @@ export default function IlovaTestEkrani({
           </p>
         </div>
 
-        {/* Batafsil savollar tahlili */}
+        {/* Batafsil savollar tahlili (3/3 ketma-ket 80%+ olinguncha kalit yopiq) */}
         <div className="space-y-3">
           <h3 className="text-sm font-bold text-white">Javoblar tahlili</h3>
-          {(baho.tahlil || []).map((item) => (
+          {baho.kalitYopiq ? (
+            <div className="rounded-2xl border border-amber-400/40 bg-amber-500/10 p-4 space-y-2 text-center">
+              <div className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-amber-400/20 text-amber-300 mx-auto">
+                <Ikon nom="qulf" olcham={20} />
+              </div>
+              <div className="text-sm font-extrabold text-white">
+                Kalitlar hozircha yopiq ({baho.joriyKetmaKet || 0} / {baho.kerakliKetmaKet || 3})
+              </div>
+              <p className="text-xs text-slate-300 leading-relaxed">
+                To‘g‘ri javoblar va izohlarni ko‘rish hamda keyingi darsni ochish uchun ushbu testni
+                ketma-ket <strong>{baho.kerakliKetmaKet || 3} marta {baho.otishFoiz || 80}%+</strong> natija bilan topshiring.
+              </p>
+            </div>
+          ) : (
+            (baho.tahlil || []).map((item) => (
             <div
               key={item.id}
               className={`rounded-2xl border p-4 space-y-2.5 ${
@@ -310,7 +325,8 @@ export default function IlovaTestEkrani({
                 </div>
               )}
             </div>
-          ))}
+            ))
+          )}
         </div>
       </div>
     )

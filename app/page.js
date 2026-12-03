@@ -156,6 +156,15 @@ export default function BoshSahifa() {
           {/* O'ng tomon navigatsiya va profil */}
           <div className="flex items-center gap-2">
             <Link
+              href="/ilova/kurs"
+              className="px-3 py-1.5 bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/40 rounded-xl text-xs font-bold text-cyan-200 hover:text-white transition-colors inline-flex items-center gap-1.5 md:backdrop-blur-sm"
+              title="Kurs darslarini kompyuterda QR kod bilan ko'rish"
+            >
+              <Ikon nom="skaner" olcham={15} />
+              <span className="hidden sm:inline">Kurs (QR)</span>
+            </Link>
+
+            <Link
               href="/dolzarb"
               className="px-3.5 py-1.5 bg-[#0e163b]/85 md:bg-[#0e163b]/60 hover:bg-[#142055]/80 border border-blue-800/50 rounded-xl text-xs font-semibold text-blue-200 hover:text-white transition-colors hidden sm:inline-flex items-center gap-1.5 md:backdrop-blur-sm"
               title="Dolzarb mavzular"
@@ -403,7 +412,14 @@ export default function BoshSahifa() {
                 Maktab darsliklari, oliy kimyo video ma&apos;ruzalari va milliy sertifikat (Rasch IRT modeli) tayyorgarligi.
               </p>
             </div>
-            <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+            <div className="flex items-center gap-2.5 sm:gap-3 flex-wrap shrink-0">
+              <Link
+                href="/ilova/kurs"
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 sm:px-4 sm:py-2.5 text-xs font-bold rounded-xl border border-cyan-400/45 bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 hover:text-white transition-colors md:backdrop-blur-sm"
+              >
+                <Ikon nom="skaner" olcham={15} />
+                <span>Kompyuterda darslar (QR)</span>
+              </Link>
               <Link
                 href="/login"
                 className="flex-1 sm:flex-initial text-center px-4 py-2 sm:px-5 sm:py-2.5 text-xs font-semibold rounded-xl border border-blue-700/60 bg-[#09153a]/85 md:bg-[#09153a]/60 hover:bg-[#0c1f54]/70 text-blue-200 hover:text-white transition-colors md:backdrop-blur-sm"

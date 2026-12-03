@@ -21,13 +21,20 @@ export async function GET(request) {
     }
 
     const userId = session.user.id
-    const azolik = await kursAzolikHolati(userId, session.user.role)
+    const [dbUser, azolik] = await Promise.all([
+      prisma.user.findUnique({ where: { id: userId }, select: { isBanned: true } }),
+      kursAzolikHolati(userId, session.user.role),
+    ])
+    if (!dbUser || dbUser.isBanned) {
+      return NextResponse.json({ error: 'Kirish cheklangan' }, { status: 403, headers: ILOVA_ROBOTS_SARLAVHA })
+    }
     if (!azolik.kirishRuxsati) {
       return NextResponse.json({ error: 'Kurs a’zoligi yo‘q' }, { status: 403, headers: ILOVA_ROBOTS_SARLAVHA })
     }
 
     const url = new URL(request.url)
-    const allowedKursIds = azolik.biriktirilganKurslar.map((k) => k.id)
+    const reytingKurslar = azolik.biriktirilganKurslar.filter((k) => k.manba !== 'kurs_azo')
+    const allowedKursIds = reytingKurslar.map((k) => k.id)
     const xomKursId = url.searchParams.get('kursId')?.trim() || ''
     const kursId = xomKursId && allowedKursIds.includes(xomKursId) ? xomKursId : null
 
@@ -60,7 +67,7 @@ export async function GET(request) {
     return NextResponse.json(
       {
         success: true,
-        kurslar: azolik.biriktirilganKurslar,
+        kurslar: reytingKurslar,
         testlar,
         tanlanganTest,
         mavzuReyting,

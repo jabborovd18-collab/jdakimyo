@@ -14,7 +14,15 @@ export async function POST(request) {
       return NextResponse.json({ error: 'Avval tizimga kiring' }, { status: 401, headers: ILOVA_ROBOTS_SARLAVHA })
     }
 
-    const { elonId } = await request.json()
+    const dbUser = await prisma.user.findUnique({
+      where: { id: session.user.id },
+      select: { id: true, isBanned: true },
+    })
+    if (!dbUser || dbUser.isBanned) {
+      return NextResponse.json({ error: 'Hisobingiz faol emas' }, { status: 403, headers: ILOVA_ROBOTS_SARLAVHA })
+    }
+
+    const { elonId } = await request.json().catch(() => ({}))
     if (!elonId) {
       return NextResponse.json({ error: "E'lon ID kerak" }, { status: 400, headers: ILOVA_ROBOTS_SARLAVHA })
     }

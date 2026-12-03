@@ -16,13 +16,20 @@ import Ikon from '@/components/Ikon'
 import { sanaVaqt } from '@/lib/sana'
 import TestMuharrirModal from './TestMuharrirModal'
 import VideoYuklashModal from './VideoYuklashModal'
+import Bosqich2AdminBolimi from './Bosqich2AdminBolimi'
+import MasalaBoshqaruviBolimi from './MasalaBoshqaruviBolimi'
+import AudioBoshqaruviBolimi from './AudioBoshqaruviBolimi'
 
 const TABS = [
   { id: 'kurslar', label: 'Kurslar va O‘quvchilar', ikon: 'odamlar' },
+  { id: 'tolovlar', label: 'To‘lovlar va Cheklar', ikon: 'pul' },
+  { id: 'qollanmalar', label: 'PDF va Savollar Banki', ikon: 'fayl' },
+  { id: 'masalalar', label: 'Masalalar (v1)', ikon: 'hisob' },
+  { id: 'audiolar', label: 'Audio Kitoblar', ikon: 'ovoz' },
   { id: 'testlar', label: 'Testlar (Deploysiz)', ikon: 'quiz' },
   { id: 'videolar', label: 'Videolar (R2 / Drive)', ikon: 'video' },
   { id: 'elonlar', label: 'Axborot Markazi', ikon: 'elon' },
-  { id: 'sozlama', label: 'Reklama & Sozlama', ikon: 'sozlama' },
+  { id: 'sozlama', label: 'Reklama & Karta', ikon: 'sozlama' },
 ]
 
 export default function IlovaKursBoshqaruvi() {
@@ -38,6 +45,13 @@ export default function IlovaKursBoshqaruvi() {
     qisqaNomi: '',
     tavsif: '',
     rang: 'blue',
+    otaId: '',
+    turkumTuri: 'nazariy',
+    narxSom: 150000,
+    obunaKun: 30,
+    ketmaKet: true,
+    otishFoiz: 80,
+    quizKetmaKetSoni: 3,
     faol: true,
     tartib: 0,
   })
@@ -77,13 +91,18 @@ export default function IlovaKursBoshqaruvi() {
   })
   const [elonOquvchilar, setElonOquvchilar] = useState(null)
 
-  // Reklama sozlama formasi
+  // Reklama va to'lov karta sozlama formasi
   const [reklamaForma, setReklamaForma] = useState({
     reklamaSarlavha: '',
     reklamaMatn: '',
     afzalliklarMatn: '',
     tgAloqaUrl: '',
     tgAloqaMatn: '',
+    tolovKartaRaqam: '',
+    tolovKartaEgasi: '',
+    tolovIzoh: '',
+    sinovKun: 3,
+    sinovDarsSoni: 3,
   })
 
   const yukla = useCallback(async () => {
@@ -116,6 +135,11 @@ export default function IlovaKursBoshqaruvi() {
             : '',
           tgAloqaUrl: data.sozlama.tgAloqaUrl || '',
           tgAloqaMatn: data.sozlama.tgAloqaMatn || '',
+          tolovKartaRaqam: data.sozlama.tolovKartaRaqam || '',
+          tolovKartaEgasi: data.sozlama.tolovKartaEgasi || '',
+          tolovIzoh: data.sozlama.tolovIzoh || '',
+          sinovKun: data.sozlama.sinovKun ?? 3,
+          sinovDarsSoni: data.sozlama.sinovDarsSoni ?? 3,
         })
       }
     } catch (e) {
@@ -302,6 +326,21 @@ export default function IlovaKursBoshqaruvi() {
 
       <AdminTabs tabs={TABS} active={tab} onChange={setTab} />
 
+      {/* 1.5 VA 1.6 TO'LOVLAR HAMDA PDF / SAVOLLAR BANKI */}
+      {(tab === 'tolovlar' || tab === 'qollanmalar') && (
+        <Bosqich2AdminBolimi turi={tab} kurslar={kurslar} onYangila={yukla} />
+      )}
+
+      {/* BOSQICH 3: MASALALAR (v1) VA MODEL ELAKLASH SINOVI */}
+      {tab === 'masalalar' && (
+        <MasalaBoshqaruviBolimi kurslar={kurslar} onYangila={yukla} />
+      )}
+
+      {/* AUDIO KITOBLAR BOSHQARUVI */}
+      {tab === 'audiolar' && (
+        <AudioBoshqaruviBolimi kurslar={kurslar} onYangila={yukla} />
+      )}
+
       {/* 1. KURSLAR VA O'QUVCHILAR */}
       {tab === 'kurslar' && (
         <div className="space-y-5">
@@ -316,7 +355,22 @@ export default function IlovaKursBoshqaruvi() {
               <button
                 type="button"
                 onClick={() => {
-                  setKursForma({ id: null, nomi: '', qisqaNomi: '', tavsif: '', rang: 'blue', faol: true, tartib: kurslar.length })
+                  setKursForma({
+                    id: null,
+                    nomi: '',
+                    qisqaNomi: '',
+                    tavsif: '',
+                    rang: 'blue',
+                    otaId: '',
+                    turkumTuri: 'nazariy',
+                    narxSom: 150000,
+                    obunaKun: 30,
+                    ketmaKet: true,
+                    otishFoiz: 80,
+                    quizKetmaKetSoni: 3,
+                    faol: true,
+                    tartib: kurslar.length,
+                  })
                   setKursModal(true)
                 }}
                 className="v3-tugma v3-tugma-asosiy text-xs py-2 px-3.5"
@@ -365,6 +419,13 @@ export default function IlovaKursBoshqaruvi() {
                             qisqaNomi: k.qisqaNomi || '',
                             tavsif: k.tavsif || '',
                             rang: k.rang || 'blue',
+                            otaId: k.otaId || '',
+                            turkumTuri: k.turkumTuri || 'nazariy',
+                            narxSom: k.narxSom ?? 150000,
+                            obunaKun: k.obunaKun ?? 30,
+                            ketmaKet: k.ketmaKet !== false,
+                            otishFoiz: k.otishFoiz ?? 80,
+                            quizKetmaKetSoni: k.quizKetmaKetSoni ?? 3,
                             faol: k.faol,
                             tartib: k.tartib || 0,
                           })
@@ -1054,8 +1115,13 @@ export default function IlovaKursBoshqaruvi() {
                   afzalliklar: reklamaForma.afzalliklarMatn.split('\n').filter(Boolean),
                   tgAloqaUrl: reklamaForma.tgAloqaUrl,
                   tgAloqaMatn: reklamaForma.tgAloqaMatn,
+                  tolovKartaRaqam: reklamaForma.tolovKartaRaqam,
+                  tolovKartaEgasi: reklamaForma.tolovKartaEgasi,
+                  tolovIzoh: reklamaForma.tolovIzoh,
+                  sinovKun: Number(reklamaForma.sinovKun) || 3,
+                  sinovDarsSoni: Number(reklamaForma.sinovDarsSoni) || 3,
                 },
-                'Reklama sozlamalari saqlandi',
+                'Reklama va to‘lov sozlamalari saqlandi',
               )
             }}
             className="space-y-3 max-w-2xl"
@@ -1112,6 +1178,67 @@ export default function IlovaKursBoshqaruvi() {
                 />
               </div>
             </div>
+
+            <div className="pt-3 border-t border-[var(--v3-chiziq)] space-y-3">
+              <div className="text-xs font-bold text-cyan-300">Karta orqali to‘lov va 3 kunlik sinov</div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-[var(--v3-xira)] mb-1">Qabul qiluvchi karta raqami</label>
+                  <input
+                    type="text"
+                    value={reklamaForma.tolovKartaRaqam}
+                    onChange={(e) => setReklamaForma((p) => ({ ...p, tolovKartaRaqam: e.target.value }))}
+                    placeholder="8600 0000 0000 0000"
+                    className="v3-kirish w-full text-sm font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[var(--v3-xira)] mb-1">Karta egasi</label>
+                  <input
+                    type="text"
+                    value={reklamaForma.tolovKartaEgasi}
+                    onChange={(e) => setReklamaForma((p) => ({ ...p, tolovKartaEgasi: e.target.value }))}
+                    placeholder="Ism Familiya"
+                    className="v3-kirish w-full text-sm"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-[var(--v3-xira)] mb-1">Sinov muddati (kun)</label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={30}
+                    value={reklamaForma.sinovKun}
+                    onChange={(e) => setReklamaForma((p) => ({ ...p, sinovKun: e.target.value }))}
+                    className="v3-kirish w-full text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[var(--v3-xira)] mb-1">Sinov darslari (1..N)</label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={20}
+                    value={reklamaForma.sinovDarsSoni}
+                    onChange={(e) => setReklamaForma((p) => ({ ...p, sinovDarsSoni: e.target.value }))}
+                    className="v3-kirish w-full text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[var(--v3-xira)] mb-1">To‘lov izohi</label>
+                  <input
+                    type="text"
+                    value={reklamaForma.tolovIzoh}
+                    onChange={(e) => setReklamaForma((p) => ({ ...p, tolovIzoh: e.target.value }))}
+                    placeholder="Chek skrinshotini yuklang..."
+                    className="v3-kirish w-full text-sm"
+                  />
+                </div>
+              </div>
+            </div>
+
             <button type="submit" className="v3-tugma v3-tugma-asosiy text-xs py-2.5 px-5">
               Saqlash
             </button>
@@ -1148,12 +1275,97 @@ export default function IlovaKursBoshqaruvi() {
           <div>
             <label className="block text-xs font-semibold text-[var(--v3-xira)] mb-1">Tavsif</label>
             <textarea
-              rows={3}
+              rows={2}
               value={kursForma.tavsif}
               onChange={(e) => setKursForma((p) => ({ ...p, tavsif: e.target.value }))}
               className="v3-kirish w-full text-sm"
             />
           </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-[var(--v3-xira)] mb-1">Ota bo‘lim (Daraxt)</label>
+              <select
+                value={kursForma.otaId}
+                onChange={(e) => setKursForma((p) => ({ ...p, otaId: e.target.value }))}
+                className="v3-kirish w-full text-xs"
+              >
+                <option value="">Asosiy ildiz (ota yo‘q)</option>
+                {kurslar
+                  .filter((k) => k.id !== kursForma.id)
+                  .map((k) => (
+                    <option key={k.id} value={k.id}>{k.nomi}</option>
+                  ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-[var(--v3-xira)] mb-1">Turkum turi</label>
+              <select
+                value={kursForma.turkumTuri}
+                onChange={(e) => setKursForma((p) => ({ ...p, turkumTuri: e.target.value }))}
+                className="v3-kirish w-full text-xs"
+              >
+                <option value="nazariy">Nazariy dars (chorak)</option>
+                <option value="quiz">Quiz testlar</option>
+                <option value="masala">Masala darslari</option>
+                <option value="elementlar">Elementlar kimyosi</option>
+                <option value="reaksiyalar">Kimyoviy reaksiyalar</option>
+                <option value="audio">Audio kitoblar</option>
+              </select>
+            </div>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <div>
+              <label className="block text-[11px] text-[var(--v3-xira)] mb-1">Narx (so‘m)</label>
+              <input
+                type="number"
+                min={0}
+                step={1000}
+                value={kursForma.narxSom}
+                onChange={(e) => setKursForma((p) => ({ ...p, narxSom: e.target.value }))}
+                className="v3-kirish w-full text-xs"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] text-[var(--v3-xira)] mb-1">Obuna (kun)</label>
+              <input
+                type="number"
+                min={0}
+                value={kursForma.obunaKun}
+                onChange={(e) => setKursForma((p) => ({ ...p, obunaKun: e.target.value }))}
+                className="v3-kirish w-full text-xs"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] text-[var(--v3-xira)] mb-1">O‘tish (%)</label>
+              <input
+                type="number"
+                min={50}
+                max={100}
+                value={kursForma.otishFoiz}
+                onChange={(e) => setKursForma((p) => ({ ...p, otishFoiz: e.target.value }))}
+                className="v3-kirish w-full text-xs"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] text-[var(--v3-xira)] mb-1">Quiz seriya (×)</label>
+              <input
+                type="number"
+                min={1}
+                max={10}
+                value={kursForma.quizKetmaKetSoni}
+                onChange={(e) => setKursForma((p) => ({ ...p, quizKetmaKetSoni: e.target.value }))}
+                className="v3-kirish w-full text-xs"
+              />
+            </div>
+          </div>
+          <label className="inline-flex items-center gap-2 text-xs text-[var(--v3-xira)] mr-4">
+            <input
+              type="checkbox"
+              checked={kursForma.ketmaKet}
+              onChange={(e) => setKursForma((p) => ({ ...p, ketmaKet: e.target.checked }))}
+            />
+            Ketma-ket qulf (keyingi dars avvalgisi tugagach ochiladi)
+          </label>
           <label className="inline-flex items-center gap-2 text-xs text-[var(--v3-xira)]">
             <input
               type="checkbox"

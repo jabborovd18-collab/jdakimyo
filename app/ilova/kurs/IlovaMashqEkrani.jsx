@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import BoyitilganMatn from '@/components/BoyitilganMatn'
 import Ikon from '@/components/Ikon'
+import { ilovaFetch } from '@/lib/ilova-fetch'
 
 /**
  * "Xatolar ustida ishlash" va "Saqlangan savollar" uchun tezkor mashq ekrani.
@@ -18,7 +19,7 @@ export default function IlovaMashqEkrani({ turi = 'xatolar', onOrqaga, onYangila
 
   useEffect(() => {
     let bekor = false
-    fetch(`/api/ilova/kurs/mashq?turi=${encodeURIComponent(turi)}`, { cache: 'no-store' })
+    ilovaFetch(`/api/ilova/kurs/mashq?turi=${encodeURIComponent(turi)}`, { cache: 'no-store', timeoutMs: 12000, retry: 1 })
       .then((r) => r.json())
       .then((d) => {
         if (!bekor && d.success) setSavollar(d.savollar || [])
@@ -43,10 +44,11 @@ export default function IlovaMashqEkrani({ turi = 'xatolar', onOrqaga, onYangila
     if (togri) {
       setTogriSoni((c) => c + 1)
       if (turi === 'xatolar') {
-        kutilayotganSorovRef.current = fetch('/api/ilova/kurs/mashq', {
+        kutilayotganSorovRef.current = ilovaFetch('/api/ilova/kurs/mashq', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ amal: 'xato_hal', testId: s.testId, savolId: s.id }),
+          timeoutMs: 10000,
         }).catch(() => {})
       }
     }
@@ -59,10 +61,11 @@ export default function IlovaMashqEkrani({ turi = 'xatolar', onOrqaga, onYangila
       prev.map((item, i) => (i === indeks ? { ...item, saqlangan: yangi } : item)),
     )
     try {
-      const res = await fetch('/api/ilova/kurs/mashq', {
+      const res = await ilovaFetch('/api/ilova/kurs/mashq', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ amal: 'belgila', testId: s.testId, savolId: s.id }),
+        timeoutMs: 10000,
       })
       const data = await res.json()
       if (res.ok) toast.success(data.saqlangan ? 'Saqlanganlarga qo‘shildi' : 'Saqlangandan olindi')

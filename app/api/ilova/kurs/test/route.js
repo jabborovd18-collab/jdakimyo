@@ -19,11 +19,49 @@ import {
 import {
   kursAzolikHolati,
   kursTestReytinginiOl,
+  kursZanjiriniYukle,
   top5MukofotlarniHisobla,
 } from '@/lib/ilova-kurs-reyting'
-import { testUchunMajburiyVideolar } from '@/lib/ilova-video'
+import { testDarsRaqaminiAjrat, testUchunMajburiyVideolar } from '@/lib/ilova-video'
+import { ketmaKetOtdiHisobla, savolBankidanTanla } from '@/lib/ilova-zanjir'
 
 export const dynamic = 'force-dynamic'
+
+async function birlashganSavollar(test) {
+  const asosiy = Array.isArray(test?.savollar) ? test.savollar : []
+  const darsRaqam = testDarsRaqaminiAjrat(test) || 0
+  if ((test?.savolBankDanSoni || 0) <= 0 && asosiy.length > 0) {
+    return { asosiy, bank: [], jami: asosiy }
+  }
+  const bank = await prisma.kursSavolBank.findMany({
+    where: { kursId: test.kursId, darsRaqam, faol: true },
+    orderBy: { createdAt: 'asc' },
+  })
+  return { asosiy, bank, jami: [...asosiy, ...bank] }
+}
+
+async function kalitChekloviQolla({ baho, test, kurs, userId, adminmi }) {
+  const kerakli = Math.max(1, Number(kurs?.quizKetmaKetSoni) || 3)
+  const otishFoiz = Number(kurs?.otishFoiz) || 80
+  if (adminmi || !kurs?.ketmaKet) {
+    return { ...baho, kalitYopiq: false, joriyKetmaKet: 0, maxKetmaKet: 0, kerakliKetmaKet: kerakli, otishFoiz }
+  }
+  const tugaganlar = await prisma.kursMavzuUrinish.findMany({
+    where: { testId: test.id, userId, holat: 'yakunlandi' },
+    select: { holat: true, foiz: true, yakunlanganVaqt: true, boshlanganVaqt: true },
+  })
+  const seriya = ketmaKetOtdiHisobla(tugaganlar, otishFoiz)
+  const kalitYopiq = seriya.maxKetmaKet < kerakli
+  return {
+    ...baho,
+    kalitYopiq,
+    joriyKetmaKet: seriya.joriyKetmaKet,
+    maxKetmaKet: seriya.maxKetmaKet,
+    kerakliKetmaKet: kerakli,
+    otishFoiz,
+    tahlil: kalitYopiq ? [] : baho.tahlil,
+  }
+}
 
 function tozaJavoblar(xom) {
   if (!xom || typeof xom !== 'object' || Array.isArray(xom)) return {}
@@ -36,8 +74,8 @@ function tozaJavoblar(xom) {
   return natija
 }
 
-async function urinishniYakunlaVaBahola({ urinish, test, userRole, yangiJavoblar = null }) {
-  const savollar = Array.isArray(test.savollar) ? test.savollar : []
+async function urinishniYakunlaVaBahola({ urinish, test, kurs = null, userRole, yangiJavoblar = null }) {
+  const { jami: savollar } = await birlashganSavollar(test)
   const javoblar = yangiJavoblar ? tozaJavoblar(yangiJavoblar) : tozaJavoblar(urinish.javoblar)
   const { sarflanganSoniya } = qolganSoniyalar({
     boshlanganVaqt: urinish.boshlanganVaqt,
@@ -172,11 +210,24 @@ async function urinishniYakunlaVaBahola({ urinish, test, userRole, yangiJavoblar
 
   await top5MukofotlarniHisobla({ testId: test.id })
   const reyting = await kursTestReytinginiOl({ testId: test.id, joriyUserId: urinish.userId })
+  const kursObj =
+    kurs ||
+    (await prisma.kurs.findUnique({
+      where: { id: test.kursId },
+      select: { ketmaKet: true, otishFoiz: true, quizKetmaKetSoni: true },
+    }))
+  const tayyorBaho = await kalitChekloviQolla({
+    baho,
+    test,
+    kurs: kursObj,
+    userId: urinish.userId,
+    adminmi,
+  })
 
   return {
     yakunlandi: true,
     urinish: yakun.urinish,
-    baho,
+    baho: tayyorBaho,
     berilganXp: yakun.berilganXp,
     xpTuri: yakun.xpTuri,
     reyting,
@@ -195,7 +246,13 @@ export async function POST(request) {
     const tana = await request.json()
     const amal = tana?.amal
 
-    const azolik = await kursAzolikHolati(userId, userRole)
+    const [dbUser, azolik] = await Promise.all([
+      prisma.user.findUnique({ where: { id: userId }, select: { id: true, isBanned: true } }),
+      kursAzolikHolati(userId, userRole),
+    ])
+    if (!dbUser || dbUser.isBanned) {
+      return NextResponse.json({ error: 'Hisobingiz bloklangan' }, { status: 403, headers: ILOVA_ROBOTS_SARLAVHA })
+    }
     if (!azolik.kirishRuxsati) {
       return NextResponse.json({ error: 'Kurs a’zoligi topilmadi' }, { status: 403, headers: ILOVA_ROBOTS_SARLAVHA })
     }
@@ -205,7 +262,7 @@ export async function POST(request) {
       const test = await prisma.kursMavzuTest.findUnique({
         where: { id: testId },
         include: {
-          kurs: { select: { id: true, nomi: true, faol: true } },
+          kurs: { select: { id: true, nomi: true, faol: true, ketmaKet: true, otishFoiz: true, quizKetmaKetSoni: true } },
           majburiyVideo: {
             select: {
               id: true,
@@ -225,7 +282,8 @@ export async function POST(request) {
       if (!test || !test.kurs?.faol) {
         return NextResponse.json({ error: 'Test topilmadi' }, { status: 404, headers: ILOVA_ROBOTS_SARLAVHA })
       }
-      if (!azolik.adminmi && !azolik.biriktirilganKurslar.some((k) => k.id === test.kursId)) {
+      const ruxsatKurs = azolik.biriktirilganKurslar.find((k) => k.id === test.kursId)
+      if (!azolik.adminmi && !ruxsatKurs) {
         return NextResponse.json({ error: 'Siz bu kurs a’zosi emassiz' }, { status: 403, headers: ILOVA_ROBOTS_SARLAVHA })
       }
 
@@ -238,32 +296,49 @@ export async function POST(request) {
       }
 
       if (!azolik.adminmi) {
-        const kursVideolari = await prisma.kursVideo.findMany({
-          where: { kursId: test.kursId, holat: 'faol' },
-          orderBy: [{ darsRaqam: 'asc' }, { turRaqami: 'asc' }, { tartib: 'asc' }],
-          select: {
-            id: true,
-            kursId: true,
-            darsRaqam: true,
-            bolim: true,
-            nomi: true,
-            holat: true,
-            manbaTuri: true,
-            r2Kalit: true,
-            driveFileId: true,
-          },
-        })
+        const darsRaqam = testDarsRaqaminiAjrat(test)
+        if (
+          ruxsatKurs?.sinovDarsChegarasi != null &&
+          darsRaqam != null &&
+          darsRaqam > Number(ruxsatKurs.sinovDarsChegarasi)
+        ) {
+          return NextResponse.json(
+            { error: `3 kunlik bepul sinovda faqat 1–${ruxsatKurs.sinovDarsChegarasi}-darslar ochiq.` },
+            { status: 403, headers: ILOVA_ROBOTS_SARLAVHA },
+          )
+        }
+
+        const [kursVideolari, vidKorishlar, zanjir] = await Promise.all([
+          prisma.kursVideo.findMany({
+            where: { kursId: test.kursId, holat: 'faol' },
+            orderBy: [{ darsRaqam: 'asc' }, { turRaqami: 'asc' }, { tartib: 'asc' }],
+            select: {
+              id: true,
+              kursId: true,
+              darsRaqam: true,
+              turRaqami: true,
+              bolim: true,
+              nomi: true,
+              holat: true,
+              manbaTuri: true,
+              r2Kalit: true,
+              driveFileId: true,
+              davomiylikSoniya: true,
+              majburiyKorish: true,
+            },
+          }),
+          prisma.kursVideoKorish.findMany({ where: { userId }, select: { videoId: true, tugallandi: true } }),
+          kursZanjiriniYukle({
+            kurs: test.kurs,
+            userId,
+            sinovDarsChegarasi: ruxsatKurs?.sinovDarsChegarasi ?? null,
+            adminmi: false,
+          }),
+        ])
+
         const majVideolar = testUchunMajburiyVideolar(test, kursVideolari)
         if (majVideolar.length > 0) {
-          const tugaganlar = await prisma.kursVideoKorish.findMany({
-            where: {
-              userId,
-              videoId: { in: majVideolar.map((v) => v.id) },
-              tugallandi: true,
-            },
-            select: { videoId: true },
-          })
-          const tugaganSet = new Set(tugaganlar.map((k) => k.videoId))
+          const tugaganSet = new Set(vidKorishlar.filter((k) => k.tugallandi).map((k) => k.videoId))
           const kutilayotgan = majVideolar.find((v) => !tugaganSet.has(v.id))
           if (kutilayotgan) {
             return NextResponse.json(
@@ -275,10 +350,30 @@ export async function POST(request) {
             )
           }
         }
+
+        const joriyDars = zanjir.find((d) => d.testlar.some((dt) => dt.id === test.id))
+        if (joriyDars) {
+          if (!joriyDars.ochiq) {
+            return NextResponse.json(
+              { error: 'Oldingi dars yoki masala bosqichini to‘liq yakunlang.' },
+              { status: 403, headers: ILOVA_ROBOTS_SARLAVHA },
+            )
+          }
+          if (!joriyDars.bosqich1.pdfTugadi) {
+            return NextResponse.json(
+              { error: 'Testni ochish uchun avval ushbu darsning PDF qo‘llanmasini to‘liq o‘qib chiqing.' },
+              { status: 403, headers: ILOVA_ROBOTS_SARLAVHA },
+            )
+          }
+        }
       }
 
-      const savollar = Array.isArray(test.savollar) ? test.savollar : []
-      if (savollar.length === 0) {
+      const { asosiy, bank, jami } = await birlashganSavollar(test)
+      const tanlashManba =
+        test.savolBankDanSoni > 0 && bank.length > 0
+          ? savolBankidanTanla({ savollar: bank, soni: test.savolBankDanSoni, aralashtir: test.aralashtir })
+          : asosiy
+      if (tanlashManba.length === 0) {
         return NextResponse.json({ error: 'Test savollari bo‘sh' }, { status: 400, headers: ILOVA_ROBOTS_SARLAVHA })
       }
 
@@ -310,7 +405,7 @@ export async function POST(request) {
           select: { urinishRaqami: true },
         })
         const yangiRaqam = (oxirgi?.urinishRaqami || 0) + 1
-        const { savolTartibi, variantTartibi } = urinishTartibiniYarat(savollar, test.aralashtir)
+        const { savolTartibi, variantTartibi } = urinishTartibiniYarat(tanlashManba, test.aralashtir)
 
         try {
           urinish = await prisma.$transaction(async (tx) => {
@@ -322,7 +417,7 @@ export async function POST(request) {
                 savolTartibi,
                 variantTartibi,
                 javoblar: {},
-                jamiSavollar: savollar.length,
+                jamiSavollar: tanlashManba.length,
               },
             })
             // Admin ko'rigi test savollarini qulflab qo'ymasin
@@ -368,7 +463,7 @@ export async function POST(request) {
             boshlanganVaqt: urinish.boshlanganVaqt,
             qolganSoniya: vaqt.qolganSoniya,
           },
-          savollar: mijozUchunSavollar(savollar, urinish.savolTartibi, urinish.variantTartibi),
+          savollar: mijozUchunSavollar(jami, urinish.savolTartibi, urinish.variantTartibi),
         },
         { headers: ILOVA_ROBOTS_SARLAVHA },
       )
@@ -378,7 +473,13 @@ export async function POST(request) {
       const urinishId = String(tana.urinishId || '').trim()
       const urinish = await prisma.kursMavzuUrinish.findUnique({
         where: { id: urinishId },
-        include: { test: true },
+        include: {
+          test: {
+            include: {
+              kurs: { select: { ketmaKet: true, otishFoiz: true, quizKetmaKetSoni: true } },
+            },
+          },
+        },
       })
 
       if (!urinish || urinish.userId !== userId) {
@@ -390,12 +491,20 @@ export async function POST(request) {
         if (urinish.holat !== 'yakunlandi') {
           return NextResponse.json({ error: 'Test hali yakunlanmagan' }, { status: 400, headers: ILOVA_ROBOTS_SARLAVHA })
         }
-        const baho = urinishniBahola({
-          savollar: Array.isArray(test.savollar) ? test.savollar : [],
+        const { jami: tahlilSavollar } = await birlashganSavollar(test)
+        const bahoRaw = urinishniBahola({
+          savollar: tahlilSavollar,
           savolTartibi: urinish.savolTartibi,
           variantTartibi: urinish.variantTartibi,
           javoblar: urinish.javoblar || {},
           izohKorsat: test.izohKorsat,
+        })
+        const baho = await kalitChekloviQolla({
+          baho: bahoRaw,
+          test,
+          kurs: test.kurs,
+          userId,
+          adminmi: azolik.adminmi,
         })
         const reyting = await kursTestReytinginiOl({ testId: test.id, joriyUserId: userId })
         return NextResponse.json(
@@ -411,12 +520,20 @@ export async function POST(request) {
       }
 
       if (urinish.holat !== 'jarayonda') {
-        const baho = urinishniBahola({
-          savollar: Array.isArray(test.savollar) ? test.savollar : [],
+        const { jami: tahlilSavollar } = await birlashganSavollar(test)
+        const bahoRaw = urinishniBahola({
+          savollar: tahlilSavollar,
           savolTartibi: urinish.savolTartibi,
           variantTartibi: urinish.variantTartibi,
           javoblar: urinish.javoblar || {},
           izohKorsat: test.izohKorsat,
+        })
+        const baho = await kalitChekloviQolla({
+          baho: bahoRaw,
+          test,
+          kurs: test.kurs,
+          userId,
+          adminmi: azolik.adminmi,
         })
         const reyting = await kursTestReytinginiOl({ testId: test.id, joriyUserId: userId })
         return NextResponse.json(
@@ -434,6 +551,7 @@ export async function POST(request) {
         const natija = await urinishniYakunlaVaBahola({
           urinish,
           test,
+          kurs: test.kurs,
           userRole,
           yangiJavoblar: tana.javoblar,
         })

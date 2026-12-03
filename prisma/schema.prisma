@@ -186,15 +186,21 @@ model User {
   telegramKod     TelegramKod?
 
   // JDA KIMYO ILOVA (/ilova/kurs)
-  kursAzoliklar      KursAzolik[]
-  kursUrinishlar     KursMavzuUrinish[]
-  kursTopMukofotlar  KursTopMukofot[]
-  kursElonTasdiqlar  KursElonTasdiq[]
-  ilovaKirishKodlar  IlovaKirishKod[]
-  ilovaSavolBelgilar IlovaSavolBelgi[]
-  duellarBirinchi    KursDuel[] @relation("DuelBirinchi")
-  duellarIkkinchi    KursDuel[] @relation("DuelIkkinchi")
-  videoKorishlar     KursVideoKorish[]
+  ilovaSinovBoshlandiAt DateTime?
+  ilovaSinovTgChatId    String?
+  kursAzoliklar         KursAzolik[]
+  kursUrinishlar        KursMavzuUrinish[]
+  kursTopMukofotlar     KursTopMukofot[]
+  kursElonTasdiqlar     KursElonTasdiq[]
+  ilovaKirishKodlar     IlovaKirishKod[]
+  ilovaSavolBelgilar    IlovaSavolBelgi[]
+  duellarBirinchi       KursDuel[]          @relation("DuelBirinchi")
+  duellarIkkinchi       KursDuel[]          @relation("DuelIkkinchi")
+  videoKorishlar        KursVideoKorish[]
+  tolovlar              Tolov[]
+  qollanmaOqishlar      KursQollanmaOqish[]
+  masalaTopshiriqlar    KursMasalaTopshiriq[]
+  audioTinglashlar      KursAudioTinglash[]
 
   // ─── Shaxsiy chat ───
   // Ogohlantirish soni va yozish taqiqi — laboratoriya xarid taqiqi bilan
@@ -2348,60 +2354,86 @@ model IlovaSozlama {
   afzalliklar     Json?
   tgAloqaUrl      String?
   tgAloqaMatn     String   @default("Kursga qo'shilish (Admin)")
+  tolovKartaRaqam String?
+  tolovKartaEgasi String?
+  tolovIzoh       String?  @db.Text
+  sinovKun        Int      @default(3)
+  sinovDarsSoni   Int      @default(3)
   updatedAt       DateTime @updatedAt
 }
 
 model Kurs {
-  id          String   @id @default(cuid())
-  slug        String   @unique
-  nomi        String
-  qisqaNomi   String?
-  tavsif      String?  @db.Text
-  reklamaMatn String?  @db.Text
-  tgAloqa     String?
-  rang        String   @default("blue")
-  faol        Boolean  @default(true)
-  tartib      Int      @default(0)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id               String   @id @default(cuid())
+  slug             String   @unique
+  nomi             String
+  qisqaNomi        String?
+  tavsif           String?  @db.Text
+  reklamaMatn      String?  @db.Text
+  tgAloqa          String?
+  rang             String   @default("blue")
+  otaId            String?
+  turkumTuri       String   @default("nazariy") // nazariy | quiz | masala | elementlar | reaksiyalar | audio
+  ikon             String?
+  ketmaKet         Boolean  @default(true)
+  otishFoiz        Int      @default(80)
+  quizKetmaKetSoni Int      @default(3)
+  narxSom          Int      @default(0)
+  obunaKun         Int      @default(30)
+  faol             Boolean  @default(true)
+  tartib           Int      @default(0)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
 
-  azoliklar KursAzolik[]
-  testlar   KursMavzuTest[]
-  elonlar   KursElon[]
-  duellar   KursDuel[]
-  videolar  KursVideo[]
+  ota         Kurs?           @relation("KursDaraxt", fields: [otaId], references: [id], onDelete: SetNull)
+  bolalar     Kurs[]          @relation("KursDaraxt")
+  azoliklar   KursAzolik[]
+  testlar     KursMavzuTest[]
+  elonlar     KursElon[]
+  duellar     KursDuel[]
+  videolar    KursVideo[]
+  tolovlar    Tolov[]
+  qollanmalar    KursQollanma[]
+  savolBanki     KursSavolBank[]
+  masalaToplamlar KursMasalaToplam[]
+  audiolar        KursAudio[]
 
   @@index([faol, tartib])
+  @@index([otaId, faol, tartib])
+  @@index([turkumTuri, faol, tartib])
 }
 
 model KursAzolik {
-  id             String   @id @default(cuid())
-  kursId         String
-  userId         String
-  holat          String   @default("faol") // faol | nofaol
-  qoshganAdminId String?
-  izoh           String?
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  id                 String    @id @default(cuid())
+  kursId             String
+  userId             String
+  holat              String    @default("faol") // faol | nofaol
+  manba              String    @default("admin") // admin | trial | karta_chek | payme | click
+  tugashAt           DateTime?
+  sinovDarsChegarasi Int?
+  qoshganAdminId     String?
+  izoh               String?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
 
   kurs Kurs @relation(fields: [kursId], references: [id], onDelete: Cascade)
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([kursId, userId])
-  @@index([userId, holat])
+  @@index([userId, holat, tugashAt])
   @@index([kursId, holat])
 }
 
 model KursMavzuTest {
-  id              String    @id @default(cuid())
-  kursId          String
-  slug            String    @unique
-  nomi            String
-  mavzuNomi       String
-  tavsif          String?   @db.Text
-  savollar        Json
-  savollarSoni    Int       @default(0)
-  vaqtDaqiqa      Int       @default(20)
+  id               String    @id @default(cuid())
+  kursId           String
+  slug             String    @unique
+  nomi             String
+  mavzuNomi        String
+  tavsif           String?   @db.Text
+  savollar         Json
+  savollarSoni     Int       @default(0)
+  savolBankDanSoni Int       @default(0) // > 0 bo'lsa har urinishda KursSavolBank dan tasodifiy savollar olinadi
+  vaqtDaqiqa       Int       @default(20)
   holat           String    @default("qoralama") // qoralama | faol | yopiq
   boshlanishVaqti DateTime?
   tugashVaqti     DateTime?
@@ -2624,4 +2656,225 @@ model KursVideoKorish {
 
   @@unique([videoId, userId])
   @@index([userId, tugallandi])
+}
+
+model Tolov {
+  id                 String    @id @default(cuid())
+  userId             String
+  kursId             String
+  summa              Int
+  noyobSumma         Int
+  tranzaksiyaId      String    @unique
+  chekRasmUrl        String?
+  holat              String    @default("kutilmoqda") // kutilmoqda | tasdiqlandi | rad_etildi | bekor
+  manba              String    @default("karta_chek") // karta_chek | payme | click
+  aiTahlil           Json?
+  tasdiqlaganAdminId String?
+  adminIzoh          String?
+  tasdiqlanganAt     DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kurs Kurs @relation(fields: [kursId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([kursId, holat])
+  @@index([holat, noyobSumma, createdAt])
+}
+
+model KursQollanma {
+  id              String   @id @default(cuid())
+  kursId          String
+  darsRaqam       Int      @default(0)
+  nomi            String
+  tavsif          String?  @db.Text
+  faylUrl         String
+  r2Kalit         String?
+  betlarSoni      Int      @default(1)
+  minOqishSoniya  Int      @default(120)
+  majburiy        Boolean  @default(true)
+  holat           String   @default("faol") // qoralama | faol | yopiq
+  tartib          Int      @default(0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  kurs     Kurs                @relation(fields: [kursId], references: [id], onDelete: Cascade)
+  oqishlar KursQollanmaOqish[]
+
+  @@index([kursId, holat, darsRaqam, tartib])
+}
+
+model KursQollanmaOqish {
+  id                String    @id @default(cuid())
+  qollanmaId        String
+  userId            String
+  oxirgiBet         Int       @default(1)
+  korilganBetlar    Json      @default("[]")
+  yigilganSoniya    Int       @default(0)
+  tugallandi        Boolean   @default(false)
+  oxirgiHeartbeatAt DateTime  @default(now())
+  tugallanganAt     DateTime?
+
+  qollanma KursQollanma @relation(fields: [qollanmaId], references: [id], onDelete: Cascade)
+  user     User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([qollanmaId, userId])
+  @@index([userId, tugallandi])
+}
+
+model KursSavolBank {
+  id         String   @id @default(cuid())
+  kursId     String
+  darsRaqam  Int      @default(0)
+  matn       String   @db.Text
+  rasmUrl    String?
+  variantlar Json
+  togriId    String
+  izoh       String?  @db.Text
+  qiyinlik   String   @default("orta") // oson | orta | qiyin
+  faol       Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  kurs Kurs @relation(fields: [kursId], references: [id], onDelete: Cascade)
+
+  @@index([kursId, darsRaqam, faol])
+}
+
+model KursMasalaToplam {
+  id          String   @id @default(cuid())
+  kursId      String
+  darsRaqam   Int      @default(0)
+  alohidaDars Boolean  @default(false) // true bo'lsa 18+ MASALA alohida dars kartasi bo'lib chiqadi
+  nomi        String
+  tavsif      String?  @db.Text
+  pdfUrl      String?
+  pdfBetlar   Int      @default(1)
+  masalaSoni  Int      @default(30)
+  yashilMin   Int      @default(26)
+  binafshaMax Int      @default(4)
+  kulrangMax  Int      @default(0)
+  sariqMax    Int      @default(0)
+  qizilMax    Int      @default(0)
+  majburiy         Boolean  @default(true)
+  holat            String   @default("faol") // qoralama | faol | yopiq
+  tartib           Int      @default(0)
+  usulVaqtKodlari  Json     @default("[]") // [{ usulRaqami, nom, startSec, endSec }]
+  uslubYoriqnomasi String?  @db.Text // Ustoz metodikasi, konstantalar va tipik xatolar (SI tekshirgich uchun)
+  createdAt        DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  kurs         Kurs                  @relation(fields: [kursId], references: [id], onDelete: Cascade)
+  masalalar    KursMasalaSavol[]
+  topshiriqlar KursMasalaTopshiriq[]
+
+  @@index([kursId, holat, darsRaqam, tartib])
+}
+
+model KursMasalaSavol {
+  id                  String   @id @default(cuid())
+  toplamId            String
+  raqam               Int
+  shartMatn           String?  @db.Text
+  togriKalit          String
+  muqobilKalitlar     Json     @default("[]")
+  asosiySon           Float?
+  birlik              String?
+  ruxsatXatoFoiz      Float    @default(2)
+  usulRaqami          Int      @default(1) // 1..10 namuna videosi raqami (KursVideo.turRaqami)
+  namunaMasalasi      String?  @db.Text
+  daftarYechimRasmUrl String?
+  daftarYechimMatn    String?  @db.Text
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  toplam KursMasalaToplam @relation(fields: [toplamId], references: [id], onDelete: Cascade)
+
+  @@unique([toplamId, raqam])
+  @@index([toplamId, usulRaqami])
+}
+
+model KursMasalaTopshiriq {
+  id           String   @id @default(cuid())
+  toplamId     String
+  userId       String
+  rasmUrllar   Json     @default("[]")
+  yashilSoni   Int      @default(0)
+  binafshaSoni Int      @default(0)
+  kulrangSoni  Int      @default(0)
+  sariqSoni    Int      @default(0)
+  qizilSoni    Int      @default(0)
+  otdi         Boolean  @default(false)
+  holat        String   @default("kutilmoqda") // kutilmoqda | tekshirildi
+  providerMeta Json?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  toplam     KursMasalaToplam  @relation(fields: [toplamId], references: [id], onDelete: Cascade)
+  user       User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  natijalar  KursMasalaNatija[]
+
+  @@unique([toplamId, userId])
+  @@index([userId, otdi])
+}
+
+model KursMasalaNatija {
+  id              String    @id @default(cuid())
+  topshiriqId     String
+  raqam           Int
+  haqiqiyRaqam    Int?
+  rang            String    @default("yechilmagan") // toliq_togri | faqat_kalit | yechim_togri_kalit_xato | xato_yechilgan | yechilmagan
+  oqilganYechim   String?   @db.Text
+  oqilganKalit    String?
+  raqamAlmashgan  Boolean   @default(false)
+  maydaXato       String?   @db.Text
+  tavsif          String?   @db.Text
+  yechimKorildi   Boolean   @default(false)
+  yechimKorilganAt DateTime?
+  updatedAt       DateTime  @updatedAt
+
+  topshiriq KursMasalaTopshiriq @relation(fields: [topshiriqId], references: [id], onDelete: Cascade)
+
+  @@unique([topshiriqId, raqam])
+  @@index([topshiriqId, rang])
+}
+
+model KursAudio {
+  id               String   @id @default(cuid())
+  kursId           String
+  darsRaqam        Int      @default(0) // 0 = umumiy bob, 1..N = bob/dars raqami
+  nomi             String
+  tavsif           String?  @db.Text
+  muqovaUrl        String?
+  manbaTuri        String   @default("blob") // r2 | blob | url
+  r2Kalit          String?
+  audioUrl         String?
+  davomiylikSoniya Int?
+  hajmBayt         Int?
+  holat            String   @default("faol") // qoralama | faol | yopiq
+  tartib           Int      @default(0)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  kurs        Kurs                @relation(fields: [kursId], references: [id], onDelete: Cascade)
+  tinglashlar KursAudioTinglash[]
+
+  @@index([kursId, holat, darsRaqam, tartib])
+}
+
+model KursAudioTinglash {
+  id                 String   @id @default(cuid())
+  audioId            String
+  userId             String
+  oxirgiSoniya       Int      @default(0)
+  jamiSoniya         Int      @default(0)
+  tinglandi          Boolean  @default(false)
+  oxirgiTinglanganAt DateTime @default(now())
+
+  audio KursAudio @relation(fields: [audioId], references: [id], onDelete: Cascade)
+  user  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([audioId, userId])
+  @@index([userId, tinglandi])
 }
