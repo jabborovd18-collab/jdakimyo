@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { AdminModal, AdminBadge } from '@/components/admin/AdminUI'
 import Ikon from '@/components/Ikon'
 import { toshkentDatetimeLocal } from '@/lib/sana'
+import TestSavollarRoyxatMuharrir from './TestSavollarRoyxatMuharrir'
 
 const NAMUNA_JSON = `[
   {
@@ -44,6 +45,7 @@ export default function TestMuharrirModal({
   )
 
   const [kursId, setKursId] = useState(tahrirTest?.kursId || kurslar[0]?.id || '')
+  const [darsRaqam, setDarsRaqam] = useState(tahrirTest?.darsRaqam ?? 0)
   const [nomi, setNomi] = useState(tahrirTest?.nomi || '')
   const [mavzuNomi, setMavzuNomi] = useState(tahrirTest?.mavzuNomi || '')
   const [tavsif, setTavsif] = useState(tahrirTest?.tavsif || '')
@@ -62,7 +64,9 @@ export default function TestMuharrirModal({
   const [savollar, setSavollar] = useState(() =>
     Array.isArray(tahrirTest?.savollar) && tahrirTest.savollar.length > 0
       ? tahrirTest.savollar
-      : [boshSavol(1)],
+      : (tahrirTest?.savolBankDanSoni || 0) > 0
+        ? []
+        : [boshSavol(1)],
   )
   const [rejim, setRejim] = useState('qolda') // qolda | json
   const [jsonMatn, setJsonMatn] = useState('')
@@ -106,7 +110,7 @@ export default function TestMuharrirModal({
             rasmUrl: v?.rasmUrl || null,
           }
         })
-        let togriId = 'a'
+        let togriId = null
         const xomT = s.togriId ?? s.togri ?? s.togriIndeks ?? s.correct
         if (typeof xomT === 'number' && variantlar[xomT]) togriId = variantlar[xomT].id
         else if (typeof xomT === 'string') {
@@ -115,6 +119,9 @@ export default function TestMuharrirModal({
           const byId = variantlar.find((v) => v.id === k)
           if (byId) togriId = byId.id
           else if (k in harfMap && variantlar[harfMap[k]]) togriId = variantlar[harfMap[k]].id
+        }
+        if (!togriId) {
+          throw new Error(`${idx + 1}-savolda to‘g‘ri javob ("togri": "A".."D") noto‘g‘ri yoki yo‘q.`)
         }
         return {
           id: String(s.id || `q${idx + 1}`),
@@ -127,8 +134,8 @@ export default function TestMuharrirModal({
       })
       setSavollar(norm)
       setRejim('qolda')
-    } catch {
-      setXato('JSON sintaksisi noto‘g‘ri. Qavslar va qo‘shtirnoqlarni tekshiring.')
+    } catch (e) {
+      setXato(e?.message || 'JSON sintaksisi noto‘g‘ri. Qavslar va qo‘shtirnoqlarni tekshiring.')
     }
   }
 
@@ -167,6 +174,7 @@ export default function TestMuharrirModal({
           turi: 'test_saqla',
           id: tahrirTest?.id || null,
           kursId,
+          darsRaqam: Number(darsRaqam) || 0,
           nomi,
           mavzuNomi,
           tavsif,
@@ -222,8 +230,15 @@ export default function TestMuharrirModal({
             <label className="block text-xs font-semibold text-[var(--v3-xira)] mb-1">Kurs / Guruh</label>
             <select
               value={kursId}
-              onChange={(e) => setKursId(e.target.value)}
-              className="v3-kirish w-full text-sm"
+              disabled={qulflangan}
+              onChange={(e) => {
+                const yangiKurs = e.target.value
+                setKursId(yangiKurs)
+                if (majburiyVideoId && !videolar.some((v) => v.id === majburiyVideoId && v.kursId === yangiKurs)) {
+                  setMajburiyVideoId('')
+                }
+              }}
+              className="v3-kirish w-full text-sm disabled:opacity-60"
               required
             >
               {kurslar.map((k) => (
@@ -254,7 +269,7 @@ export default function TestMuharrirModal({
               required
             />
           </div>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             <div>
               <label className="block text-xs font-semibold text-[var(--v3-xira)] mb-1">Vaqt (daq)</label>
               <input
@@ -272,9 +287,27 @@ export default function TestMuharrirModal({
                 type="number"
                 min={0}
                 max={200}
+                disabled={qulflangan}
                 value={savolBankDanSoni}
-                onChange={(e) => setSavolBankDanSoni(Number(e.target.value))}
+                onChange={(e) => {
+                  const val = Number(e.target.value)
+                  setSavolBankDanSoni(val)
+                  if (val > 0 && savollar.length === 1 && !String(savollar[0]?.matn || '').trim()) {
+                    setSavollar([])
+                  }
+                }}
                 title="0 = yuqoridagi savollar, >0 = dars savollar bankidan tasodifiy"
+                className="v3-kirish w-full text-sm disabled:opacity-60"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-[var(--v3-xira)] mb-1">Dars №</label>
+              <input
+                type="number"
+                min={0}
+                max={999}
+                value={darsRaqam}
+                onChange={(e) => setDarsRaqam(Number(e.target.value))}
                 className="v3-kirish w-full text-sm"
               />
             </div>
@@ -416,106 +449,15 @@ export default function TestMuharrirModal({
             </button>
           </div>
         ) : (
-          <div className="space-y-3 max-h-[45vh] overflow-y-auto pr-1">
-            {savollar.map((s, sIdx) => (
-              <div
-                key={s.id || sIdx}
-                className="rounded-xl border border-[var(--v3-chiziq)] bg-[var(--v3-yuza)] p-3 space-y-2.5"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold text-[var(--v3-urgu)]">{sIdx + 1}-savol</span>
-                  <div className="flex items-center gap-2">
-                    <label className="text-[11px] text-[var(--v3-xira)] cursor-pointer hover:text-[var(--v3-matn)] inline-flex items-center gap-1">
-                      <Ikon nom="rasm" olcham={13} />
-                      Rasm
-                      <input
-                        type="file"
-                        accept="image/*"
-                        onChange={(e) => rasmBiriktir(sIdx, e)}
-                        className="hidden"
-                      />
-                    </label>
-                    {!qulflangan && savollar.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() => setSavollar((prev) => prev.filter((_, i) => i !== sIdx))}
-                        className="text-[11px] text-rose-300 hover:underline"
-                      >
-                        O‘chirish
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                <textarea
-                  rows={2}
-                  value={s.matn}
-                  onChange={(e) => savolYangila(sIdx, { matn: e.target.value })}
-                  placeholder="Savol matni ($H_2SO_4$ kabi formulalar ishlaydi)..."
-                  className="v3-kirish w-full text-xs"
-                />
-
-                {s.rasmUrl && (
-                  <div className="flex items-center gap-2 text-[11px] text-emerald-300">
-                    <a href={s.rasmUrl} target="_blank" rel="noreferrer" className="underline truncate max-w-xs">
-                      Rasm biriktirilgan
-                    </a>
-                    <button
-                      type="button"
-                      onClick={() => savolYangila(sIdx, { rasmUrl: null })}
-                      className="text-rose-300"
-                    >
-                      (Olib tashlash)
-                    </button>
-                  </div>
-                )}
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {s.variantlar.map((v, vIdx) => (
-                    <div key={v.id} className="flex items-center gap-1.5">
-                      <input
-                        type="radio"
-                        name={`togri-${s.id}-${sIdx}`}
-                        checked={s.togriId === v.id}
-                        disabled={qulflangan}
-                        onChange={() => savolYangila(sIdx, { togriId: v.id })}
-                        title="To'g'ri javob"
-                      />
-                      <span className="text-[11px] font-bold uppercase text-[var(--v3-xira)] w-4">
-                        {v.id}
-                      </span>
-                      <input
-                        type="text"
-                        value={v.matn}
-                        onChange={(e) => variantYangila(sIdx, vIdx, e.target.value)}
-                        placeholder={`${v.id.toUpperCase()} varianti`}
-                        className="v3-kirish flex-1 text-xs py-1.5"
-                      />
-                    </div>
-                  ))}
-                </div>
-
-                <input
-                  type="text"
-                  value={s.izoh || ''}
-                  onChange={(e) => savolYangila(sIdx, { izoh: e.target.value })}
-                  placeholder="Yechim / izoh (ixtiyoriy)"
-                  className="v3-kirish w-full text-xs py-1.5"
-                />
-              </div>
-            ))}
-
-            {!qulflangan && (
-              <button
-                type="button"
-                onClick={() => setSavollar((prev) => [...prev, boshSavol(prev.length + 1)])}
-                className="v3-tugma w-full justify-center text-xs py-2"
-              >
-                <Ikon nom="qosh" olcham={14} />
-                Yana savol qo‘shish
-              </button>
-            )}
-          </div>
+          <TestSavollarRoyxatMuharrir
+            savollar={savollar}
+            setSavollar={setSavollar}
+            qulflangan={qulflangan}
+            savolYangila={savolYangila}
+            variantYangila={variantYangila}
+            rasmBiriktir={rasmBiriktir}
+            boshSavol={boshSavol}
+          />
         )}
 
         <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--v3-chiziq)]">

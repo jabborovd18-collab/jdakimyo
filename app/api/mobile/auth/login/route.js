@@ -5,6 +5,7 @@ import { NextResponse } from 'next/server'
 import { verifyCredentials } from '@/lib/credentials'
 import { issueMobileToken, MOBILE_TOKEN_MAX_AGE } from '@/lib/mobile-auth'
 import { soravchiIp } from '@/lib/ip-cheklov'
+import { authXatoMatni } from '@/lib/auth-tekshiruv'
 
 // CORS preflight (sarlavhalar next.config.mjs da)
 export { OPTIONS } from '@/lib/cors'
@@ -43,8 +44,13 @@ export async function POST(request) {
       },
     })
   } catch (error) {
-    // verifyCredentials foydalanuvchiga ko'rsatish uchun mo'ljallangan
-    // xabar tashlaydi ("Parol noto'g'ri", "Hisobingiz bloklangan"...)
-    return NextResponse.json({ error: error.message }, { status: 401 })
+    // Ichki texnik xatolarni (Prisma, AUTH_SECRET va h.k.) mijozga ochib bermaymiz
+    const xom = String(error?.message || '')
+    const texnik = /(prisma|econnrefused|fetch failed|unexpected token|syntaxerror|invalid `prisma|p20\d{2}|stack|jwt|secret|oauth|sozlanmagan)/i.test(xom)
+    if (texnik) {
+      console.error('[mobile auth login]', error)
+      return NextResponse.json({ error: 'Serverda vaqtinchalik xatolik yuz berdi.' }, { status: 500 })
+    }
+    return NextResponse.json({ error: authXatoMatni(xom) }, { status: 401 })
   }
 }

@@ -1,0 +1,44 @@
+.sahifa { display: grid; align-items: start; gap: 22px; }
+.pleyer, .bosh {
+  min-width: 0; border-radius: 24px; border: 1px solid var(--ilova-border);
+  background: linear-gradient(165deg, color-mix(in srgb,var(--ilova-accent) 18%,var(--ilova-bg)), var(--ilova-bg) 69%);
+  box-shadow: inset 0 1px 0 #c3fff03d, var(--ilova-shadow);
+}
+.pleyer { display: grid; padding: 16px 18px 18px; gap: 8px; }
+.muqova {
+  position: relative; isolation: isolate; width: min(100%,245px); aspect-ratio: 1; margin: 0 auto 6px;
+  overflow: hidden; border-radius: 9px; color: #eefff4;
+  background: linear-gradient(146deg,#b5ebad -12%,#56aa89 27%,#126653 54%,#063a35 78%,#031e22);
+  box-shadow: inset 0 0 0 1px #d9ffe574, 0 7px 16px -5px #011a1f80;
+}
+.disk {
+  position: absolute; width: 110%; aspect-ratio: 1; top: -24%; left: 30%; border-radius: 50%;
+  background: repeating-radial-gradient(circle, transparent 0 5px,#dcfff419 6px,transparent 7px),
+    conic-gradient(from 45deg,#002c29,#438576,#082f2b,#72ab94,#002c29);
+  box-shadow: -3px 4px 8px #012f2f73;
+}
+.muqova img { position: absolute; width: 75%; height: 74%; top: 2%; right: -1%; object-fit: contain; filter: drop-shadow(0 5px 6px #05292177); }
+.muqova span { position: absolute; bottom: 7%; left: 8%; right: 9%; font-size: clamp(1.5rem,7vw,2.3rem); line-height: .99; font-weight: 850; letter-spacing: -.05em; text-shadow: 0 1px 8px #003929; overflow-wrap: anywhere; }
+.bobSarlavha { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.bobSarlavha small, .tavsif { font-size: .79rem; color: var(--ilova-muted); }
+.bobSarlavha h3 { margin-top: 2px; font-size: 1.45rem; line-height: 1.15; font-weight: 800; letter-spacing: -.035em; overflow-wrap: anywhere; }
+.bobSarlavha select { flex: none; min-height: 44px; border: 1px solid var(--ilova-border); border-radius: 22px; padding: 0 8px; background: var(--ilova-bg); color: var(--ilova-text); font-size: .82rem; font-weight: 700; }
+.chiziq { display: block; width: 100%; height: 44px; appearance: none; cursor: pointer; background: transparent; }
+.chiziq::-webkit-slider-runnable-track { height: 5px; border-radius: 6px; background: linear-gradient(to right,var(--ilova-accent) var(--tinglangan),var(--ilova-border) var(--tinglangan)); }
+.chiziq::-webkit-slider-thumb { appearance: none; width: 14px; height: 14px; margin-top: -4.5px; border-radius: 50%; background: var(--ilova-text); }
+.chiziq::-moz-range-track { height: 5px; border-radius: 6px; background: var(--ilova-border); }
+.chiziq::-moz-range-progress { height: 5px; background: var(--ilova-accent); }
+.vaqt { margin-bottom: 2px; }
+.boshqaruv { display: flex; align-items: center; justify-content: center; gap: 26px; }
+.siljit, .ijro { display: grid; place-items: center; border-radius: 50%; }
+.siljit { width: 46px; height: 46px; border: 1px solid var(--ilova-border); background: var(--ilova-surface-soft); color: var(--ilova-text); font-size: .83rem; font-weight: 700; }
+.ijro { width: 62px; height: 62px; background: #67ebad; color: #002e23; box-shadow: inset 0 1px 0 #f0ffddaa, 0 4px 12px #001d242d; }
+.ijro:disabled { opacity: .65; }
+.ijro:active, .siljit:active { transform: scale(.97); }
+.navbat { min-width: 0; }
+.navbat > div:first-child { padding-bottom: 8px; }
+.qator { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 10px; min-height: 60px; padding: 9px 10px; text-align: left; color: var(--ilova-text); border-bottom: 1px solid var(--ilova-border); }
+.qator[aria-current="true"] { background: linear-gradient(95deg, color-mix(in srgb, var(--ilova-accent) 16%, transparent), transparent); border-radius: 12px; }
+.bosh { text-align: center; display: grid; justify-items: center; gap: 12px; padding: 32px 16px; }
+.bosh h3 { font-weight: 750; font-size: 1.1rem; }
+@media (min-width:900px) { .sahifa { grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 30px; } .pleyer { padding: 24px; } .muqova { width: min(100%,300px); } .navbat { padding-top: 12px; } }

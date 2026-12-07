@@ -1,21 +1,29 @@
 // app/api/ilova/kurs/tolov/route.js
 // O'quvchi uchun karta + noyob dumli summa orqali to'lov yaratish, chek skrinshotini yuklash
 // va joriy to'lov holatlarini olish (YaTT ochilgach Payme/Click ham shu Tolov modeliga tushadi).
+import { createHash } from 'node:crypto'
 import { NextResponse } from 'next/server'
-import { getServerSession } from 'next-auth'
-import { put } from '@vercel/blob'
-import { authOptions } from '@/app/api/auth/[...nextauth]/route'
+import { del, put } from '@vercel/blob'
+import { ilovaSessiyaOl } from '@/lib/ilova-sessiya'
 import { prisma } from '@/lib/prisma'
 import { ILOVA_ROBOTS_SARLAVHA } from '@/lib/ilova-kurs'
 import {
+  chekRasmImzola,
   chekSkrinshotiniOqi,
   noyobSummaTop,
   superadminlargaTolovYubor,
   tranzaksiyaKodYarat,
 } from '@/lib/ilova-tolov'
+import { r2ImzolanganHavola, r2KonfigOl, r2ObyektniOchir } from '@/lib/ilova-video'
 import { rasmSehrliBaytTuri } from '@/lib/xavfsiz'
+import { tezlikOshdimiDb } from '@/lib/tezlik-cheklov'
 
 export const dynamic = 'force-dynamic'
+
+const CHEK_TEZLIK_QOIDASI = [
+  { soni: 5, oynaMs: 60_000, xabar: 'Juda tez chek yuklayapsiz — 1 daqiqa kuting.' },
+  { soni: 20, oynaMs: 3_600_000, xabar: 'Soatlik chek yuklash chegarasiga yetdingiz.' },
+]
 
 const MAX_CHEK_BYTES = 6 * 1024 * 1024
 const MIME_EXT = {
@@ -25,14 +33,38 @@ const MIME_EXT = {
   'image/gif': 'gif',
 }
 
-async function chekBlobgaYuklash(kalit, buffer, mime) {
+async function chekSaqlashgaYuklash(kalit, buffer, mime) {
+  const r2 = r2KonfigOl()
+  if (r2.tayyor) {
+    const putUrl = r2ImzolanganHavola({
+      method: 'PUT',
+      kalit,
+      muddatSoniya: 300,
+      konfig: r2,
+      contentType: mime,
+      contentLength: buffer.length,
+    })
+    const res = await fetch(putUrl, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': mime,
+        'Content-Length': String(buffer.length),
+      },
+      body: buffer,
+      signal: AbortSignal.timeout(15000),
+    })
+    if (res.ok) {
+      return `r2://${kalit}`
+    }
+  }
   for (let urinish = 0; urinish < 2; urinish += 1) {
     try {
-      return await put(kalit, buffer, {
+      const blob = await put(kalit, buffer, {
         access: 'public',
         addRandomSuffix: true,
         contentType: mime,
       })
+      return blob.url
     } catch (e) {
       if (urinish === 0) {
         await new Promise((r) => setTimeout(r, 800))
@@ -44,9 +76,9 @@ async function chekBlobgaYuklash(kalit, buffer, mime) {
   throw new Error('Chek yuklashda xatolik')
 }
 
-export async function GET() {
+export async function GET(request) {
   try {
-    const session = await getServerSession(authOptions)
+    const session = await ilovaSessiyaOl(request)
     if (!session?.user?.id) {
       return NextResponse.json({ error: 'Kirish talab qilinadi' }, { status: 401, headers: ILOVA_ROBOTS_SARLAVHA })
     }
@@ -95,7 +127,7 @@ export async function GET() {
           tolovIzoh: null,
           tgAloqaUrl: null,
         },
-        tolovlar,
+        tolovlar: tolovlar.map((t) => ({ ...t, chekRasmUrl: chekRasmImzola(t.chekRasmUrl) })),
       },
       { headers: ILOVA_ROBOTS_SARLAVHA },
     )
@@ -107,7 +139,7 @@ export async function GET() {
 
 export async function POST(request) {
   try {
-    const session = await getServerSession(authOptions)
+    const session = await ilovaSessiyaOl(request)
     if (!session?.user?.id) {
       return NextResponse.json({ error: 'Avval tizimga kiring.' }, { status: 401, headers: ILOVA_ROBOTS_SARLAVHA })
     }
@@ -124,6 +156,10 @@ export async function POST(request) {
 
     // 1. Chek skrinshotini yuklash (multipart/form-data)
     if (contentType.includes('multipart/form-data')) {
+      const cheklov = await tezlikOshdimiDb(`tolov-chek:${user.id}`, CHEK_TEZLIK_QOIDASI, prisma)
+      if (cheklov) {
+        return NextResponse.json({ error: cheklov }, { status: 429, headers: ILOVA_ROBOTS_SARLAVHA })
+      }
       const fd = await request.formData().catch(() => null)
       if (!fd) {
         return NextResponse.json({ error: 'Yuklash ma’lumotlari buzilgan.' }, { status: 400, headers: ILOVA_ROBOTS_SARLAVHA })
@@ -145,6 +181,13 @@ export async function POST(request) {
       if (tolov.holat !== 'kutilmoqda') {
         return NextResponse.json({ error: 'Bu to‘lov allaqachon ko‘rib chiqilgan.' }, { status: 400, headers: ILOVA_ROBOTS_SARLAVHA })
       }
+      const oldingiYuklash = Number(tolov.aiTahlil?.yuklashSoni || (tolov.chekRasmUrl ? 1 : 0))
+      if (oldingiYuklash >= 2) {
+        return NextResponse.json(
+          { error: 'Bu to‘lovga chek maksimal 2 marta yuklanadi. Zarur bo‘lsa admin bilan bog‘laning.' },
+          { status: 429, headers: ILOVA_ROBOTS_SARLAVHA },
+        )
+      }
       if (file.size <= 0 || file.size > MAX_CHEK_BYTES) {
         return NextResponse.json({ error: 'Chek rasmi 6 MB dan oshmasligi kerak.' }, { status: 400, headers: ILOVA_ROBOTS_SARLAVHA })
       }
@@ -156,28 +199,78 @@ export async function POST(request) {
         return NextResponse.json({ error: 'Faqat haqiqiy JPG, PNG, WEBP yoki GIF rasm yuklang.' }, { status: 400, headers: ILOVA_ROBOTS_SARLAVHA })
       }
 
-      const blob = await chekBlobgaYuklash(`ilova-kurs/cheklar/${user.id}_${Date.now()}.${ext}`, buffer, mime)
+      const chekHash = createHash('sha256').update(buffer).digest('hex')
+      const dublikatChek = await prisma.tolov.findFirst({
+        where: {
+          chekHash,
+          holat: { in: ['kutilmoqda', 'tasdiqlandi'] },
+          id: { not: tolov.id },
+        },
+        select: { id: true },
+      })
+      if (dublikatChek) {
+        return NextResponse.json(
+          { error: 'Ushbu chek skrinshoti allaqachon boshqa to‘lovda ishlatilgan.' },
+          { status: 409, headers: ILOVA_ROBOTS_SARLAVHA },
+        )
+      }
+
+      const yangiChekUrl = await chekSaqlashgaYuklash(`ilova-kurs/cheklar/${user.id}_${Date.now()}.${ext}`, buffer, mime)
 
       const sozlama = await prisma.ilovaSozlama.findUnique({
         where: { id: 'asosiy' },
         select: { tolovKartaRaqam: true },
       })
 
-      const tahlil = await chekSkrinshotiniOqi({
+      const tahlilRaw = await chekSkrinshotiniOqi({
         buffer,
         mimeType: mime,
         kutilganSumma: tolov.noyobSumma,
         kartaRaqam: sozlama?.tolovKartaRaqam || '',
       })
 
-      const yangilangan = await prisma.tolov.update({
-        where: { id: tolov.id },
-        data: {
-          chekRasmUrl: blob.url,
-          ...(tahlil ? { aiTahlil: tahlil } : {}),
-        },
-        include: { kurs: { select: { id: true, nomi: true } } },
+      const saqlandi = await prisma.$transaction(async (tx) => {
+        const joriy = await tx.tolov.findUnique({
+          where: { id: tolov.id },
+          select: { holat: true, aiTahlil: true, chekRasmUrl: true },
+        })
+        if (!joriy || joriy.holat !== 'kutilmoqda') return { sabab: 'holat' }
+        const hozirgiSoni = Number(joriy.aiTahlil?.yuklashSoni || (joriy.chekRasmUrl ? 1 : 0))
+        if (hozirgiSoni >= 2) return { sabab: 'limit' }
+        const tahlil = {
+          ...(tahlilRaw || {}),
+          yuklashSoni: hozirgiSoni + 1,
+        }
+        await tx.tolov.update({
+          where: { id: tolov.id },
+          data: {
+            chekRasmUrl: yangiChekUrl,
+            chekHash,
+            aiTahlil: tahlil,
+          },
+        })
+        return { ok: true, tahlil }
       })
+      if (!saqlandi?.ok) {
+        if (yangiChekUrl.startsWith('r2://')) {
+          await r2ObyektniOchir(yangiChekUrl.slice(5)).catch(() => {})
+        }
+        const status = saqlandi?.sabab === 'limit' ? 429 : 409
+        const msg =
+          saqlandi?.sabab === 'limit'
+            ? 'Bu to‘lovga chek maksimal 2 marta yuklanadi.'
+            : 'To‘lov holati parallel ravishda o‘zgartirilgan.'
+        return NextResponse.json({ error: msg }, { status, headers: ILOVA_ROBOTS_SARLAVHA })
+      }
+      const tahlil = saqlandi.tahlil
+      if (tolov.chekRasmUrl && tolov.chekRasmUrl !== yangiChekUrl) {
+        if (tolov.chekRasmUrl.startsWith('r2://')) {
+          await r2ObyektniOchir(tolov.chekRasmUrl.slice(5)).catch(() => {})
+        } else if (tolov.chekRasmUrl.startsWith('https://')) {
+          await del(tolov.chekRasmUrl).catch(() => {})
+        }
+      }
+      const yangilangan = { ...tolov, chekRasmUrl: yangiChekUrl, aiTahlil: tahlil }
 
       const tgNatija = await superadminlargaTolovYubor({
         tolov: yangilangan,
@@ -193,7 +286,7 @@ export async function POST(request) {
             holat: yangilangan.holat,
             noyobSumma: yangilangan.noyobSumma,
             tranzaksiyaId: yangilangan.tranzaksiyaId,
-            chekRasmUrl: yangilangan.chekRasmUrl,
+            chekRasmUrl: chekRasmImzola(yangilangan.chekRasmUrl),
           },
           xabar:
             tgNatija.yuborildi > 0
@@ -246,19 +339,25 @@ export async function POST(request) {
       orderBy: { createdAt: 'desc' },
     })
 
-    const tolov =
-      mavjudKutilmoqda ||
-      (await prisma.tolov.create({
-        data: {
-          userId: user.id,
-          kursId: kurs.id,
-          summa: asosiySumma,
-          noyobSumma: await noyobSummaTop(asosiySumma),
-          tranzaksiyaId: tranzaksiyaKodYarat(),
-          holat: 'kutilmoqda',
-          manba: 'karta_chek',
-        },
-      }))
+    let tolov = mavjudKutilmoqda
+    for (let ur = 0; ur < 5 && !tolov; ur += 1) {
+      try {
+        tolov = await prisma.tolov.create({
+          data: {
+            userId: user.id,
+            kursId: kurs.id,
+            summa: asosiySumma,
+            noyobSumma: await noyobSummaTop(asosiySumma),
+            tranzaksiyaId: tranzaksiyaKodYarat(),
+            holat: 'kutilmoqda',
+            manba: 'karta_chek',
+          },
+        })
+      } catch (err) {
+        if (err?.code === 'P2002' && ur < 4) continue
+        throw err
+      }
+    }
 
     return NextResponse.json(
       {

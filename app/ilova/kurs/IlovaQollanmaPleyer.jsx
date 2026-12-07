@@ -32,6 +32,9 @@ export default function IlovaQollanmaPleyer({
     tugallandi: Boolean(qollanma?.oqish?.tugallandi),
   }))
 
+  const [zoom, setZoom] = useState(1)
+  const pinchMasofaRef = useRef(null)
+  const pinchBoshZoomRef = useRef(1)
   const scrollContainerRef = useRef(null)
   const canvasRef = useRef(null)
   const pdfDocRef = useRef(null)
@@ -40,6 +43,23 @@ export default function IlovaQollanmaPleyer({
   const oxirgiSyncMsRef = useRef(0)
 
   const minSoniya = Math.max(15, Number(qollanma?.minOqishSoniya) || 120)
+
+  // P-04: To'liq ekran PDF oynasida body scroll lock + Escape
+  useEffect(() => {
+    if (inline || typeof document === 'undefined') return undefined
+    const oldOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    const onKey = (e) => {
+      if (e.key === 'Escape' && onYopish) {
+        onYopish()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => {
+      document.body.style.overflow = oldOverflow
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [inline, onYopish])
 
   const progressYubor = useCallback(
     async (bet, jami = null, kirish = false) => {
@@ -90,7 +110,7 @@ export default function IlovaQollanmaPleyer({
       360
     const containerWidth = Math.max(280, rawContainer - 16)
     const baseVp = page.getViewport({ scale: 1 })
-    const scale = Math.max(0.8, Math.min(2.4, containerWidth / baseVp.width))
+    const scale = Math.max(0.6, Math.min(3.5, (containerWidth / baseVp.width) * zoom))
     const dpr = Math.min(2, window.devicePixelRatio || 1)
     const viewport = page.getViewport({ scale: scale * dpr })
 
@@ -109,7 +129,7 @@ export default function IlovaQollanmaPleyer({
     } finally {
       if (renderTaskRef.current === task) renderTaskRef.current = null
     }
-  }, [])
+  }, [zoom])
 
   useEffect(() => {
     let bekor = false
@@ -124,15 +144,14 @@ export default function IlovaQollanmaPleyer({
 
         const streamUrl =
           pdfStreamUrl || `/api/ilova/kurs/qollanma?id=${encodeURIComponent(qollanma?.id || '')}&stream=1`
-        const res = await ilovaFetch(streamUrl, { cache: 'no-store', timeoutMs: 35000, retry: 2 })
-        if (!res.ok) {
-          const err = await res.json().catch(() => ({}))
-          throw new Error(err.error || 'PDF faylni yuklab bo‘lmadi')
-        }
-        const buf = await res.arrayBuffer()
-        if (bekor) return
 
-        loadingTask = pdfjs.getDocument({ data: buf, disableAutoFetch: true, disableStream: true })
+        loadingTask = pdfjs.getDocument({
+          url: streamUrl,
+          withCredentials: true,
+          rangeChunkSize: 65536,
+          disableAutoFetch: true,
+          disableStream: false,
+        })
         const doc = await loadingTask.promise
         if (bekor) return
 
@@ -169,10 +188,14 @@ export default function IlovaQollanmaPleyer({
     if (pdfDocRef.current && !yuklanmoqda) {
       betniChiz(joriyBet).catch(() => {})
     }
+    let resizeTimer = null
     const qaytaChiz = () => {
-      if (pdfDocRef.current && !yuklanmoqda) {
-        betniChiz(joriyBet).catch(() => {})
-      }
+      if (resizeTimer) clearTimeout(resizeTimer)
+      resizeTimer = setTimeout(() => {
+        if (pdfDocRef.current && !yuklanmoqda) {
+          betniChiz(joriyBet).catch(() => {})
+        }
+      }, 200)
     }
     const klaviatura = (e) => {
       const tag = e.target?.tagName
@@ -183,16 +206,23 @@ export default function IlovaQollanmaPleyer({
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault()
         betAlmashtir(-1)
+      } else if (e.key === '+' || e.key === '=') {
+        e.preventDefault()
+        setZoom((z) => Math.min(2.5, Math.round((z + 0.25) * 100) / 100))
+      } else if (e.key === '-') {
+        e.preventDefault()
+        setZoom((z) => Math.max(0.75, Math.round((z - 0.25) * 100) / 100))
       }
     }
     window.addEventListener('resize', qaytaChiz)
     window.addEventListener('keydown', klaviatura)
     return () => {
+      if (resizeTimer) clearTimeout(resizeTimer)
       window.removeEventListener('resize', qaytaChiz)
       window.removeEventListener('keydown', klaviatura)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [joriyBet, jamiBet, yuklanmoqda, betniChiz])
+  }, [joriyBet, jamiBet, yuklanmoqda, zoom, betniChiz])
 
   // Har 10 soniyada faol mutolaa vaqtini serverga yuborish
   useEffect(() => {
@@ -222,44 +252,94 @@ export default function IlovaQollanmaPleyer({
 
   return (
     <div
+      role={inline ? undefined : 'dialog'}
+      aria-modal={inline ? undefined : 'true'}
+      aria-label={qollanma?.nomi || 'PDF qo‘llanma'}
       onContextMenu={(e) => {
         e.preventDefault()
         toast('Hujjat yuklab olishdan himoyalangan', { id: 'jda-pdf-lock', duration: 1500 })
       }}
       className={
         inline
-          ? 'flex flex-col rounded-2xl border border-white/10 overflow-hidden bg-[#060a1c] text-slate-100 select-none min-h-[58dvh] max-h-[76dvh]'
-          : 'jda-ekran-kirish fixed inset-0 z-[92] flex flex-col bg-[#060a1c] text-slate-100 select-none'
+          ? 'flex flex-col rounded-2xl border border-[var(--ilova-border)] overflow-hidden bg-[var(--ilova-bg)] text-slate-100 select-none min-h-[58dvh] max-h-[76dvh]'
+          : 'jda-ekran-kirish fixed inset-0 z-[92] flex flex-col bg-[var(--ilova-bg)] text-slate-100 select-none'
       }
     >
-      {/* Yuqori sarlavha */}
-      <div className="flex items-center justify-between gap-2 border-b border-white/10 bg-[#0b122b] px-3 py-2.5">
+      <div className="flex items-center justify-between gap-2 border-b border-[var(--ilova-border)] bg-[var(--ilova-surface)] px-3 py-2.5">
         <div className="min-w-0">
           <div className="text-xs font-extrabold text-white truncate">{qollanma?.nomi || 'Masalalar to‘plami'}</div>
-          <div className="text-[10.5px] text-cyan-300 font-semibold">
+          <div className="text-xs text-cyan-300 font-semibold">
             {faqatKorish
               ? `Himoyalangan PDF · ${jamiBet} bet (${joriyBet}-bet)`
               : oqish.tugallandi
-                ? 'To‘liq o‘qildi ✓'
+                ? '✓ To‘liq o‘qildi'
                 : `Mutolaa: ${oqish.foiz}% · ${oqish.korilganBetlar?.length || 0}/${jamiBet} bet · yana ${qolganSoniya}s`}
           </div>
         </div>
-        {onYopish && (
+        <div className="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
-            onClick={() => {
-              progressYubor(joriyBet, jamiBet)
-              onYopish()
-            }}
-            className="shrink-0 rounded-xl border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-bold text-white"
+            onClick={() => setZoom((z) => Math.max(0.75, Math.round((z - 0.25) * 100) / 100))}
+            aria-label="Kichiklashtirish"
+            className="flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--ilova-border)] bg-white/5 text-sm font-bold text-white"
           >
-            Yopish ✕
+            −
           </button>
-        )}
+          <button
+            type="button"
+            onClick={() => setZoom(1)}
+            aria-label="Asl o‘lcham"
+            className="min-h-[40px] rounded-xl border border-[var(--ilova-border)] bg-white/5 px-2 text-xs font-bold text-cyan-200 tabular-nums"
+          >
+            {Math.round(zoom * 100)}%
+          </button>
+          <button
+            type="button"
+            onClick={() => setZoom((z) => Math.min(2.5, Math.round((z + 0.25) * 100) / 100))}
+            aria-label="Kattalashtirish"
+            className="flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--ilova-border)] bg-white/5 text-sm font-bold text-white"
+          >
+            +
+          </button>
+          {onYopish && (
+            <button
+              type="button"
+              onClick={() => {
+                progressYubor(joriyBet, jamiBet)
+                onYopish()
+              }}
+              className="min-h-[40px] shrink-0 rounded-xl border border-[var(--ilova-border)] bg-white/10 px-3 py-1.5 text-xs font-bold text-white"
+            >
+              Yopish ✕
+            </button>
+          )}
+        </div>
       </div>
 
-      {/* Canvas PDF ko'ruvchi + suv belgisi */}
-      <div ref={scrollContainerRef} className="jda-scroll relative flex-1 overflow-auto flex items-start justify-center p-2 bg-[#040713]">
+      <div
+        ref={scrollContainerRef}
+        onTouchStart={(e) => {
+          if (e.touches.length === 2) {
+            const dx = e.touches[0].clientX - e.touches[1].clientX
+            const dy = e.touches[0].clientY - e.touches[1].clientY
+            pinchMasofaRef.current = Math.hypot(dx, dy)
+            pinchBoshZoomRef.current = zoom
+          }
+        }}
+        onTouchMove={(e) => {
+          if (e.touches.length === 2 && pinchMasofaRef.current) {
+            const dx = e.touches[0].clientX - e.touches[1].clientX
+            const dy = e.touches[0].clientY - e.touches[1].clientY
+            const yangi = Math.hypot(dx, dy)
+            const ratio = yangi / pinchMasofaRef.current
+            setZoom(Math.max(0.75, Math.min(2.5, Math.round(pinchBoshZoomRef.current * ratio * 10) / 10)))
+          }
+        }}
+        onTouchEnd={() => {
+          pinchMasofaRef.current = null
+        }}
+        className="jda-scroll relative flex-1 overflow-auto flex items-start justify-center p-2 bg-[#040713]"
+      >
         {yuklanmoqda && (
           <div className="my-auto text-center space-y-2 py-12">
             <div className="h-8 w-8 mx-auto rounded-full border-2 border-cyan-400 border-t-transparent animate-spin" />
@@ -292,14 +372,14 @@ export default function IlovaQollanmaPleyer({
 
       {/* Pastki bet varaqlash */}
       <div
-        className="flex items-center justify-between gap-2 border-t border-white/10 bg-[#0b122b] px-4 py-2.5"
+        className="flex items-center justify-between gap-2 border-t border-[var(--ilova-border)] bg-[var(--ilova-surface)] px-4 py-2.5"
         style={inline ? undefined : { paddingBottom: 'max(10px, env(safe-area-inset-bottom))' }}
       >
         <button
           type="button"
           disabled={joriyBet <= 1 || yuklanmoqda}
           onClick={() => betAlmashtir(-1)}
-          className="jda-bosish inline-flex items-center gap-1 rounded-xl border border-white/15 bg-white/10 px-3.5 py-2 text-xs font-bold text-white disabled:opacity-35"
+          className="jda-bosish min-h-[42px] inline-flex items-center gap-1 rounded-xl border border-[var(--ilova-border)] bg-white/10 px-3.5 py-2 text-xs font-bold text-white disabled:opacity-35"
         >
           <Ikon nom="chap" olcham={13} /> Oldingi bet
         </button>
@@ -312,7 +392,7 @@ export default function IlovaQollanmaPleyer({
           type="button"
           disabled={joriyBet >= jamiBet || yuklanmoqda}
           onClick={() => betAlmashtir(1)}
-          className="jda-bosish inline-flex items-center gap-1 rounded-xl bg-gradient-to-r from-cyan-500 to-fuchsia-500 px-3.5 py-2 text-xs font-bold text-white disabled:opacity-35"
+          className="jda-bosish min-h-[42px] inline-flex items-center gap-1 rounded-xl bg-[var(--ilova-accent)] px-3.5 py-2 text-xs font-extrabold text-slate-950 disabled:opacity-35"
         >
           Keyingi bet <Ikon nom="ong" olcham={13} />
         </button>

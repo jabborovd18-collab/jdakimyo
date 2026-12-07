@@ -8,8 +8,8 @@ export default function IlovaReklamaSahifa({ user, sozlama, faolKurslar = [], on
   const afzalliklar = Array.isArray(sozlama?.afzalliklar) && sozlama.afzalliklar.length > 0
     ? sozlama.afzalliklar
     : [
-        'Har bir yakunlangan mavzu testi uchun +20 XP (sayt reytingiga ham qo‘shiladi)',
-        'Testni yechganingizdan 24 soat o‘tib TOP-5 da qolsangiz +100 XP gacha bonus',
+        'Mavzu testlaridan XP (sayt reytingiga ham qo‘shiladi)',
+        'Testdan 24 soat o‘tib TOP-5 da qolsangiz +100 XP gacha bonus',
         'Dars jadvali, PDF va tezkor xabarlar uchun yopiq Axborot markazi',
       ]
 
@@ -34,27 +34,39 @@ export default function IlovaReklamaSahifa({ user, sozlama, faolKurslar = [], on
           />
           <div>
             <div className="text-sm font-extrabold text-white">JDA Kimyo</div>
-            <div className="text-[11px] text-slate-400">@{user?.username}</div>
+            <div className="text-xs text-slate-400">@{user?.username}</div>
           </div>
         </div>
         <button
           type="button"
           onClick={() => {
             try {
-              localStorage.removeItem('jda_ilova_holat_cache_v1')
-              localStorage.removeItem('jda_ilova_reyting_cache_v1')
+              for (let i = localStorage.length - 1; i >= 0; i -= 1) {
+                const k = localStorage.key(i)
+                if (
+                  k &&
+                  (k.startsWith('jda_ilova_holat_cache_') ||
+                    k.startsWith('jda_ilova_reyting_cache_') ||
+                    k.startsWith('jda_ilova_test_') ||
+                    k === 'jda_ilova_holat_cache_v1' ||
+                    k === 'jda_ilova_reyting_cache_v1' ||
+                    k === 'jda_ilova_uid_v1')
+                ) {
+                  localStorage.removeItem(k)
+                }
+              }
             } catch {}
             signOut({ callbackUrl: '/ilova/kurs' })
           }}
-          className="rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-slate-300 hover:bg-white/10"
+          className="min-h-[44px] rounded-xl border border-[var(--ilova-border)] bg-white/5 px-3.5 py-2 text-xs text-slate-300 hover:bg-white/10"
         >
           Chiqish
         </button>
       </div>
 
       {/* Asosiy reklama kartasi */}
-      <div className="rounded-3xl border border-cyan-400/25 bg-gradient-to-br from-[#101a3c] via-[#0e1530] to-[#1f1238] p-5 shadow-2xl space-y-4">
-        <div className="inline-flex items-center gap-1.5 rounded-full border border-fuchsia-400/35 bg-fuchsia-500/15 px-3 py-1 text-[11px] font-bold text-fuchsia-200">
+      <div className="rounded-3xl border border-[var(--ilova-border)] bg-[var(--ilova-surface)] p-5 shadow-2xl space-y-4">
+        <div className="inline-flex items-center gap-1.5 rounded-full border border-indigo-400/35 bg-indigo-500/15 px-3 py-1 text-xs font-bold text-indigo-200">
           <Ikon nom="uchqun" olcham={13} />
           Yopiq kurs ilovasi
         </div>
@@ -79,7 +91,7 @@ export default function IlovaReklamaSahifa({ user, sozlama, faolKurslar = [], on
 
       {/* Mavjud kurslar preview */}
       {faolKurslar.length > 0 && (
-        <div className="rounded-2xl border border-white/10 bg-[#0d142c] p-4 space-y-2.5">
+        <div className="rounded-2xl border border-[var(--ilova-border)] bg-[var(--ilova-surface)] p-4 space-y-2.5">
           <div className="text-xs font-bold uppercase tracking-wider text-slate-400">
             Mavjud yo‘nalishlar
           </div>
@@ -103,12 +115,12 @@ export default function IlovaReklamaSahifa({ user, sozlama, faolKurslar = [], on
           Siz hali birorta faol kurs guruhiga biriktirilmagansiz. Admin sizni guruhga qo‘shishi uchun
           quyidagi username ni yuboring:
         </div>
-        <div className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#080d22] px-3.5 py-2.5">
+        <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--ilova-border)] bg-[var(--ilova-surface-2)] px-3.5 py-2.5">
           <span className="font-mono text-sm font-bold text-cyan-300">@{user?.username}</span>
           <button
             type="button"
             onClick={usernameNusxala}
-            className="inline-flex items-center gap-1 rounded-lg bg-white/10 px-2.5 py-1 text-xs font-semibold text-white"
+            className="min-h-[44px] inline-flex items-center gap-1 rounded-lg bg-white/10 px-3 py-1.5 text-xs font-semibold text-white"
           >
             <Ikon nom="nusxa" olcham={13} />
             Nusxalash
@@ -121,7 +133,7 @@ export default function IlovaReklamaSahifa({ user, sozlama, faolKurslar = [], on
               href={sozlama.tgAloqaUrl}
               target="_blank"
               rel="noreferrer"
-              className="flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-cyan-500 to-fuchsia-500 py-3 px-4 text-xs font-bold text-white text-center"
+              className="min-h-[44px] flex items-center justify-center gap-2 rounded-xl bg-[var(--ilova-accent)] py-3 px-4 text-xs font-bold text-slate-950 text-center"
             >
               <Ikon nom="telegram" olcham={16} />
               {sozlama?.tgAloqaMatn || "Kursga qo'shilish"}
@@ -130,7 +142,7 @@ export default function IlovaReklamaSahifa({ user, sozlama, faolKurslar = [], on
           <button
             type="button"
             onClick={onYangila}
-            className="flex items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/10 py-3 px-4 text-xs font-bold text-white"
+            className="min-h-[44px] flex items-center justify-center gap-2 rounded-xl border border-[var(--ilova-border)] bg-white/10 py-3 px-4 text-xs font-bold text-white"
           >
             <Ikon nom="yangilash" olcham={15} />
             Holatni tekshirish

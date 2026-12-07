@@ -2,16 +2,18 @@
 
 import { useEffect, useState } from 'react'
 import Ikon from '@/components/Ikon'
+import KimyoIkon from '@/components/ilova/KimyoIkonlar'
 import IlovaAudioBolimi from './IlovaAudioBolimi'
 import IlovaDarsYolagi from './IlovaDarsYolagi'
+import { IlovaMasalaBolimRoyxati, IlovaQuizBolimRoyxati } from './IlovaKursBolimRoyxat'
 
 const TURKUM_META = {
-  nazariy: { rang: 'from-cyan-500/20 to-sky-500/10 border-cyan-400/30', badge: 'text-cyan-300', belgi: 'atom' },
-  quiz: { rang: 'from-fuchsia-500/20 to-pink-500/10 border-fuchsia-400/30', badge: 'text-fuchsia-300', belgi: 'quiz' },
-  masala: { rang: 'from-amber-500/20 to-orange-500/10 border-amber-400/30', badge: 'text-amber-300', belgi: 'hisob' },
-  elementlar: { rang: 'from-emerald-500/20 to-teal-500/10 border-emerald-400/30', badge: 'text-emerald-300', belgi: 'jadval' },
-  reaksiyalar: { rang: 'from-sky-500/20 to-indigo-500/10 border-sky-400/30', badge: 'text-sky-300', belgi: 'reaksiya' },
-  audio: { rang: 'from-purple-500/20 to-violet-500/10 border-purple-400/30', badge: 'text-purple-300', belgi: 'audio' },
+  nazariy: { rang: 'border-cyan-400/35 bg-[var(--ilova-surface)]', badge: 'text-cyan-300' },
+  quiz: { rang: 'border-sky-400/35 bg-[var(--ilova-surface)]', badge: 'text-sky-300' },
+  masala: { rang: 'border-amber-400/35 bg-[var(--ilova-surface)]', badge: 'text-amber-300' },
+  elementlar: { rang: 'border-emerald-400/35 bg-[var(--ilova-surface)]', badge: 'text-emerald-300' },
+  reaksiyalar: { rang: 'border-indigo-400/35 bg-[var(--ilova-surface)]', badge: 'text-indigo-300' },
+  audio: { rang: 'border-purple-400/35 bg-[var(--ilova-surface)]', badge: 'text-purple-300' },
 }
 
 function turkumIkonNomi(ikon, turkumTuri) {
@@ -22,20 +24,20 @@ function turkumIkonNomi(ikon, turkumTuri) {
     case 'benzol':
       return 'kristall'
     case 'quiz':
-      return 'quiz'
+      return 'test'
     case 'hisob':
     case 'masala':
-      return 'hisob'
+      return 'probirka'
     case 'jadval':
     case 'elementlar':
-      return 'jadval'
+      return 'davriy'
     case 'reaksiya':
     case 'reaksiyalar':
       return 'kolba'
     case 'audio':
-      return 'ovoz'
+      return 'audio'
     default:
-      return 'kitob'
+      return 'daftar'
   }
 }
 
@@ -55,6 +57,8 @@ function tugunTop(daraxt, id) {
  */
 export default function IlovaKursDaraxtBolimi({
   kursDaraxti = [],
+  maqsadKurs = 'kimyo-0-dan',
+  tema = 'dark',
   darsZanjirlari = {},
   qollanmalar = [],
   audiolar = [],
@@ -68,9 +72,10 @@ export default function IlovaKursDaraxtBolimi({
   onMasalaOch,
   onHolatYangilandi,
   onIchkiBolimOzgardi,
+  registerBackInterceptor,
 }) {
-  const [yoLIds, setYoLIds] = useState([]) // tanlangan kategoriya/chorak ID stack'i (yangi prop bilan doim sinxron!)
-  const [faolKursId, setFaolKursId] = useState(null) // ichki dars zanjiri ochilgan kurs ID
+  const [yoLIds, setYoLIds] = useState([])
+  const [faolKursId, setFaolKursId] = useState(null)
   const [bolimKursFiltr, setBolimKursFiltr] = useState('')
 
   const oxirgiOta = yoLIds.length > 0 ? tugunTop(kursDaraxti, yoLIds[yoLIds.length - 1]) : null
@@ -83,8 +88,22 @@ export default function IlovaKursDaraxtBolimi({
     return () => onIchkiBolimOzgardi?.(false)
   }, [ichkiOchiqmi, onIchkiBolimOzgardi])
 
+  useEffect(() => {
+    if (!registerBackInterceptor || !ichkiOchiqmi) return undefined
+    return registerBackInterceptor(() => {
+      if (faolKursId) {
+        setFaolKursId(null)
+        return true
+      }
+      if (yoLIds.length > 0) {
+        setYoLIds((prev) => prev.slice(0, -1))
+        return true
+      }
+      return false
+    })
+  }, [registerBackInterceptor, ichkiOchiqmi, faolKursId, yoLIds.length])
+
   const tugunniBosish = (tugun) => {
-    // "Kimyo 0 dan" (Anorganika/Umumiy) va "Organik kimyo 0 dan" choraklari uzluksiz Jumanji yo'lagida ochiladi!
     if (Array.isArray(tugun.bolalar) && tugun.bolalar.length > 0) {
       if (tugun.turkumTuri === 'nazariy') {
         setFaolKursId(tugun.id)
@@ -104,324 +123,32 @@ export default function IlovaKursDaraxtBolimi({
     if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'instant' })
   }
 
-  // Ochilgan kurs yoki ko'p-chorakli ekspeditsiya (Jumanji yo'lagi + Audio + Quiz + Masala)
   if (faolKurs) {
     if (faolKurs.turkumTuri === 'quiz') {
-      const ochiqTestlar = (Array.isArray(testlar) ? testlar : []).filter((t) => !t.darsQulflangan)
-      const kursMap = new Map()
-      for (const t of ochiqTestlar) {
-        if (t.kursId && !kursMap.has(t.kursId)) {
-          kursMap.set(t.kursId, t.kurs?.nomi || 'Kurs')
-        }
-      }
-      const kursOpsiyalar = [...kursMap.entries()]
-      const korinadigan = bolimKursFiltr
-        ? ochiqTestlar.filter((t) => t.kursId === bolimKursFiltr)
-        : ochiqTestlar
-
       return (
-        <div key={`quiz-${faolKurs.id}`} className="jda-silliq-ekran space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <button
-              type="button"
-              onClick={() => setFaolKursId(null)}
-              className="jda-bosish inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-bold text-slate-200"
-            >
-              <Ikon nom="chap" olcham={14} /> Orqaga
-            </button>
-            <div className="text-right min-w-0">
-              <h2 className="text-sm font-extrabold text-white truncate">Quiz testlar</h2>
-              <div className="text-[10.5px] text-fuchsia-300">
-                Faqat ochiq mavzular · {ochiqTestlar.length} ta test
-              </div>
-            </div>
-          </div>
-
-          {kursOpsiyalar.length > 1 && (
-            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-              <button
-                type="button"
-                onClick={() => setBolimKursFiltr('')}
-                className={`jda-bosish shrink-0 rounded-full px-3 py-1 text-[11px] font-bold ${
-                  !bolimKursFiltr
-                    ? 'bg-fuchsia-500 text-white'
-                    : 'border border-white/12 bg-white/5 text-slate-300'
-                }`}
-              >
-                Barchasi ({ochiqTestlar.length})
-              </button>
-              {kursOpsiyalar.map(([kId, kNom]) => (
-                <button
-                  key={kId}
-                  type="button"
-                  onClick={() => setBolimKursFiltr(kId)}
-                  className={`jda-bosish shrink-0 rounded-full px-3 py-1 text-[11px] font-bold ${
-                    bolimKursFiltr === kId
-                      ? 'bg-fuchsia-500 text-white'
-                      : 'border border-white/12 bg-white/5 text-slate-300'
-                  }`}
-                >
-                  {kNom}
-                </button>
-              ))}
-            </div>
-          )}
-
-          {korinadigan.length === 0 ? (
-            <div className="rounded-2xl border border-white/10 bg-[#0d142c] py-10 px-4 text-center space-y-1.5">
-              <div className="text-xs font-bold text-slate-200">Hozircha ochiq mavzu testlari yo‘q</div>
-              <p className="text-[11px] text-slate-400">
-                Kurs yo‘lagida darslarni ochganingiz sari ularning testlari qayta ishlash uchun shu qatorda chiqadi.
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-2">
-              {korinadigan.map((t) => {
-                const oz = t.ozlashtirish || {}
-                const urinilgan = (t.urinishSoni || 0) > 0
-                const vaqtYopiq = Boolean(t.haqiqiyHolat && t.haqiqiyHolat.ochiq === false)
-                const bosqich1Qulf = Boolean(t.videoQulflangan || t.pdfQulflangan || vaqtYopiq)
-                const qulfMatn = t.videoQulflangan
-                  ? 'Avval dars videosini yakunlang'
-                  : t.pdfQulflangan
-                    ? 'Avval PDF qo‘llanmani o‘qib chiqing'
-                    : t.haqiqiyHolat?.holat === 'kutilmoqda'
-                      ? 'Test ochilish vaqti kutilmoqda'
-                      : 'Bu test hozircha yopiq'
-                return (
-                  <button
-                    key={t.id}
-                    type="button"
-                    disabled={bosqich1Qulf}
-                    onClick={() => onTestOch?.(t.id)}
-                    className={`jda-bosish w-full rounded-2xl border px-3.5 py-3 flex items-center justify-between gap-2.5 text-left ${
-                      bosqich1Qulf
-                        ? 'border-white/10 bg-[#0b1124]/60 opacity-60 cursor-not-allowed'
-                        : oz.ozlashtirildi
-                          ? 'border-emerald-400/35 bg-[#0d182d]'
-                          : 'border-fuchsia-400/30 bg-[#12112b]'
-                    }`}
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span
-                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
-                          bosqich1Qulf
-                            ? 'bg-white/10 text-slate-400'
-                            : oz.ozlashtirildi
-                              ? 'bg-emerald-500/20 text-emerald-300'
-                              : 'bg-fuchsia-500/20 text-fuchsia-300'
-                        }`}
-                      >
-                        <Ikon nom={bosqich1Qulf ? 'qulf' : 'quiz'} olcham={16} />
-                      </span>
-                      <div className="min-w-0">
-                        <div className="text-[10px] font-bold text-cyan-300 truncate">
-                          {t.kurs?.nomi || 'Kurs'}
-                        </div>
-                        <div className="text-xs font-extrabold text-white truncate">{t.nomi}</div>
-                        <div className="text-[10.5px] text-slate-400 truncate mt-0.5">
-                          {bosqich1Qulf
-                            ? qulfMatn
-                            : urinilgan
-                              ? `Eng yaxshi: ${oz.engYaxshiFoiz ?? 0}% · ${t.urinishSoni} urinish`
-                              : `${t.savollarSoni} savol · +${t.urinishXp || 20} XP`}
-                        </div>
-                      </div>
-                    </div>
-                    <span
-                      className={`shrink-0 rounded-xl px-2.5 py-1.5 text-[10.5px] font-extrabold ${
-                        bosqich1Qulf
-                          ? 'bg-white/10 text-slate-400'
-                          : urinilgan
-                            ? 'bg-cyan-500/20 text-cyan-200 border border-cyan-400/35'
-                            : 'bg-fuchsia-500 text-white'
-                      }`}
-                    >
-                      {bosqich1Qulf
-                        ? t.haqiqiyHolat?.holat === 'kutilmoqda' && !t.videoQulflangan && !t.pdfQulflangan
-                          ? 'Kutilmoqda'
-                          : 'Yopiq'
-                        : urinilgan
-                          ? 'Qayta ishlash'
-                          : 'Yechish →'}
-                    </span>
-                  </button>
-                )
-              })}
-            </div>
-          )}
-        </div>
+        <IlovaQuizBolimRoyxati
+          key={`quiz-${faolKurs.id}`}
+          testlar={testlar}
+          bolimKursFiltr={bolimKursFiltr}
+          setBolimKursFiltr={setBolimKursFiltr}
+          onOrqaga={() => setFaolKursId(null)}
+          onTestOch={onTestOch}
+        />
       )
     }
 
     if (faolKurs.turkumTuri === 'masala') {
-      const toplamById = new Map((Array.isArray(masalaToplamlar) ? masalaToplamlar : []).map((m) => [m.id, m]))
-      const ochiqMasalalar = []
-      const korilganIds = new Set()
-
-      for (const [kId, zanjir] of Object.entries(darsZanjirlari || {})) {
-        if (!Array.isArray(zanjir)) continue
-        for (const dars of zanjir) {
-          if (!dars?.ochiq || !Array.isArray(dars.masalalar)) continue
-          for (const m of dars.masalalar) {
-            if (!m?.id || korilganIds.has(m.id)) continue
-            korilganIds.add(m.id)
-            const toliq = toplamById.get(m.id)
-            ochiqMasalalar.push({
-              id: m.id,
-              kursId: toliq?.kursId || kId,
-              kursNomi: toliq?.kursNomi || toliq?.kurs?.nomi || 'Kurs',
-              darsRaqam: dars.darsRaqam || toliq?.darsRaqam || 0,
-              raqamBelgi: dars.raqamBelgi || (dars.darsRaqam > 0 ? `${dars.darsRaqam}+` : '★'),
-              nomi: m.nomi || toliq?.nomi || 'Masala to‘plami',
-              masalaSoni: m.masalaSoni || toliq?.masalaSoni || 30,
-              yashilMin: m.yashilMin ?? toliq?.yashilMin ?? 26,
-              yashilSoni: m.yashilSoni ?? toliq?.topshiriq?.yashilSoni ?? 0,
-              tugallandi: Boolean(m.tugallandi || toliq?.topshiriq?.otdi),
-              tekshirilgan: toliq?.topshiriq?.holat === 'tekshirildi',
-              bosqich1Qulf: Boolean(dars.bosqich1 && !dars.bosqich1.tugadi && m.majburiy),
-            })
-          }
-        }
-      }
-
-      for (const m of Array.isArray(masalaToplamlar) ? masalaToplamlar : []) {
-        if (m.kursId === faolKurs.id && !korilganIds.has(m.id)) {
-          korilganIds.add(m.id)
-          ochiqMasalalar.push({
-            id: m.id,
-            kursId: m.kursId,
-            kursNomi: m.kursNomi || m.kurs?.nomi || 'Masala darslari',
-            darsRaqam: m.darsRaqam || 0,
-            raqamBelgi: m.darsRaqam > 0 ? `${m.darsRaqam}+` : '★',
-            nomi: m.nomi,
-            masalaSoni: m.masalaSoni || 30,
-            yashilMin: m.yashilMin ?? 26,
-            yashilSoni: m.topshiriq?.yashilSoni ?? 0,
-            tugallandi: Boolean(m.topshiriq?.otdi),
-            tekshirilgan: m.topshiriq?.holat === 'tekshirildi',
-          })
-        }
-      }
-
-      const kursMap = new Map()
-      for (const m of ochiqMasalalar) {
-        if (m.kursId && !kursMap.has(m.kursId)) kursMap.set(m.kursId, m.kursNomi)
-      }
-      const kursOpsiyalar = [...kursMap.entries()]
-      const korinadigan = bolimKursFiltr
-        ? ochiqMasalalar.filter((m) => m.kursId === bolimKursFiltr)
-        : ochiqMasalalar
-
       return (
-        <div key={`masala-${faolKurs.id}`} className="jda-silliq-ekran space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <button
-              type="button"
-              onClick={() => setFaolKursId(null)}
-              className="jda-bosish inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-bold text-slate-200"
-            >
-              <Ikon nom="chap" olcham={14} /> Orqaga
-            </button>
-            <div className="text-right min-w-0">
-              <h2 className="text-sm font-extrabold text-white truncate">Masala darslari</h2>
-              <div className="text-[10.5px] text-amber-300">
-                Ochiq masalalar · {ochiqMasalalar.length} ta to‘plam
-              </div>
-            </div>
-          </div>
-
-          {kursOpsiyalar.length > 1 && (
-            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-              <button
-                type="button"
-                onClick={() => setBolimKursFiltr('')}
-                className={`jda-bosish shrink-0 rounded-full px-3 py-1 text-[11px] font-bold ${
-                  !bolimKursFiltr
-                    ? 'bg-amber-400 text-slate-950'
-                    : 'border border-white/12 bg-white/5 text-slate-300'
-                }`}
-              >
-                Barchasi ({ochiqMasalalar.length})
-              </button>
-              {kursOpsiyalar.map(([kId, kNom]) => (
-                <button
-                  key={kId}
-                  type="button"
-                  onClick={() => setBolimKursFiltr(kId)}
-                  className={`jda-bosish shrink-0 rounded-full px-3 py-1 text-[11px] font-bold ${
-                    bolimKursFiltr === kId
-                      ? 'bg-amber-400 text-slate-950'
-                      : 'border border-white/12 bg-white/5 text-slate-300'
-                  }`}
-                >
-                  {kNom}
-                </button>
-              ))}
-            </div>
-          )}
-
-          {korinadigan.length === 0 ? (
-            <div className="rounded-2xl border border-white/10 bg-[#0d142c] py-10 px-4 text-center space-y-1.5">
-              <div className="text-xs font-bold text-slate-200">Hozircha ochiq masala darslari yo‘q</div>
-              <p className="text-[11px] text-slate-400">
-                Kurs yo‘lagida masala bosqichiga yetganingizda ular shu yerda qayta yechish uchun doim ochiq turadi.
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-2">
-              {korinadigan.map((m) => (
-                <button
-                  key={m.id}
-                  type="button"
-                  disabled={m.bosqich1Qulf}
-                  onClick={() => onMasalaOch?.(m.id)}
-                  className={`jda-bosish w-full rounded-2xl border px-3.5 py-3 flex items-center justify-between gap-2.5 text-left ${
-                    m.bosqich1Qulf
-                      ? 'border-white/10 bg-[#0b1124]/60 opacity-60 cursor-not-allowed'
-                      : m.tugallandi
-                        ? 'border-emerald-400/35 bg-[#0d182d]'
-                        : 'border-amber-400/35 bg-[#1b1414]'
-                  }`}
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <span
-                      className={`flex h-10 min-w-[40px] px-1.5 shrink-0 flex-col items-center justify-center rounded-xl text-xs font-black ${
-                        m.bosqich1Qulf
-                          ? 'bg-white/10 text-slate-400'
-                          : m.tugallandi
-                            ? 'bg-emerald-500/20 text-emerald-300'
-                            : 'bg-amber-500/20 text-amber-300'
-                      }`}
-                    >
-                      {m.bosqich1Qulf ? <Ikon nom="qulf" olcham={14} /> : m.raqamBelgi}
-                    </span>
-                    <div className="min-w-0">
-                      <div className="text-[10px] font-bold text-amber-300 truncate">{m.kursNomi}</div>
-                      <div className="text-xs font-extrabold text-white truncate">{m.nomi}</div>
-                      <div className="text-[10.5px] text-slate-300 mt-0.5">
-                        {m.bosqich1Qulf
-                          ? 'Avval shu dars videosi va PDF ini yakunlang'
-                          : `${m.yashilSoni}/${m.masalaSoni} yashil · o‘tish: ${m.yashilMin}+`}
-                      </div>
-                    </div>
-                  </div>
-                  <span
-                    className={`shrink-0 rounded-xl px-2.5 py-1.5 text-[10.5px] font-extrabold ${
-                      m.bosqich1Qulf
-                        ? 'bg-white/10 text-slate-400'
-                        : m.tugallandi
-                          ? 'bg-cyan-500/20 text-cyan-200 border border-cyan-400/35'
-                          : 'bg-amber-400 text-slate-950'
-                    }`}
-                  >
-                    {m.bosqich1Qulf ? 'Yopiq' : m.tugallandi || m.tekshirilgan ? 'Qayta / Ko‘rish' : 'Ochish →'}
-                  </span>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
+        <IlovaMasalaBolimRoyxati
+          key={`masala-${faolKurs.id}`}
+          faolKursId={faolKurs.id}
+          darsZanjirlari={darsZanjirlari}
+          masalaToplamlar={masalaToplamlar}
+          bolimKursFiltr={bolimKursFiltr}
+          setBolimKursFiltr={setBolimKursFiltr}
+          onOrqaga={() => setFaolKursId(null)}
+          onMasalaOch={onMasalaOch}
+        />
       )
     }
 
@@ -432,13 +159,13 @@ export default function IlovaKursDaraxtBolimi({
             <button
               type="button"
               onClick={() => setFaolKursId(null)}
-              className="jda-bosish inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-bold text-slate-200"
+              className="jda-bosish min-h-[44px] inline-flex items-center gap-1.5 rounded-xl border border-[var(--ilova-border)] bg-white/5 px-3.5 py-2 text-xs font-bold text-slate-200"
             >
               <Ikon nom="chap" olcham={14} /> Orqaga
             </button>
             <div className="text-right min-w-0">
               <h2 className="text-sm font-extrabold text-white truncate">{faolKurs.nomi}</h2>
-              <div className="text-[10.5px] text-purple-300">Audio darsliklar</div>
+              <div className="text-xs text-purple-300">Audio darsliklar</div>
             </div>
           </div>
           <IlovaAudioBolimi
@@ -452,11 +179,7 @@ export default function IlovaKursDaraxtBolimi({
       )
     }
 
-    const choraklar =
-      Array.isArray(faolKurs.bolalar) && faolKurs.bolalar.length > 0
-        ? faolKurs.bolalar
-        : [faolKurs]
-
+    const choraklar = Array.isArray(faolKurs.bolalar) && faolKurs.bolalar.length > 0 ? faolKurs.bolalar : [faolKurs]
     return (
       <IlovaDarsYolagi
         key={`yolak-${faolKurs.id}`}
@@ -470,126 +193,251 @@ export default function IlovaKursDaraxtBolimi({
         onQollanmaOch={onQollanmaOch}
         onTestOch={onTestOch}
         onMasalaOch={onMasalaOch}
+        registerBackInterceptor={registerBackInterceptor}
       />
     )
   }
 
+  const bentoKartami = !oxirgiOta
+  const asosiyKurslar = bentoKartami
+    ? [...joriyTugunlar.filter((t) => t.turkumTuri === 'nazariy')].sort((a, b) => {
+        if (a.slug === maqsadKurs && b.slug !== maqsadKurs) return -1
+        if (b.slug === maqsadKurs && a.slug !== maqsadKurs) return 1
+        return 0
+      })
+    : []
+  const mustaqilKartalar = bentoKartami ? joriyTugunlar.filter((t) => t.turkumTuri !== 'nazariy') : []
+
+  const holatYorligi = (tugun) => {
+    const ochiq = Boolean(tugun.ochiq || tugun.qismanOchiq)
+    const sinov = Boolean(tugun.sinovmi || tugun.qismanSinov)
+    if (sinov) return { matn: 'Sinov', rang: 'text-amber-300', nuqta: 'bg-amber-400' }
+    if (ochiq) return { matn: tugun.bolalar?.length > 0 ? 'Kirish →' : 'Ochiq', rang: 'text-emerald-400', nuqta: 'bg-emerald-400' }
+    return { matn: 'Yopiq', rang: 'text-zinc-400', nuqta: 'bg-zinc-600' }
+  }
+
   return (
-    <div key={yoLIds.join('/') || 'root'} className="jda-silliq-ekran space-y-3">
-      <div className="flex items-center justify-between gap-2">
-        {oxirgiOta ? (
+    <div key={yoLIds.join('/') || 'root'} className="jda-silliq-ekran space-y-4">
+      {oxirgiOta && (
+        <div className="flex items-center justify-between gap-2">
           <button
             type="button"
             onClick={() => setYoLIds((prev) => prev.slice(0, -1))}
-            className="jda-bosish inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-bold text-slate-200"
+            className="jda-bosish min-h-[44px] inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-[#11131a] px-3.5 py-2 text-xs font-bold text-zinc-200"
           >
             <Ikon nom="chap" olcham={13} /> {oxirgiOta.nomi}
           </button>
-        ) : (
-          <h2 className="text-sm font-extrabold text-white">Bo‘limlar</h2>
-        )}
-        <span className="text-[11px] text-slate-400">
-          {oxirgiOta ? `${joriyTugunlar.length} ta bo‘lim` : '7 ta yo‘nalish'}
-        </span>
-      </div>
-
-      {/* 3 kunlik sinov banneri (faqat yangilar uchun, hali sinov olinmagan bo'lsa) */}
-      {!oxirgiOta && sinovHuquqi?.mumkin && (
-        <button
-          type="button"
-          onClick={() => {
-            const kimyo0 = kursDaraxti.find((k) => k.slug === 'kimyo-0-dan')
-            const birinchiChorak = kimyo0?.bolalar?.[0] || kimyo0
-            if (birinchiChorak) onTolovOch?.(birinchiChorak)
-          }}
-          className="jda-bosish w-full rounded-2xl border border-emerald-400/35 bg-gradient-to-r from-emerald-500/15 to-cyan-500/10 px-4 py-3 flex items-center justify-between gap-3 text-left"
-        >
-          <div className="min-w-0">
-            <div className="inline-flex items-center gap-1.5 text-xs font-extrabold text-emerald-200">
-              <Ikon nom="sovga" olcham={14} className="text-emerald-300 shrink-0" />
-              <span>{sinovHuquqi.sinovKun || 3} kunlik bepul sinov</span>
-            </div>
-            <div className="text-[11px] text-slate-300 mt-0.5">
-              1–{sinovHuquqi.sinovDarsSoni || 3}-darslar bepul ochiladi
-            </div>
-          </div>
-          <span className="shrink-0 rounded-xl bg-emerald-500 px-3 py-1.5 text-[11px] font-extrabold text-slate-950">
-            Boshlash
-          </span>
-        </button>
+          <span className="text-xs text-zinc-400">{joriyTugunlar.length} ta bo‘lim</span>
+        </div>
       )}
 
-      {/* Minimalistik kartalar */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 lg:gap-3">
-        {joriyTugunlar.map((tugun) => {
-          const meta = TURKUM_META[tugun.turkumTuri] || TURKUM_META.nazariy
-          const ochiq = Boolean(tugun.ochiq || tugun.qismanOchiq)
-          const sinov = Boolean(tugun.sinovmi || tugun.qismanSinov)
-          const narxMatn =
-            tugun.bolalar?.length > 0
-              ? `${tugun.bolalar.length} ta bo‘lim`
-              : tugun.narxSom > 0
-                ? `${Number(tugun.narxSom).toLocaleString('uz-UZ')} so‘m`
-                : 'Kurs'
+      {bentoKartami ? (
+        <div className="space-y-4">
+          {asosiyKurslar.length > 0 && (
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between px-0.5">
+                <h2 className="text-xs font-extrabold uppercase tracking-wider text-zinc-400">
+                  Asosiy kurslaringiz
+                </h2>
+              </div>
+              <div className="space-y-2.5">
+                {asosiyKurslar.map((tugun) => {
+                  const st = holatYorligi(tugun)
+                  const organikaMi = tugun.slug === 'organik-kimyo-0-dan'
+                  const rasmManba = organikaMi
+                    ? '/ilova/kurs/rasmlar/organika-benzol.png'
+                    : '/ilova/kurs/rasmlar/molekula-emerald.png'
+                  const pastkiIzoh =
+                    tugun.bolalar?.length > 0
+                      ? `${tugun.bolalar.length} ta chorak · Nazariya, masala, test`
+                      : tugun.qisqaNomi || 'Darslar'
+                  const ochiqMi = Boolean(tugun.ochiq || tugun.qismanOchiq || tugun.sinovmi || tugun.qismanSinov)
+                  return (
+                    <button
+                      key={tugun.id}
+                      type="button"
+                      onClick={() => tugunniBosish(tugun)}
+                      className="jda-bosish flex w-full items-center gap-3 rounded-2xl border border-[var(--ilova-border)] bg-[var(--ilova-surface)] px-3 py-3 text-left shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]"
+                    >
+                      <img src={rasmManba} alt="" width="54" height="54" className="h-14 w-14 shrink-0 object-contain" />
+                      <div className="min-w-0 flex-1">
+                        <div className="text-base font-extrabold leading-tight text-white">{tugun.nomi}</div>
+                        <div className="mt-1 text-xs leading-snug text-zinc-400">{pastkiIzoh}</div>
+                        {st.matn !== 'Kirish →' && <span className={`text-xs font-semibold ${st.rang}`}>{st.matn}</span>}
+                      </div>
+                      <span
+                        className={`relative z-10 flex h-9 w-9 shrink-0 items-center justify-center rounded-full border ${
+                          ochiqMi
+                            ? 'jda-oq-qolsin border-emerald-400/40 bg-emerald-500 text-slate-950 shadow'
+                            : 'border-[var(--ilova-border)] bg-[var(--ilova-surface-2)] text-zinc-400'
+                        }`}
+                      >
+                        <Ikon nom={ochiqMi ? 'ong' : 'qulf'} olcham={15} />
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          )}
 
-          return (
-            <button
-              key={tugun.id}
-              type="button"
-              onClick={() => tugunniBosish(tugun)}
-              className={`jda-bosish w-full rounded-2xl border bg-gradient-to-r ${meta.rang} px-4 py-3.5 flex items-center justify-between gap-3 text-left`}
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#080d22]/80 border border-white/10 ${meta.badge}`}>
-                  <Ikon nom={turkumIkonNomi(tugun.ikon, tugun.turkumTuri)} olcham={20} />
-                </span>
-                <div className="min-w-0">
-                  <div className="text-sm font-extrabold text-white truncate">{tugun.nomi}</div>
-                  <div className="text-[11px] text-slate-300 truncate mt-0.5">
-                    {tugun.qisqaNomi || narxMatn}
-                    {tugun.testSoni > 0 ? ` · ${tugun.testSoni} test` : ''}
-                    {tugun.videoSoni > 0 ? ` · ${tugun.videoSoni} video` : ''}
+          {mustaqilKartalar.length > 0 && (
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between px-0.5">
+                <h2 className="text-xs font-extrabold uppercase tracking-wider text-zinc-400">
+                  Mashqlar va qo‘llanmalar
+                </h2>
+                <span className="text-xs text-zinc-500">{mustaqilKartalar.length} ta bo‘lim</span>
+              </div>
+              <div className="grid grid-cols-12 gap-2.5">
+                {mustaqilKartalar.map((tugun, idx) => {
+                  const st = holatYorligi(tugun)
+                  const oxirgiToq =
+                    mustaqilKartalar.length % 2 === 1 && idx === mustaqilKartalar.length - 1
+                  const rangLabel =
+                    tugun.turkumTuri === 'quiz'
+                      ? 'text-sky-400'
+                      : tugun.turkumTuri === 'masala'
+                        ? 'text-amber-400'
+                        : tugun.turkumTuri === 'elementlar'
+                          ? 'text-emerald-400'
+                          : tugun.turkumTuri === 'audio'
+                            ? 'text-purple-400'
+                            : 'text-indigo-400'
+                  const ochiqMi = Boolean(tugun.ochiq || tugun.qismanOchiq || tugun.sinovmi || tugun.qismanSinov)
+                  const hisobMatn =
+                    tugun.testSoni > 0
+                      ? `${tugun.testSoni} ta`
+                      : tugun.videoSoni > 0
+                        ? `${tugun.videoSoni} ta`
+                        : tugun.narxSom > 0 && !ochiqMi
+                          ? `${Number(tugun.narxSom).toLocaleString('uz-UZ')} so‘m`
+                          : st.matn
+
+                  return (
+                    <button
+                      key={tugun.id}
+                      type="button"
+                      onClick={() => tugunniBosish(tugun)}
+                      className={`jda-bosish jda-glass ${
+                        oxirgiToq
+                          ? 'col-span-12 flex items-center justify-between gap-3 px-4 py-3.5'
+                          : 'col-span-6 flex flex-col justify-between min-h-[108px] p-3.5'
+                      } text-left rounded-[22px] transition`}
+                    >
+                      {oxirgiToq ? (
+                        <>
+                          <div className="flex items-center gap-3 min-w-0">
+                            <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--ilova-surface-2)] border border-[var(--ilova-border)] ${rangLabel}`}>
+                              <KimyoIkon nom={turkumIkonNomi(tugun.ikon, tugun.turkumTuri)} olcham={18} duoton />
+                            </span>
+                            <div className="min-w-0">
+                              <div className="text-xs font-extrabold text-white truncate">{tugun.nomi}</div>
+                              <div className="text-xs text-zinc-400 truncate">
+                                {tugun.qisqaNomi || 'Mustaqil bo‘lim'}
+                              </div>
+                            </div>
+                          </div>
+                          <span className={`shrink-0 text-xs font-bold ${st.rang}`}>
+                            {ochiqMi ? 'Kirish →' : 'Obuna →'}
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--ilova-surface-2)] border border-[var(--ilova-border)] ${rangLabel}`}>
+                              <KimyoIkon nom={turkumIkonNomi(tugun.ikon, tugun.turkumTuri)} olcham={18} duoton />
+                            </span>
+                            <span className={`text-xs font-bold ${st.rang}`}>
+                              {!ochiqMi && <Ikon nom="qulf" olcham={12} />}
+                              {hisobMatn}
+                            </span>
+                          </div>
+                          <div className="space-y-0.5 pt-2">
+                            <div className="text-sm font-extrabold text-white leading-snug">{tugun.nomi}</div>
+                            <div className="text-xs text-zinc-400 truncate">
+                              {tugun.qisqaNomi || (ochiqMi ? 'Kirish →' : 'Obuna bilan')}
+                            </div>
+                          </div>
+                        </>
+                      )}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 lg:gap-3">
+          {joriyTugunlar.map((tugun) => {
+            const meta = TURKUM_META[tugun.turkumTuri] || TURKUM_META.nazariy
+            const ochiq = Boolean(tugun.ochiq || tugun.qismanOchiq)
+            const sinov = Boolean(tugun.sinovmi || tugun.qismanSinov)
+            const narxMatn =
+              tugun.bolalar?.length > 0
+                ? `${tugun.bolalar.length} ta bo‘lim`
+                : tugun.narxSom > 0
+                  ? `${Number(tugun.narxSom).toLocaleString('uz-UZ')} so‘m`
+                  : 'Kurs'
+
+            return (
+              <button
+                key={tugun.id}
+                type="button"
+                onClick={() => tugunniBosish(tugun)}
+                className="jda-bosish min-h-[56px] w-full rounded-[22px] border border-white/10 bg-[#11131a] px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:border-white/25"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#171a24] border border-white/10 ${meta.badge}`}>
+                    <KimyoIkon nom={turkumIkonNomi(tugun.ikon, tugun.turkumTuri)} olcham={22} />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="text-sm font-extrabold text-white truncate">{tugun.nomi}</div>
+                    <div className="text-xs text-zinc-400 truncate mt-0.5">
+                      {tugun.qisqaNomi || narxMatn}
+                      {tugun.testSoni > 0 ? ` · ${tugun.testSoni} test` : ''}
+                      {tugun.videoSoni > 0 ? ` · ${tugun.videoSoni} video` : ''}
+                    </div>
                   </div>
                 </div>
-              </div>
 
-              <span
-                className={`shrink-0 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10.5px] font-extrabold ${
-                  sinov
-                    ? 'bg-amber-500/20 text-amber-200 border border-amber-400/30'
-                    : ochiq
-                      ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30'
-                      : 'bg-black/35 text-slate-300 border border-white/10'
-                }`}
-              >
-                {sinov ? (
-                  <>
-                    <Ikon nom="vaqt" olcham={11} /> Sinov
-                  </>
-                ) : ochiq ? (
-                  tugun.bolalar?.length > 0 ? (
+                <span
+                  className={`shrink-0 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-extrabold ${
+                    sinov
+                      ? 'bg-amber-500/15 text-amber-300 border border-amber-400/30'
+                      : ochiq
+                        ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-400/30'
+                        : 'bg-white/5 text-zinc-400 border border-white/10'
+                  }`}
+                >
+                  {sinov ? (
                     <>
-                      Kirish <Ikon nom="ong" olcham={11} />
+                      <Ikon nom="vaqt" olcham={12} /> Sinov
+                    </>
+                  ) : ochiq ? (
+                    tugun.bolalar?.length > 0 ? (
+                      <>
+                        Kirish <Ikon nom="ong" olcham={12} />
+                      </>
+                    ) : (
+                      <>✓ Ochiq</>
+                    )
+                  ) : tugun.bolalar?.length > 0 ? (
+                    <>
+                      Ochish <Ikon nom="ong" olcham={12} />
                     </>
                   ) : (
                     <>
-                      <Ikon nom="ochiq" olcham={11} /> Ochiq
+                      <Ikon nom="qulf" olcham={12} /> Yopiq
                     </>
-                  )
-                ) : tugun.bolalar?.length > 0 ? (
-                  <>
-                    Ochish <Ikon nom="ong" olcham={11} />
-                  </>
-                ) : (
-                  <>
-                    <Ikon nom="qulf" olcham={11} /> Yopiq
-                  </>
-                )}
-              </span>
-            </button>
-          )
-        })}
-      </div>
+                  )}
+                </span>
+              </button>
+            )
+          })}
+        </div>
+      )}
     </div>
   )
 }

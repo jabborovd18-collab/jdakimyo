@@ -3,14 +3,15 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { checkAdminAuth } from '@/lib/admin-auth'
-import { tolovniQarorQil } from '@/lib/ilova-tolov'
+import { chekRasmImzola, tolovniQarorQil } from '@/lib/ilova-tolov'
+import { adminCsrfTekshir } from '@/lib/xavfsiz'
 
 export const dynamic = 'force-dynamic'
 
 export async function GET() {
   try {
-    const { isAdmin, huquq } = await checkAdminAuth('kontent')
-    if (!isAdmin || !huquq) {
+    const { isAdmin, huquq } = await checkAdminAuth('pul')
+    if (!isAdmin || !huquq?.pul) {
       return NextResponse.json({ error: "Ruxsat yo'q" }, { status: 403 })
     }
 
@@ -22,7 +23,10 @@ export async function GET() {
         kurs: { select: { id: true, nomi: true, slug: true, obunaKun: true } },
       },
     })
-    return NextResponse.json({ success: true, tolovlar })
+    return NextResponse.json({
+      success: true,
+      tolovlar: tolovlar.map((t) => ({ ...t, chekRasmUrl: chekRasmImzola(t.chekRasmUrl) })),
+    })
   } catch (e) {
     console.error('[admin tolov GET]', e)
     return NextResponse.json({ error: 'Server xatosi' }, { status: 500 })
@@ -31,8 +35,11 @@ export async function GET() {
 
 export async function POST(request) {
   try {
-    const { isAdmin, huquq, user } = await checkAdminAuth('kontent')
-    if (!isAdmin || !huquq || !user) {
+    if (!adminCsrfTekshir(request)) {
+      return NextResponse.json({ error: 'Noto‘g‘ri Origin sarlavhasi' }, { status: 403 })
+    }
+    const { isAdmin, huquq, user } = await checkAdminAuth('pul')
+    if (!isAdmin || !huquq?.pul || !user) {
       return NextResponse.json({ error: "Ruxsat yo'q" }, { status: 403 })
     }
 
@@ -56,6 +63,18 @@ export async function POST(request) {
     if (!natija.ok) {
       return NextResponse.json({ error: natija.xato || 'Amalni bajarib bo‘lmadi' }, { status: 400 })
     }
+
+    await prisma.auditLog
+      .create({
+        data: {
+          adminId: user.id,
+          action: qaror === 'tasdiqlash' ? 'TOLOV_TASDIQLANDI' : 'TOLOV_RAD_ETILDI',
+          targetType: 'Tolov',
+          targetId: tolovId,
+          details: izoh || null,
+        },
+      })
+      .catch(() => {})
 
     return NextResponse.json({ success: true, holat: natija.yangiHolat })
   } catch (e) {

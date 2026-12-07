@@ -2,8 +2,7 @@
 // Yopiq kurs a'zolari uchun tasdiqlangan videolar ro'yxati, 20 daqiqalik R2 Signed URL
 // hamda server vaqti (wall-clock) bilan ko'rish progressini anti-cheat qayd etish API.
 import { NextResponse } from 'next/server'
-import { getServerSession } from 'next-auth'
-import { authOptions } from '@/app/api/auth/[...nextauth]/route'
+import { ilovaSessiyaOl } from '@/lib/ilova-sessiya'
 import { prisma } from '@/lib/prisma'
 import { ILOVA_ROBOTS_SARLAVHA } from '@/lib/ilova-kurs'
 import { kursAzolikHolati, kursZanjiriniYukle } from '@/lib/ilova-kurs-reyting'
@@ -95,7 +94,7 @@ function xavfsizVideoMeta(v, korish = null) {
     manbaTuri: v.manbaTuri,
     posterUrl: v.posterUrl,
     davomiylikSoniya: v.davomiylikSoniya || (v.manbaTuri === 'gdrive' ? DEFAULT_DRIVE_DAVOMIYLIK_SONIYA : null),
-    hajmBayt: v.hajmBayt,
+    hajmBayt: v.hajmBayt != null ? Number(v.hajmBayt) : null,
     holat: v.holat,
     majburiyKorish: Boolean(v.majburiyKorish || v.bolim === 'dars'),
     korish: korishXulosasi(v, korish),
@@ -104,7 +103,7 @@ function xavfsizVideoMeta(v, korish = null) {
 
 export async function GET(request) {
   try {
-    const session = await getServerSession(authOptions)
+    const session = await ilovaSessiyaOl(request)
     if (!session?.user?.id) {
       return NextResponse.json({ error: 'Avval tizimga kiring' }, { status: 401, headers: ILOVA_ROBOTS_SARLAVHA })
     }
@@ -251,7 +250,7 @@ export async function GET(request) {
 
 export async function POST(request) {
   try {
-    const session = await getServerSession(authOptions)
+    const session = await ilovaSessiyaOl(request)
     if (!session?.user?.id) {
       return NextResponse.json({ error: 'Avval tizimga kiring' }, { status: 401, headers: ILOVA_ROBOTS_SARLAVHA })
     }
@@ -282,54 +281,66 @@ export async function POST(request) {
     const ruxsatXato = await videoRuxsatTekshir({ video, azolik, userId: dbUser.id })
     if (ruxsatXato) return ruxsatXato
 
-    const avvalgi = await prisma.kursVideoKorish.findUnique({
-      where: { videoId_userId: { videoId: video.id, userId: dbUser.id } },
-    })
+    const { hisob, yangiTugallandi } = await prisma.$transaction(
+      async (tx) => {
+        if (typeof tx.$queryRaw === 'function') {
+          await tx.$queryRaw`
+            SELECT "id" FROM "KursVideoKorish"
+            WHERE "videoId" = ${video.id} AND "userId" = ${dbUser.id}
+            FOR UPDATE
+          `
+        }
+        const avvalgi = await tx.kursVideoKorish.findUnique({
+          where: { videoId_userId: { videoId: video.id, userId: dbUser.id } },
+        })
 
-    const hozir = new Date()
-    const deltaWallSoniya = avvalgi?.oxirgiHeartbeatAt
-      ? Math.max(0, (hozir.getTime() - new Date(avvalgi.oxirgiHeartbeatAt).getTime()) / 1000)
-      : 2
+        const hozir = new Date()
+        const deltaWallSoniya = avvalgi?.oxirgiHeartbeatAt
+          ? Math.max(0, (hozir.getTime() - new Date(avvalgi.oxirgiHeartbeatAt).getTime()) / 1000)
+          : 0
 
-    const jamiSoniya =
-      video.davomiylikSoniya > 0
-        ? video.davomiylikSoniya
-        : video.manbaTuri === 'gdrive'
-          ? Math.max(avvalgi?.jamiSoniya || 0, DEFAULT_DRIVE_DAVOMIYLIK_SONIYA)
-          : Math.max(avvalgi?.jamiSoniya || 0, Math.floor(Number(tana.jamiSoniya) || 0))
-    const hisob = videoProgressHisobla({
-      avvalgi,
-      yangiJoriySoniya: tana.joriySoniya,
-      jamiSoniya,
-      deltaWallSoniya,
-      tugadiBosildi: Boolean(tana.tugadi),
-    })
+        const jamiSoniya =
+          video.davomiylikSoniya > 0
+            ? video.davomiylikSoniya
+            : Math.max(avvalgi?.jamiSoniya || 0, DEFAULT_DRIVE_DAVOMIYLIK_SONIYA)
+        const h = videoProgressHisobla({
+          avvalgi,
+          yangiJoriySoniya: tana.joriySoniya,
+          jamiSoniya,
+          deltaWallSoniya,
+          tugadiBosildi: Boolean(tana.tugadi),
+        })
 
-    const oldinTugagan = Boolean(avvalgi?.tugallandi)
-    const yangiTugallandi = !oldinTugagan && hisob.tugallandi
+        const oldinTugagan = Boolean(avvalgi?.tugallandi)
+        const yt = !oldinTugagan && h.tugallandi
 
-    await prisma.kursVideoKorish.upsert({
-      where: { videoId_userId: { videoId: video.id, userId: dbUser.id } },
-      update: {
-        maxSoniya: hisob.maxSoniya,
-        yigilganSoniya: hisob.yigilganSoniya,
-        jamiSoniya: hisob.jamiSoniya,
-        tugallandi: hisob.tugallandi,
-        oxirgiHeartbeatAt: hozir,
-        tugallanganAt: yangiTugallandi ? hozir : avvalgi?.tugallanganAt || null,
+        await tx.kursVideoKorish.upsert({
+          where: { videoId_userId: { videoId: video.id, userId: dbUser.id } },
+          update: {
+            maxSoniya: h.maxSoniya,
+            yigilganSoniya: h.yigilganSoniya,
+            jamiSoniya: h.jamiSoniya,
+            tugallandi: h.tugallandi,
+            oxirgiHeartbeatAt: hozir,
+            tugallanganAt: yt ? hozir : avvalgi?.tugallanganAt || null,
+          },
+          create: {
+            videoId: video.id,
+            userId: dbUser.id,
+            maxSoniya: h.maxSoniya,
+            yigilganSoniya: h.yigilganSoniya,
+            jamiSoniya: h.jamiSoniya,
+            tugallandi: h.tugallandi,
+            boshlanganAt: hozir,
+            oxirgiHeartbeatAt: hozir,
+            tugallanganAt: h.tugallandi ? hozir : null,
+          },
+        })
+
+        return { hisob: h, yangiTugallandi: yt }
       },
-      create: {
-        videoId: video.id,
-        userId: dbUser.id,
-        maxSoniya: hisob.maxSoniya,
-        yigilganSoniya: hisob.yigilganSoniya,
-        jamiSoniya: hisob.jamiSoniya,
-        tugallandi: hisob.tugallandi,
-        boshlanganAt: hozir,
-        oxirgiHeartbeatAt: hozir,
-        tugallanganAt: hisob.tugallandi ? hozir : null,
-      },
-    })
+      { maxWait: 10000, timeout: 15000 },
+    )
 
     return NextResponse.json(
       {

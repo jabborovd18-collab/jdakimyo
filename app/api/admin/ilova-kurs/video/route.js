@@ -3,6 +3,7 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { checkAdminAuth } from '@/lib/admin-auth'
+import { adminCsrfTekshir, xavfsizPublicHavola } from '@/lib/xavfsiz'
 import {
   MAX_DRIVE_KOCHIRISH_BYTES,
   MAX_R2_VIDEO_BYTES,
@@ -19,12 +20,13 @@ import {
 
 export const dynamic = 'force-dynamic'
 
+function videoSeriyalashtir(v) {
+  if (!v) return v
+  return { ...v, hajmBayt: v.hajmBayt != null ? Number(v.hajmBayt) : null }
+}
+
 function xavfsizPoster(qiymat) {
-  if (typeof qiymat !== 'string') return null
-  const s = qiymat.trim().slice(0, 1000)
-  if (!s) return null
-  if (s.startsWith('/') || /^https?:\/\//i.test(s)) return s
-  return null
+  return xavfsizPublicHavola(qiymat, { maxLen: 1000, ruxsatHttp: false })
 }
 
 function tozaR2Kalit(qiymat) {
@@ -65,7 +67,7 @@ export async function GET(request) {
 
     return NextResponse.json({
       success: true,
-      videolar,
+      videolar: videolar.map(videoSeriyalashtir),
       konfig: {
         r2Tayyor: r2.tayyor,
         r2Bucket: r2.bucket,
@@ -81,8 +83,11 @@ export async function GET(request) {
 
 export async function POST(request) {
   try {
-    const { isAdmin, huquq } = await checkAdminAuth('kontent')
-    if (!isAdmin || !huquq) {
+    if (!adminCsrfTekshir(request)) {
+      return NextResponse.json({ error: 'Noto‘g‘ri Origin sarlavhasi' }, { status: 403 })
+    }
+    const { isAdmin, huquq, user } = await checkAdminAuth('kontent')
+    if (!isAdmin || !huquq || !user) {
       return NextResponse.json({ error: "Ruxsat yo'q" }, { status: 403 })
     }
 
@@ -121,9 +126,12 @@ export async function POST(request) {
       const kurs = kursId
         ? await prisma.kurs.findUnique({ where: { id: kursId }, select: { slug: true } })
         : null
+      if (!kurs) {
+        return NextResponse.json({ error: 'Tanlangan kurs topilmadi.' }, { status: 404 })
+      }
 
       const kalit = r2KalitYasa({
-        kursSlug: kurs?.slug || 'kurs',
+        kursSlug: kurs.slug || 'kurs',
         darsRaqam: tana.darsRaqam,
         turRaqami: tana.turRaqami,
         faylNomi: tana.faylNomi || 'video.mp4',
@@ -134,6 +142,8 @@ export async function POST(request) {
         kalit,
         muddatSoniya: 900,
         konfig: r2,
+        contentType,
+        contentLength: hajmBayt,
       })
 
       return NextResponse.json({
@@ -197,7 +207,7 @@ export async function POST(request) {
         )
       }
 
-      const dlRes = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, {
+      const dlRes = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media&supportsAllDrives=true`, {
         headers: { Authorization: `Bearer ${token}` },
         signal: AbortSignal.timeout(35000),
       })
@@ -213,16 +223,29 @@ export async function POST(request) {
       const kurs = kursId
         ? await prisma.kurs.findUnique({ where: { id: kursId }, select: { slug: true } })
         : null
+      if (!kurs) {
+        return NextResponse.json({ error: 'Tanlangan kurs topilmadi.' }, { status: 404 })
+      }
       const kalit = r2KalitYasa({
-        kursSlug: kurs?.slug || 'kurs',
+        kursSlug: kurs.slug || 'kurs',
         darsRaqam: tana.darsRaqam,
         turRaqami: tana.turRaqami,
         faylNomi: meta.name || 'drive.mp4',
       })
-      const putUrl = r2ImzolanganHavola({ method: 'PUT', kalit, muddatSoniya: 300, konfig: r2 })
+      const putUrl = r2ImzolanganHavola({
+        method: 'PUT',
+        kalit,
+        muddatSoniya: 300,
+        konfig: r2,
+        contentType: meta.mimeType || 'video/mp4',
+        contentLength: buf.length,
+      })
       const putRes = await fetch(putUrl, {
         method: 'PUT',
-        headers: { 'Content-Type': meta.mimeType || 'video/mp4' },
+        headers: {
+          'Content-Type': meta.mimeType || 'video/mp4',
+          'Content-Length': String(buf.length),
+        },
         body: buf,
         signal: AbortSignal.timeout(35000),
       })
@@ -310,7 +333,7 @@ export async function POST(request) {
         video = await prisma.kursVideo.create({ data })
       }
 
-      return NextResponse.json({ success: true, video })
+      return NextResponse.json({ success: true, video: videoSeriyalashtir(video) })
     }
 
     if (amal === 'holat') {
@@ -320,7 +343,7 @@ export async function POST(request) {
         return NextResponse.json({ error: 'Noto‘g‘ri video holati.' }, { status: 400 })
       }
       const video = await prisma.kursVideo.update({ where: { id }, data: { holat } })
-      return NextResponse.json({ success: true, video })
+      return NextResponse.json({ success: true, video: videoSeriyalashtir(video) })
     }
 
     if (amal === 'ommaviy_holat') {
@@ -331,6 +354,17 @@ export async function POST(request) {
         where: kursId ? { kursId } : {},
         data: { holat },
       })
+      await prisma.auditLog
+        .create({
+          data: {
+            adminId: user.id,
+            action: 'VIDEOLAR_OMMAVIY_HOLAT',
+            targetType: 'KursVideo',
+            targetId: kursId || 'barchasi',
+            details: JSON.stringify({ holat, soni: res.count }),
+          },
+        })
+        .catch(() => {})
       return NextResponse.json({ success: true, yangilandiSoni: res.count, holat })
     }
 
@@ -344,8 +378,19 @@ export async function POST(request) {
       if (!mavjud) return NextResponse.json({ error: 'Video topilmadi' }, { status: 404 })
       await prisma.kursVideo.delete({ where: { id } })
       if (mavjud.r2Kalit) {
-        await r2ObyektniOchir(mavjud.r2Kalit).catch(() => {})
+        const boshqaBor = await prisma.kursVideo.count({ where: { r2Kalit: mavjud.r2Kalit } })
+        if (boshqaBor === 0) await r2ObyektniOchir(mavjud.r2Kalit).catch(() => {})
       }
+      await prisma.auditLog
+        .create({
+          data: {
+            adminId: user.id,
+            action: 'VIDEO_OCHIRILDI',
+            targetType: 'KursVideo',
+            targetId: id,
+          },
+        })
+        .catch(() => {})
       return NextResponse.json({ success: true })
     }
 

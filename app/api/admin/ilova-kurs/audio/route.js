@@ -1,10 +1,22 @@
 // app/api/admin/ilova-kurs/audio/route.js
 // Admin paneldan Audio Kitoblar (R2 Direct Upload, Vercel Blob yoki tashqi URL) boblari boshqaruvi.
 import { NextResponse } from 'next/server'
-import { put } from '@vercel/blob'
+import { del, put } from '@vercel/blob'
 import { prisma } from '@/lib/prisma'
 import { checkAdminAuth } from '@/lib/admin-auth'
-import { r2ImzolanganHavola, r2KalitYasa, r2KonfigOl, r2ObyektniOchir } from '@/lib/ilova-video'
+import { r2AudioKalitYasa, r2ImzolanganHavola, r2KonfigOl, r2ObyektniOchir } from '@/lib/ilova-video'
+import { adminCsrfTekshir, audioSehrliBaytTuri, xavfsizTashqiHttpsTekshir } from '@/lib/xavfsiz'
+
+function darsRaqamXavfsiz(raw) {
+  if (raw === null || raw === undefined || String(raw).trim() === '') return 1
+  const n = Number(raw)
+  return Number.isInteger(n) && n >= 0 && n <= 999 ? n : 1
+}
+
+function audioSeriyalashtir(a) {
+  if (!a) return a
+  return { ...a, hajmBayt: a.hajmBayt != null ? Number(a.hajmBayt) : null }
+}
 
 export const dynamic = 'force-dynamic'
 
@@ -73,7 +85,7 @@ export async function GET(request) {
     const r2 = r2KonfigOl()
     return NextResponse.json({
       success: true,
-      audiolar,
+      audiolar: audiolar.map(audioSeriyalashtir),
       konfig: { r2Tayyor: r2.tayyor, r2Bucket: r2.bucket },
     })
   } catch (e) {
@@ -84,8 +96,11 @@ export async function GET(request) {
 
 export async function POST(request) {
   try {
-    const { isAdmin, huquq } = await checkAdminAuth('kontent')
-    if (!isAdmin || !huquq) {
+    if (!adminCsrfTekshir(request)) {
+      return NextResponse.json({ error: 'Noto‘g‘ri Origin sarlavhasi' }, { status: 403 })
+    }
+    const { isAdmin, huquq, user } = await checkAdminAuth('kontent')
+    if (!isAdmin || !huquq || !user) {
       return NextResponse.json({ error: "Ruxsat yo'q" }, { status: 403 })
     }
 
@@ -97,13 +112,18 @@ export async function POST(request) {
       const kursId = String(fd.get('kursId') || '').trim()
       const nomi = String(fd.get('nomi') || '').trim()
       const tavsif = String(fd.get('tavsif') || '').trim() || null
-      const darsRaqam = Math.max(0, Math.min(999, parseInt(fd.get('darsRaqam') || '1', 10) || 1))
+      const darsRaqam = darsRaqamXavfsiz(fd.get('darsRaqam'))
       const davomiylikSoniya = parseInt(fd.get('davomiylikSoniya') || '0', 10) || null
       const file = fd.get('file')
 
       if (!kursId || !nomi || !file || typeof file === 'string') {
         return NextResponse.json({ error: 'Kurs, bob nomi va audio faylni tanlang.' }, { status: 400 })
       }
+      const kurs = await prisma.kurs.findUnique({ where: { id: kursId }, select: { id: true, slug: true } })
+      if (!kurs) {
+        return NextResponse.json({ error: 'Tanlangan kurs topilmadi.' }, { status: 404 })
+      }
+      const tozaSlug = (kurs.slug || 'kurs').replace(/[^a-z0-9_-]/gi, '').slice(0, 40) || 'kurs'
       const mime = String(file.type || '').toLowerCase()
       const ext = AUDIO_MIME_EXT[mime] || (/\.(mp3|m4a|wav|ogg|aac|webm)$/i.test(file.name || '') ? file.name.split('.').pop().toLowerCase() : null)
       if (!ext) {
@@ -114,13 +134,15 @@ export async function POST(request) {
       }
 
       const buf = Buffer.from(await file.arrayBuffer())
-      if (!audioSehrliBaytMosmi(buf)) {
+      const aniqlanganMime = audioSehrliBaytTuri(buf)
+      if (!aniqlanganMime || !audioSehrliBaytMosmi(buf)) {
         return NextResponse.json({ error: 'Fayl tarkibi haqiqiy audio (MP3/M4A/WAV/OGG/AAC) emas.' }, { status: 400 })
       }
-      const blob = await put(`ilova-kurs/audiolar/${kursId}_b${darsRaqam}_${Date.now()}.${ext}`, buf, {
+      const haqiqiyExt = AUDIO_MIME_EXT[aniqlanganMime] || ext
+      const blob = await put(`ilova-kurs/audiolar/${tozaSlug}_b${darsRaqam}_${Date.now()}.${haqiqiyExt}`, buf, {
         access: 'public',
         addRandomSuffix: true,
-        contentType: mime || 'audio/mpeg',
+        contentType: aniqlanganMime,
       })
 
       const audio = await prisma.kursAudio.create({
@@ -137,7 +159,7 @@ export async function POST(request) {
           tartib: darsRaqam,
         },
       })
-      return NextResponse.json({ success: true, audio })
+      return NextResponse.json({ success: true, audio: audioSeriyalashtir(audio) })
     }
 
     const body = await request.json().catch(() => ({}))
@@ -162,13 +184,19 @@ export async function POST(request) {
         select: { slug: true },
       })
       if (!kurs) return NextResponse.json({ error: 'Kurs topilmadi' }, { status: 404 })
-      const kalit = r2KalitYasa({
-        kursSlug: `${kurs.slug}-audio`,
+      const kalit = r2AudioKalitYasa({
+        kursSlug: kurs.slug,
         darsRaqam: body.darsRaqam || 0,
-        turRaqami: 0,
         faylNomi: body.faylNomi || 'audio.mp3',
+        extMajburiy: AUDIO_MIME_EXT[contentType],
       })
-      const yuklashUrl = r2ImzolanganHavola({ method: 'PUT', kalit, muddatSoniya: 900, contentType })
+      const yuklashUrl = r2ImzolanganHavola({
+        method: 'PUT',
+        kalit,
+        muddatSoniya: 900,
+        contentType,
+        contentLength: hajmBayt,
+      })
       return NextResponse.json({ success: true, r2Kalit: kalit, yuklashUrl })
     }
 
@@ -179,18 +207,26 @@ export async function POST(request) {
       if (!kursId || !nomi) {
         return NextResponse.json({ error: 'Kurs va bob nomi kerak' }, { status: 400 })
       }
+      const kurs = await prisma.kurs.findUnique({ where: { id: kursId }, select: { id: true } })
+      if (!kurs) {
+        return NextResponse.json({ error: 'Tanlangan kurs topilmadi.' }, { status: 404 })
+      }
       const manbaTuri = body.manbaTuri === 'r2' ? 'r2' : 'url'
       const r2Kalit = manbaTuri === 'r2' ? tozaR2Kalit(body.r2Kalit) : null
-      const audioUrl = manbaTuri === 'url' && /^https?:\/\//i.test(String(body.audioUrl || '')) ? String(body.audioUrl).trim() : null
+      let audioUrl = null
+      if (manbaTuri === 'url') {
+        const tek = await xavfsizTashqiHttpsTekshir(body.audioUrl)
+        if (!tek.ok) {
+          return NextResponse.json({ error: tek.xato || 'To‘g‘ri tashqi HTTPS audio havola kiriting' }, { status: 400 })
+        }
+        audioUrl = tek.url
+      }
 
       if (manbaTuri === 'r2' && !r2Kalit) {
         return NextResponse.json({ error: 'Yaroqli R2 kaliti kerak' }, { status: 400 })
       }
-      if (manbaTuri === 'url' && !audioUrl) {
-        return NextResponse.json({ error: 'To‘g‘ri HTTPS audio havola kiriting' }, { status: 400 })
-      }
 
-      const darsRaqam = Math.max(0, Math.min(999, parseInt(body.darsRaqam || '1', 10) || 1))
+      const darsRaqam = darsRaqamXavfsiz(body.darsRaqam)
       const audio = await prisma.kursAudio.create({
         data: {
           kursId,
@@ -206,7 +242,7 @@ export async function POST(request) {
           tartib: darsRaqam,
         },
       })
-      return NextResponse.json({ success: true, audio })
+      return NextResponse.json({ success: true, audio: audioSeriyalashtir(audio) })
     }
 
     if (amal === 'holat' && body.id) {
@@ -215,13 +251,47 @@ export async function POST(request) {
       return NextResponse.json({ success: true })
     }
 
+    if (amal === 'tahrir' && body.id) {
+      const id = String(body.id).trim()
+      const nomi = String(body.nomi || '').trim().slice(0, 160)
+      if (!nomi) {
+        return NextResponse.json({ error: 'Audio bob nomi bo‘sh bo‘lmasin.' }, { status: 400 })
+      }
+      const darsRaqam = darsRaqamXavfsiz(body.darsRaqam)
+      const davom =
+        body.davomiylikSoniya === '' || body.davomiylikSoniya === null
+          ? null
+          : body.davomiylikSoniya !== undefined && Number.isFinite(Number(body.davomiylikSoniya))
+            ? Math.max(0, Math.round(Number(body.davomiylikSoniya)))
+            : undefined
+      const audio = await prisma.kursAudio.update({
+        where: { id },
+        data: {
+          nomi,
+          darsRaqam,
+          tartib: darsRaqam,
+          ...(davom !== undefined ? { davomiylikSoniya: davom } : {}),
+          ...(body.tavsif !== undefined ? { tavsif: String(body.tavsif || '').trim().slice(0, 2000) || null } : {}),
+        },
+      })
+      return NextResponse.json({ success: true, audio: audioSeriyalashtir(audio) })
+    }
+
     if (amal === 'ochir' && body.id) {
       const eski = await prisma.kursAudio.findUnique({ where: { id: String(body.id) } })
       if (!eski) return NextResponse.json({ error: 'Audio topilmadi' }, { status: 404 })
       if (eski.manbaTuri === 'r2' && eski.r2Kalit) {
-        await r2ObyektniOchir(eski.r2Kalit).catch(() => {})
+        const boshqaBor = await prisma.kursAudio.count({ where: { r2Kalit: eski.r2Kalit, id: { not: eski.id } } })
+        if (boshqaBor === 0) await r2ObyektniOchir(eski.r2Kalit).catch(() => {})
+      } else if (eski.manbaTuri === 'blob' && eski.audioUrl) {
+        await del(eski.audioUrl).catch(() => {})
       }
       await prisma.kursAudio.delete({ where: { id: eski.id } })
+      await prisma.auditLog
+        .create({
+          data: { adminId: user.id, action: 'AUDIO_OCHIRILDI', targetType: 'KursAudio', targetId: eski.id },
+        })
+        .catch(() => {})
       return NextResponse.json({ success: true })
     }
 

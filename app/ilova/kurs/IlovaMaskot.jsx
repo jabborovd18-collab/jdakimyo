@@ -15,6 +15,7 @@ import { useId } from 'react'
  *  - 'qulf'       : bulutlar ortidan qiziqib mo'ralash holati
  *  - 'ogoh'       : so'nggi chora ogohlantirishi (katta hayratli ko'zlar + "!")
  *  - 'qirol'      : oltin toj bilan g'olib / chorak yakuni
+ *  - 'asabiy'     : choy piyolasi va chimirilgan qosh bilan kutayotgan asabiy holat
  */
 export default function IlovaMaskot({
   holat = 'salom',
@@ -34,24 +35,24 @@ export default function IlovaMaskot({
   const isBoss = holat === 'boss'
   const isLocked = holat === 'qulf'
   const isWarn = holat === 'ogoh'
+  const isGrumpy = holat === 'asabiy'
 
   const furId = `jdaFur_${uid}`
   const earId = `jdaEar_${uid}`
   const eyeId = `jdaEye_${uid}`
   const coatId = `jdaCoat_${uid}`
   const liqId = `jdaLiq_${uid}`
-  const glowId = `jdaGlow_${uid}`
 
-  const liqStart = isBoss ? '#fbbf24' : isJourney ? '#38bdf8' : '#22d3ee'
-  const liqEnd = isBoss ? '#f97316' : isJourney ? '#a855f7' : '#10b981'
-  const goggleStroke = isBoss ? '#fbbf24' : '#22d3ee'
+  const liqStart = isBoss ? '#fbbf24' : isGrumpy ? '#fb7185' : isJourney ? '#38bdf8' : '#22d3ee'
+  const liqEnd = isBoss ? '#f97316' : isGrumpy ? '#f97316' : isJourney ? '#a855f7' : '#10b981'
+  const goggleStroke = isBoss ? '#fbbf24' : isGrumpy ? '#fb7185' : '#22d3ee'
 
   const svg = (
     <svg
       viewBox="0 0 400 410"
       width={olcham}
       height={olcham}
-      aria-label="JDA Kimyo Tungi Mushuk maskoti"
+      aria-label="JDA Kimyo laboratoriya yordamchisi"
       className={`shrink-0 select-none ${
         isWin || isBoss ? 'jda-mushuk-bayram' : 'jda-mushuk-nafas'
       } ${kirishAnim ? 'jda-mushuk-kirish' : ''}`}
@@ -79,13 +80,6 @@ export default function IlovaMaskot({
           <stop offset="0%" stopColor={liqStart} />
           <stop offset="100%" stopColor={liqEnd} />
         </linearGradient>
-        <filter id={glowId} x="-35%" y="-35%" width="170%" height="170%">
-          <feGaussianBlur stdDeviation="6" result="b" />
-          <feMerge>
-            <feMergeNode in="b" />
-            <feMergeNode in="SourceGraphic" />
-          </feMerge>
-        </filter>
       </defs>
 
       {/* Pol soyasi */}
@@ -166,7 +160,7 @@ export default function IlovaMaskot({
             strokeLinecap="round"
           />
           {/* Yo'lboshchi yorqin kompas */}
-          <g transform="translate(74, 240)" filter={`url(#${glowId})`}>
+          <g transform="translate(74, 240)">
             <circle cx="0" cy="0" r="24" fill="#091229" stroke="#fbbf24" strokeWidth="4" />
             <circle cx="0" cy="0" r="17" fill="#0f172a" stroke="#38bdf8" strokeWidth="1.6" strokeDasharray="3 3" />
             <polygon points="0,-13 5,0 0,3 -5,0" fill="#22d3ee" />
@@ -174,6 +168,31 @@ export default function IlovaMaskot({
             <circle cx="0" cy="0" r="3" fill="#ffffff" />
           </g>
           <ellipse cx="86" cy="274" rx="13.5" ry="10.5" fill={`url(#${furId})`} stroke="#0b1120" strokeWidth="4.2" />
+        </g>
+      ) : isGrumpy ? (
+        <g>
+          <path
+            d="M 134 242 C 98 248 80 264 86 280 C 92 292 110 288 122 272"
+            fill={`url(#${coatId})`}
+            stroke="#0b1120"
+            strokeWidth="5.2"
+            strokeLinecap="round"
+          />
+          {/* Issiq choy piyolasi / krujka */}
+          <g transform="translate(68, 250)">
+            <path d="M 16 4 Q 12 -6 17 -14" fill="none" stroke="#bae6fd" strokeWidth="2.8" strokeLinecap="round" opacity="0.8" />
+            <path d="M 27 3 Q 31 -7 26 -16" fill="none" stroke="#fde68a" strokeWidth="2.6" strokeLinecap="round" opacity="0.75" />
+            <path
+              d="M 4 8 L 38 8 C 38 26 31 35 21 35 C 11 35 4 26 4 8 Z"
+              fill="#1e293b"
+              stroke="#fb7185"
+              strokeWidth="3.2"
+              strokeLinejoin="round"
+            />
+            <path d="M 38 12 C 47 12 47 25 36 25" fill="none" stroke="#fb7185" strokeWidth="3.2" strokeLinecap="round" />
+            <ellipse cx="21" cy="8" rx="16" ry="4" fill="#d97706" stroke="#fb7185" strokeWidth="2" />
+          </g>
+          <ellipse cx="90" cy="284" rx="14" ry="11" fill={`url(#${furId})`} stroke="#0b1120" strokeWidth="4.2" />
         </g>
       ) : (
         <g>
@@ -203,7 +222,6 @@ export default function IlovaMaskot({
 
       <g
         transform={`translate(${isWin || isBoss ? 314 : 318}, ${isWin || isBoss ? 168 : 246}) rotate(${isWin || isBoss ? 8 : -7})`}
-        filter={`url(#${glowId})`}
       >
         <path
           d="M -8 -30 L 8 -30 L 10 -6 L 26 28 A 7 7 0 0 1 20 38 L -20 38 A 7 7 0 0 1 -26 28 L -10 -6 Z"
@@ -314,7 +332,14 @@ export default function IlovaMaskot({
           <circle cx="250" cy="173" r="3" fill="#ffffff" opacity="0.9" />
 
           {/* Qoshlar (holatga qarab dinamik) */}
-          {isBoss ? (
+          {isGrumpy ? (
+            <>
+              <path d="M 134 143 L 180 156 L 180 144 L 134 144 Z" fill="#1e293b" />
+              <path d="M 266 143 L 220 156 L 220 144 L 266 144 Z" fill="#1e293b" />
+              <path d="M 134 141 L 179 156" fill="none" stroke="#fb7185" strokeWidth="4.5" strokeLinecap="round" />
+              <path d="M 266 141 L 221 156" fill="none" stroke="#fb7185" strokeWidth="4.5" strokeLinecap="round" />
+            </>
+          ) : isBoss ? (
             <>
               <path d="M 138 134 L 176 144" fill="none" stroke="#fbbf24" strokeWidth="4" strokeLinecap="round" />
               <path d="M 262 134 L 224 144" fill="none" stroke="#fbbf24" strokeWidth="4" strokeLinecap="round" />
@@ -376,6 +401,8 @@ export default function IlovaMaskot({
       <path d="M 191 182 Q 200 179 209 182 Q 205 192 200 193 Q 195 192 191 182 Z" fill="#0f172a" stroke="#0b1120" strokeWidth="2.5" />
       {isWarn ? (
         <ellipse cx="200" cy="204" rx="9" ry="11" fill="#0f172a" stroke="#0b1120" strokeWidth="2.5" />
+      ) : isGrumpy ? (
+        <path d="M 183 204 Q 200 192 217 204" fill="none" stroke="#0b1120" strokeWidth="4" strokeLinecap="round" />
       ) : isHelp || isLocked ? (
         <path d="M 186 200 Q 200 205 214 198" fill="none" stroke="#0b1120" strokeWidth="3.6" strokeLinecap="round" />
       ) : isSleep ? (
@@ -399,7 +426,7 @@ export default function IlovaMaskot({
 
       {/* Oltin toj (Qirol holati) */}
       {isKing && (
-        <g transform="translate(200, 56)" filter={`url(#${glowId})`}>
+        <g transform="translate(200, 56)">
           <path
             d="M -38 14 L -46 -18 L -18 -2 L 0 -24 L 18 -2 L 46 -18 L 38 14 Z"
             fill="#fbbf24"
@@ -426,11 +453,19 @@ export default function IlovaMaskot({
         </text>
       )}
       {isWarn && (
-        <g filter={`url(#${glowId})`}>
+        <g>
           <circle cx="308" cy="76" r="22" fill="#f59e0b" stroke="#0b1120" strokeWidth="4" />
           <text x="308" y="86" textAnchor="middle" fill="#0b1120" fontFamily="sans-serif" fontWeight="900" fontSize="28">
             !
           </text>
+        </g>
+      )}
+      {isGrumpy && (
+        <g stroke="#fb7185" strokeWidth="4" fill="none" strokeLinecap="round">
+          <path d="M 294 82 Q 304 90 302 100" />
+          <path d="M 318 82 Q 308 90 310 100" />
+          <path d="M 294 114 Q 304 106 302 96" />
+          <path d="M 318 114 Q 308 106 310 96" />
         </g>
       )}
     </svg>
@@ -445,7 +480,7 @@ export default function IlovaMaskot({
       {svg}
       <div className="min-w-0 rounded-2xl border border-cyan-400/25 bg-[#0b132b]/90 px-3.5 py-2.5 text-left">
         {xabar && <p className="text-xs font-bold text-white leading-snug">{xabar}</p>}
-        {izoh && <p className="text-[11px] text-slate-300 mt-0.5 leading-snug">{izoh}</p>}
+        {izoh && <p className="text-xs text-slate-300 mt-0.5 leading-snug">{izoh}</p>}
       </div>
     </div>
   )

@@ -1,10 +1,12 @@
 // app/api/admin/ilova-kurs/qollanma/route.js
 // Admin paneldan dars PDF qo'llanmalarini (yuklab olishsiz ilova viewer uchun) yuklash va boshqarish.
 import { NextResponse } from 'next/server'
-import { put } from '@vercel/blob'
+import { del, put } from '@vercel/blob'
 import { PDFDocument } from 'pdf-lib'
 import { prisma } from '@/lib/prisma'
 import { checkAdminAuth } from '@/lib/admin-auth'
+import { r2ImzolanganHavola, r2KonfigOl, r2ObyektniOchir } from '@/lib/ilova-video'
+import { adminCsrfTekshir } from '@/lib/xavfsiz'
 
 export const dynamic = 'force-dynamic'
 
@@ -12,6 +14,38 @@ const MAX_PDF_BYTES = 20 * 1024 * 1024
 
 function pdfSehrliBaytmi(buf) {
   return buf && buf.length >= 5 && buf[0] === 0x25 && buf[1] === 0x50 && buf[2] === 0x44 && buf[3] === 0x46 && buf[4] === 0x2d
+}
+
+async function pdfXavfsizYuklash({ kalit, baytlar }) {
+  const r2 = r2KonfigOl()
+  if (r2.tayyor) {
+    const putUrl = r2ImzolanganHavola({
+      method: 'PUT',
+      kalit,
+      muddatSoniya: 300,
+      konfig: r2,
+      contentType: 'application/pdf',
+      contentLength: baytlar.length,
+    })
+    const res = await fetch(putUrl, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/pdf',
+        'Content-Length': String(baytlar.length),
+      },
+      body: baytlar,
+      signal: AbortSignal.timeout(25000),
+    })
+    if (res.ok) {
+      return { r2Kalit: kalit, faylUrl: `r2://${kalit}` }
+    }
+  }
+  const blob = await put(kalit, baytlar, {
+    access: 'public',
+    addRandomSuffix: true,
+    contentType: 'application/pdf',
+  })
+  return { r2Kalit: null, faylUrl: blob.url }
 }
 
 export async function GET(request) {
@@ -40,8 +74,11 @@ export async function GET(request) {
 
 export async function POST(request) {
   try {
-    const { isAdmin, huquq } = await checkAdminAuth('kontent')
-    if (!isAdmin || !huquq) {
+    if (!adminCsrfTekshir(request)) {
+      return NextResponse.json({ error: 'Noto‘g‘ri Origin sarlavhasi' }, { status: 403 })
+    }
+    const { isAdmin, huquq, user } = await checkAdminAuth('kontent')
+    if (!isAdmin || !huquq || !user) {
       return NextResponse.json({ error: "Ruxsat yo'q" }, { status: 403 })
     }
 
@@ -60,6 +97,10 @@ export async function POST(request) {
       if (!kursId || !nomi || !file || typeof file === 'string') {
         return NextResponse.json({ error: 'Kurs, nomi va PDF fayl majburiy.' }, { status: 400 })
       }
+      const kurs = await prisma.kurs.findUnique({ where: { id: kursId }, select: { id: true, slug: true } })
+      if (!kurs) {
+        return NextResponse.json({ error: 'Tanlangan kurs topilmadi.' }, { status: 404 })
+      }
       if (file.size <= 0 || file.size > MAX_PDF_BYTES) {
         return NextResponse.json({ error: 'PDF hajmi 20 MB dan oshmasligi kerak.' }, { status: 400 })
       }
@@ -75,10 +116,10 @@ export async function POST(request) {
         betlarSoni = Math.max(1, doc.getPageCount())
       } catch {}
 
-      const blob = await put(`ilova-kurs/qollanmalar/${kursId}_d${darsRaqam}_${Date.now()}.pdf`, baytlar, {
-        access: 'public',
-        addRandomSuffix: true,
-        contentType: 'application/pdf',
+      const tozaSlug = (kurs.slug || 'kurs').replace(/[^a-z0-9_-]/gi, '').slice(0, 40) || 'kurs'
+      const { r2Kalit, faylUrl } = await pdfXavfsizYuklash({
+        kalit: `ilova-kurs/qollanmalar/${tozaSlug}_d${darsRaqam}_${Date.now()}.pdf`,
+        baytlar,
       })
 
       const yaratilgan = await prisma.kursQollanma.create({
@@ -87,7 +128,8 @@ export async function POST(request) {
           darsRaqam,
           nomi,
           tavsif,
-          faylUrl: blob.url,
+          faylUrl,
+          r2Kalit,
           betlarSoni,
           minOqishSoniya,
           majburiy,
@@ -102,7 +144,23 @@ export async function POST(request) {
     const { amal } = body
 
     if (amal === 'ochir' && body.id) {
-      await prisma.kursQollanma.delete({ where: { id: String(body.id) } })
+      const id = String(body.id)
+      const eski = await prisma.kursQollanma.findUnique({
+        where: { id },
+        select: { id: true, faylUrl: true, r2Kalit: true },
+      })
+      if (!eski) return NextResponse.json({ error: 'Qo‘llanma topilmadi' }, { status: 404 })
+      await prisma.kursQollanma.delete({ where: { id } })
+      if (eski.r2Kalit) {
+        await r2ObyektniOchir(eski.r2Kalit).catch(() => {})
+      } else if (eski.faylUrl && !eski.faylUrl.startsWith('r2://')) {
+        await del(eski.faylUrl).catch(() => {})
+      }
+      await prisma.auditLog
+        .create({
+          data: { adminId: user.id, action: 'QOLLANMA_OCHIRILDI', targetType: 'KursQollanma', targetId: id },
+        })
+        .catch(() => {})
       return NextResponse.json({ success: true })
     }
 

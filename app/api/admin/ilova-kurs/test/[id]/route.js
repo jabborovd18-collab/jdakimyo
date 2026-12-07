@@ -4,20 +4,18 @@ import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { checkAdminAuth } from '@/lib/admin-auth'
 import { csvYasa, reytingTartibla, testHolatiniHisobla } from '@/lib/ilova-kurs'
-import { top5MukofotlarniHisobla } from '@/lib/ilova-kurs-reyting'
 import { sanaVaqt } from '@/lib/sana'
 
 export const dynamic = 'force-dynamic'
 
 export async function GET(request, context) {
   try {
-    const { isAdmin, huquq } = await checkAdminAuth('kontent')
-    if (!isAdmin || !huquq) {
+    const { isAdmin, huquq } = await checkAdminAuth('foydalanuvchilar')
+    if (!isAdmin || !huquq?.foydalanuvchilar) {
       return NextResponse.json({ error: "Ruxsat yo'q" }, { status: 403 })
     }
 
     const { id } = await context.params
-    await top5MukofotlarniHisobla({ testId: id })
 
     const test = await prisma.kursMavzuTest.findUnique({
       where: { id },

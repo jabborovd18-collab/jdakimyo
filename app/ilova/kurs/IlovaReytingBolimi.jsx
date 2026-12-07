@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import Ikon from '@/components/Ikon'
 import { qachon } from '@/lib/sana'
 import { ilovaFetch } from '@/lib/ilova-fetch'
@@ -17,10 +17,100 @@ const ORIN_RANG = [
   'border-slate-300/40 bg-slate-300/10 text-slate-200',
   'border-orange-400/40 bg-orange-400/15 text-orange-200',
   'border-cyan-400/30 bg-cyan-400/10 text-cyan-200',
-  'border-fuchsia-400/30 bg-fuchsia-400/10 text-fuchsia-200',
+  'border-emerald-400/30 bg-emerald-400/10 text-emerald-200',
 ]
 
 const REYTING_KESH = 'jda_ilova_reyting_cache_v1'
+
+function PodiumTasma({ royxat, turi, joriyUserId }) {
+  if (!Array.isArray(royxat) || royxat.length === 0) return null
+  const top3 = royxat.slice(0, 3)
+  // Vizual tartib: 2-o'rin (chap), 1-o'rin (markaziy baland), 3-o'rin (o'ng)
+  const tartib = [top3[1] || null, top3[0], top3[2] || null]
+
+  return (
+    <section className="jda-oq-qolsin jda-shisha-hero rounded-[28px] p-4 sm:p-5 space-y-3">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-14 -left-14 h-40 w-60 rotate-12 rounded-full bg-white/[0.08] blur-2xl"
+      />
+      <div className="relative z-10 flex items-center justify-between text-xs">
+        <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/35 bg-amber-400/15 px-2.5 py-0.5 text-[11px] font-extrabold text-amber-200">
+          <Ikon nom="kubok" olcham={12} />
+          OLIMPIADA SHOHSUPASI
+        </div>
+        <span className="text-[11px] text-slate-300 font-semibold">
+          {turi === 'mavzu' ? 'Tezlik + ball kesimi' : 'Umumiy Kurs XP'}
+        </span>
+      </div>
+
+      <div className="relative z-10 grid grid-cols-3 items-end gap-2 pt-1">
+        {tartib.map((item, pos) => {
+          const orin = pos === 1 ? 1 : pos === 0 ? 2 : 3
+          if (!item) {
+            return (
+              <div
+                key={`bosh_${orin}`}
+                className="jda-plita rounded-2xl border-dashed px-2 py-5 text-center text-[11px] text-slate-400"
+              >
+                #{orin} bo‘sh
+              </div>
+            )
+          }
+          const menmi = item.userId === joriyUserId
+          const birinchi = orin === 1
+          const ism = item.user?.fullName || item.user?.username || 'O‘quvchi'
+          const qisqaIsm = ism.split(' ')[0]
+
+          return (
+            <div
+              key={item.urinishId || item.userId}
+              className={`jda-plita relative rounded-2xl px-2 text-center transition ${
+                birinchi
+                  ? 'border-amber-400/50 bg-gradient-to-b from-amber-400/20 via-amber-500/8 to-transparent py-4 shadow-[0_12px_30px_-12px_rgba(245,158,11,0.55)]'
+                  : orin === 2
+                    ? 'py-3'
+                    : 'py-2.5'
+              } ${menmi ? 'ring-2 ring-emerald-400/70' : ''}`}
+            >
+              <div
+                className={`mx-auto flex h-9 w-9 items-center justify-center text-xs font-black ${
+                  birinchi
+                    ? 'bg-gradient-to-br from-amber-300 to-amber-500 text-slate-950 shadow-[0_0_16px_rgba(251,191,36,0.5)]'
+                    : orin === 2
+                      ? 'bg-slate-200 text-slate-900'
+                      : 'bg-orange-400 text-slate-950'
+                }`}
+                style={{ clipPath: 'polygon(50% 2%, 94% 26%, 94% 74%, 50% 98%, 6% 74%, 6% 26%)' }}
+              >
+                #{orin}
+              </div>
+              <div className="mt-1.5 text-xs font-extrabold text-white truncate">
+                {qisqaIsm}
+                {menmi ? ' (Siz)' : ''}
+              </div>
+              {turi === 'mavzu' ? (
+                <>
+                  <div className="text-[11px] font-bold text-emerald-300 mt-0.5">
+                    {item.ball}/{item.jamiSavollar} · {item.sarflanganSoniya}s
+                  </div>
+                  <div className="mt-1 inline-block rounded-full bg-amber-400/20 px-2 py-0.5 text-[10px] font-extrabold text-amber-200">
+                    {item.olinganMukofot ? `+${item.olinganMukofot.xp} XP` : `+${item.kutilayotganXp} XP`}
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="text-xs font-black text-cyan-300 mt-0.5">{item.kursXp} XP</div>
+                  <div className="text-[10px] text-slate-300">{item.yechilganTestlar} test</div>
+                </>
+              )}
+            </div>
+          )
+        })}
+      </div>
+    </section>
+  )
+}
 
 export default function IlovaReytingBolimi({ joriyUserId, boshlangichMalumot = null }) {
   const [rejim, setRejim] = useState('mavzu') // mavzu | umumiy
@@ -37,8 +127,12 @@ export default function IlovaReytingBolimi({ joriyUserId, boshlangichMalumot = n
     }
   })
   const [yuklanmoqda, setYuklanmoqda] = useState(!malumot)
+  const [xatoMatn, setXatoMatn] = useState('')
+  const reqIdRef = useRef(0)
 
-  const yukla = useCallback(async (kId, tId) => {
+  const yukla = useCallback(async (kId, tId, signal) => {
+    const reqId = ++reqIdRef.current
+    setXatoMatn('')
     try {
       const qs = new URLSearchParams()
       if (kId) qs.set('kursId', kId)
@@ -47,8 +141,10 @@ export default function IlovaReytingBolimi({ joriyUserId, boshlangichMalumot = n
         cache: 'no-store',
         timeoutMs: 12000,
         retry: 1,
+        signal,
       })
       const data = await res.json().catch(() => null)
+      if (reqId !== reqIdRef.current) return
       if (res.ok && data) {
         setMalumot(data)
         if (!kId && !tId) {
@@ -56,16 +152,21 @@ export default function IlovaReytingBolimi({ joriyUserId, boshlangichMalumot = n
             localStorage.setItem(REYTING_KESH, JSON.stringify(data))
           } catch {}
         }
+      } else {
+        setXatoMatn(data?.error || 'Reytingni yuklab bo‘lmadi.')
       }
-    } catch {
-      // oflayn holatda saqlangan kesh ko'rinib turaveradi
+    } catch (e) {
+      if (e?.name === 'AbortError' || reqId !== reqIdRef.current) return
+      setXatoMatn('Internet uzildi yoki server javob bermadi.')
     } finally {
-      setYuklanmoqda(false)
+      if (reqId === reqIdRef.current) setYuklanmoqda(false)
     }
   }, [])
 
   useEffect(() => {
-    yukla(kursId, testId)
+    const controller = new AbortController()
+    yukla(kursId, testId, controller.signal)
+    return () => controller.abort()
   }, [kursId, testId, yukla])
 
   const kurslar = malumot?.kurslar || []
@@ -77,95 +178,117 @@ export default function IlovaReytingBolimi({ joriyUserId, boshlangichMalumot = n
   return (
     <div className="space-y-4">
       {/* Rejim tanlovi */}
-      <div className="grid grid-cols-2 gap-1 rounded-2xl border border-white/10 bg-[#0d142c] p-1">
+      <div className="jda-glass rounded-[22px] grid grid-cols-2 gap-1 p-1">
         <button
           type="button"
           onClick={() => setRejim('mavzu')}
-          className={`rounded-xl py-2.5 text-xs font-bold transition-all ${
+          className={`min-h-[44px] rounded-2xl py-2.5 text-xs font-extrabold transition-all flex items-center justify-center gap-1.5 ${
             rejim === 'mavzu'
-              ? 'bg-gradient-to-r from-cyan-500 to-fuchsia-500 text-white'
+              ? 'jda-oq-qolsin bg-gradient-to-r from-emerald-500 to-teal-500 text-white shadow'
               : 'text-slate-400'
           }`}
         >
+          <Ikon nom="chaqmoq" olcham={14} />
           Mavzu TOP-5 (24s)
         </button>
         <button
           type="button"
           onClick={() => setRejim('umumiy')}
-          className={`rounded-xl py-2.5 text-xs font-bold transition-all ${
+          className={`min-h-[44px] rounded-2xl py-2.5 text-xs font-extrabold transition-all flex items-center justify-center gap-1.5 ${
             rejim === 'umumiy'
-              ? 'bg-gradient-to-r from-cyan-500 to-fuchsia-500 text-white'
+              ? 'jda-oq-qolsin bg-gradient-to-r from-emerald-500 to-teal-500 text-white shadow'
               : 'text-slate-400'
           }`}
         >
+          <Ikon nom="kubok" olcham={14} />
           Umumiy Kurs XP
         </button>
       </div>
 
       {/* Filtrlar */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-        {kurslar.length > 1 && (
-          <select
-            value={kursId}
-            onChange={(e) => {
-              setKursId(e.target.value)
-              setTestId('')
+      {(kurslar.length > 1 || (rejim === 'mavzu' && testlar.length > 0)) && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          {kurslar.length > 1 && (
+            <select
+              value={kursId}
+              onChange={(e) => {
+                setKursId(e.target.value)
+                setTestId('')
+              }}
+              className="w-full min-h-[44px] rounded-2xl border border-[var(--ilova-border)] bg-[var(--ilova-surface)] px-3.5 py-2.5 text-[16px] sm:text-xs font-semibold text-white outline-none"
+            >
+              <option value="">Barcha kurslarim</option>
+              {kurslar.map((k) => (
+                <option key={k.id} value={k.id}>
+                  {k.nomi}
+                </option>
+              ))}
+            </select>
+          )}
+
+          {rejim === 'mavzu' && testlar.length > 0 && (
+            <select
+              value={tanlanganTestId}
+              onChange={(e) => setTestId(e.target.value)}
+              className="w-full min-h-[44px] rounded-2xl border border-[var(--ilova-border)] bg-[var(--ilova-surface)] px-3.5 py-2.5 text-[16px] sm:text-xs font-semibold text-white outline-none"
+            >
+              {testlar.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.mavzuNomi} — {t.nomi}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
+      )}
+
+      {xatoMatn && !malumot ? (
+        <div className="rounded-[22px] border border-rose-400/40 bg-rose-500/10 p-6 text-center space-y-2.5">
+          <p className="text-xs font-bold text-rose-200">{xatoMatn}</p>
+          <button
+            type="button"
+            onClick={() => {
+              setYuklanmoqda(true)
+              yukla(kursId, testId)
             }}
-            className="w-full rounded-xl border border-white/15 bg-[#0d142c] px-3 py-2.5 text-[16px] sm:text-xs font-semibold text-white outline-none"
+            className="rounded-xl bg-white/10 px-3.5 py-2 text-xs font-bold text-white"
           >
-            <option value="">Barcha kurslarim</option>
-            {kurslar.map((k) => (
-              <option key={k.id} value={k.id}>
-                {k.nomi}
-              </option>
-            ))}
-          </select>
-        )}
-
-        {rejim === 'mavzu' && testlar.length > 0 && (
-          <select
-            value={tanlanganTestId}
-            onChange={(e) => setTestId(e.target.value)}
-            className="w-full rounded-xl border border-white/15 bg-[#0d142c] px-3 py-2.5 text-[16px] sm:text-xs font-semibold text-white outline-none"
-          >
-            {testlar.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.mavzuNomi} — {t.nomi}
-              </option>
-            ))}
-          </select>
-        )}
-      </div>
-
-      {yuklanmoqda ? (
-        <div className="rounded-2xl border border-white/10 bg-[#0d142c] py-10 text-center text-xs text-slate-400">
+            Qayta urinish
+          </button>
+        </div>
+      ) : yuklanmoqda ? (
+        <div className="rounded-[22px] border border-[var(--ilova-border)] bg-[var(--ilova-surface)] py-10 text-center text-xs text-slate-400">
           Reyting yuklanmoqda...
         </div>
       ) : rejim === 'mavzu' ? (
         <div className="space-y-3.5">
+          {mavzu.top5?.length > 0 && <PodiumTasma royxat={mavzu.top5} turi="mavzu" joriyUserId={joriyUserId} />}
+
           {/* Mukofot qoidasi eslatmasi */}
-          <div className="rounded-2xl border border-cyan-400/20 bg-cyan-500/10 p-3.5 text-[11px] text-cyan-100 space-y-1.5">
-            <div className="flex items-center justify-between gap-2 font-bold text-cyan-200">
-              <span>24 soatlik TOP-5 mukofoti</span>
-              <span>Jami {mavzu.jamiIshtirokchilar || 0} ishtirokchi</span>
+          <div className="jda-glass rounded-[22px] border-cyan-400/25 p-3.5 text-xs space-y-2">
+            <div className="flex items-center justify-between gap-2 font-bold text-cyan-300">
+              <span className="flex items-center gap-1.5">
+                <Ikon nom="vaqt" olcham={14} />
+                24 soatlik TOP-5 mukofoti
+              </span>
+              <span className="text-slate-300">Jami {mavzu.jamiIshtirokchilar || 0} kishi</span>
             </div>
-            <p className="text-slate-300 leading-relaxed">
-              Faqat 1-urinish kiradi. Yechgan paytingizdan roppa-rosa 24 soat o‘tgan lahzada
-              qaysi o‘rinda tursangiz shunga mos bonus olasiz:
+            <p className="text-slate-400 leading-relaxed text-[11px]">
+              Faqat 1-urinish kiradi. 24 soatdan keyingi o‘rningizga ko‘ra bonus olasiz:
             </p>
-            <div className="flex flex-wrap gap-1.5 pt-0.5 font-bold">
-              <span className="rounded-lg bg-amber-400/20 px-2 py-0.5 text-amber-200">#1: +100</span>
-              <span className="rounded-lg bg-slate-300/15 px-2 py-0.5 text-slate-200">#2: +80</span>
-              <span className="rounded-lg bg-orange-400/20 px-2 py-0.5 text-orange-200">#3: +60</span>
-              <span className="rounded-lg bg-cyan-400/20 px-2 py-0.5 text-cyan-200">#4: +40</span>
-              <span className="rounded-lg bg-fuchsia-400/20 px-2 py-0.5 text-fuchsia-200">#5: +20 XP</span>
+            <div className="flex flex-wrap gap-1.5 font-extrabold text-[11px]">
+              <span className="rounded-full bg-amber-400/20 px-2.5 py-0.5 text-amber-300">#1 · +100</span>
+              <span className="rounded-full bg-slate-300/15 px-2.5 py-0.5 text-slate-200">#2 · +80</span>
+              <span className="rounded-full bg-orange-400/20 px-2.5 py-0.5 text-orange-300">#3 · +60</span>
+              <span className="rounded-full bg-cyan-400/20 px-2.5 py-0.5 text-cyan-300">#4 · +40</span>
+              <span className="rounded-full bg-emerald-400/20 px-2.5 py-0.5 text-emerald-300">#5 · +20 XP</span>
             </div>
           </div>
 
           {mavzu.joriyOrin && (
-            <div className="rounded-2xl border border-fuchsia-400/35 bg-fuchsia-500/10 px-4 py-3 flex items-center justify-between gap-2 text-xs">
+            <div className="rounded-[22px] border border-emerald-400/35 bg-emerald-500/10 px-4 py-3 flex items-center justify-between gap-2 text-xs">
               <div>
-                <div className="font-bold text-white">Sizning 1-urinishingiz: #{mavzu.joriyOrin.orin} o‘rin</div>
+                <div className="font-extrabold text-white">Sizning 1-urinishingiz: #{mavzu.joriyOrin.orin} o‘rin</div>
                 <div className="text-slate-300 mt-0.5">
                   {mavzu.joriyOrin.ball}/{mavzu.joriyOrin.jamiSavollar} ({mavzu.joriyOrin.foiz}%) ·{' '}
                   {mavzu.joriyOrin.sarflanganSoniya}s
@@ -179,7 +302,7 @@ export default function IlovaReytingBolimi({ joriyUserId, boshlangichMalumot = n
                 ) : mavzu.joriyOrin.mukofotTekshirildi ? (
                   <span className="text-slate-400">24s kesim yopilgan</span>
                 ) : (
-                  <span className="text-amber-200 font-bold">
+                  <span className="text-amber-300 font-bold">
                     24s ga {soatDaqiqaFormat(mavzu.joriyOrin.qolganSoniya)}
                   </span>
                 )}
@@ -188,7 +311,7 @@ export default function IlovaReytingBolimi({ joriyUserId, boshlangichMalumot = n
           )}
 
           {!mavzu.top5 || mavzu.top5.length === 0 ? (
-            <div className="rounded-2xl border border-white/10 bg-[#0d142c] py-10 text-center text-xs text-slate-400">
+            <div className="jda-glass rounded-[22px] py-10 text-center text-xs text-slate-400">
               Bu testni hali hech kim yakunlamagan — birinchi bo‘lib +100 XP ni ko‘zlang!
             </div>
           ) : (
@@ -198,10 +321,8 @@ export default function IlovaReytingBolimi({ joriyUserId, boshlangichMalumot = n
                 return (
                   <div
                     key={row.urinishId}
-                    className={`rounded-2xl border p-3.5 flex items-center justify-between gap-3 ${
-                      menmi
-                        ? 'border-cyan-400/50 bg-cyan-500/15'
-                        : 'border-white/10 bg-[#0d142c]'
+                    className={`jda-glass rounded-[22px] p-3.5 flex items-center justify-between gap-3 ${
+                      menmi ? 'border-emerald-400/55 ring-1 ring-emerald-400/35' : ''
                     }`}
                   >
                     <div className="flex items-center gap-3 min-w-0">
@@ -215,9 +336,9 @@ export default function IlovaReytingBolimi({ joriyUserId, boshlangichMalumot = n
                       <div className="min-w-0">
                         <div className="text-sm font-bold text-white truncate">
                           {row.user?.fullName || row.user?.username}
-                          {menmi && <span className="ml-1.5 text-[10px] text-cyan-300">(Siz)</span>}
+                          {menmi && <span className="ml-1.5 text-xs text-emerald-300">(Siz)</span>}
                         </div>
-                        <div className="text-[11px] text-slate-400">
+                        <div className="text-xs text-slate-400">
                           {row.ball}/{row.jamiSavollar} ball · {row.sarflanganSoniya}s · {qachon(row.yakunlanganVaqt)}
                         </div>
                       </div>
@@ -228,7 +349,7 @@ export default function IlovaReytingBolimi({ joriyUserId, boshlangichMalumot = n
                           ? `+${row.olinganMukofot.xp} XP ✓`
                           : `+${row.kutilayotganXp} XP`}
                       </div>
-                      <div className="text-[10px] text-slate-400">
+                      <div className="text-[11px] text-slate-400">
                         {row.mukofotTekshirildi
                           ? '24s yakunlangan'
                           : `${soatDaqiqaFormat(row.qolganSoniya)} qoldi`}
@@ -240,16 +361,15 @@ export default function IlovaReytingBolimi({ joriyUserId, boshlangichMalumot = n
             </div>
           )}
 
-          {/* Shu testdan 24 soatlik mukofot olganlar tarixi */}
           {mavzu.mukofotOlganlar?.length > 0 && (
-            <div className="rounded-2xl border border-white/10 bg-[#0d142c] p-4 space-y-2">
+            <div className="rounded-[22px] border border-[var(--ilova-border)] bg-[var(--ilova-surface)] p-4 space-y-2">
               <div className="flex items-center gap-1.5 text-xs font-bold text-amber-300">
                 <Ikon nom="kubok" olcham={14} />
                 24 soatlik bonus olgan o‘quvchilar ({mavzu.mukofotOlganlar.length})
               </div>
               <div className="space-y-1.5">
                 {mavzu.mukofotOlganlar.map((m) => (
-                  <div key={m.id} className="flex items-center justify-between text-xs border-t border-white/5 pt-1.5">
+                  <div key={m.id} className="flex items-center justify-between text-xs border-t border-[var(--ilova-border)] pt-1.5">
                     <span className="text-slate-200 truncate">
                       <strong>#{m.orin}</strong> · {m.user?.fullName || m.user?.username}
                     </span>
@@ -261,42 +381,49 @@ export default function IlovaReytingBolimi({ joriyUserId, boshlangichMalumot = n
           )}
         </div>
       ) : (
-        <div className="space-y-2">
+        <div className="space-y-3">
+          {umumiy.length > 0 && <PodiumTasma royxat={umumiy} turi="umumiy" joriyUserId={joriyUserId} />}
           {umumiy.length === 0 ? (
-            <div className="rounded-2xl border border-white/10 bg-[#0d142c] py-10 text-center text-xs text-slate-400">
+            <div className="jda-glass rounded-[22px] py-10 text-center text-xs text-slate-400">
               Hali kurs reytingi shakllanmagan.
             </div>
           ) : (
-            umumiy.map((q) => {
-              const menmi = q.userId === joriyUserId
-              return (
-                <div
-                  key={q.userId}
-                  className={`rounded-2xl border p-3.5 flex items-center justify-between gap-3 ${
-                    menmi ? 'border-cyan-400/50 bg-cyan-500/15' : 'border-white/10 bg-[#0d142c]'
-                  }`}
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white/10 text-xs font-extrabold text-white">
-                      {q.orin}
+            <div className="space-y-2">
+              {umumiy.map((q) => {
+                const menmi = q.userId === joriyUserId
+                return (
+                  <div
+                    key={q.userId}
+                    className={`jda-glass rounded-[22px] p-3.5 flex items-center justify-between gap-3 ${
+                      menmi ? 'border-emerald-400/50 ring-1 ring-emerald-400/30' : ''
+                    }`}
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div
+                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border text-xs font-extrabold ${
+                          q.orin <= 5 ? ORIN_RANG[q.orin - 1] : 'border-[var(--ilova-border)] bg-[var(--ilova-surface-2)] text-white'
+                        }`}
+                      >
+                        {q.orin}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-sm font-bold text-white truncate">
+                          {q.user?.fullName || q.user?.username}
+                          {menmi && <span className="ml-1 text-xs text-emerald-300">(Siz)</span>}
+                        </div>
+                        <div className="text-xs text-slate-400">
+                          {q.yechilganTestlar} test · {q.top5Soni} ta TOP-5
+                        </div>
+                      </div>
                     </div>
-                    <div className="min-w-0">
-                      <div className="text-sm font-bold text-white truncate">
-                        {q.user?.fullName || q.user?.username}
-                        {menmi && <span className="ml-1 text-[10px] text-cyan-300">(Siz)</span>}
-                      </div>
-                      <div className="text-[11px] text-slate-400">
-                        {q.yechilganTestlar} test · {q.top5Soni} ta TOP-5
-                      </div>
+                    <div className="text-right shrink-0">
+                      <div className="text-sm font-extrabold text-cyan-300">{q.kursXp} XP</div>
+                      <div className="text-[11px] text-slate-400">Kurs XP</div>
                     </div>
                   </div>
-                  <div className="text-right shrink-0">
-                    <div className="text-sm font-extrabold text-cyan-300">{q.kursXp} XP</div>
-                    <div className="text-[10px] text-slate-400">Kurs XP</div>
-                  </div>
-                </div>
-              )
-            })
+                )
+              })}
+            </div>
           )}
         </div>
       )}

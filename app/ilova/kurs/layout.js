@@ -6,7 +6,7 @@ export const viewport = {
   initialScale: 1,
   maximumScale: 5,
   viewportFit: 'cover',
-  themeColor: '#080d22',
+  themeColor: '#050608',
 }
 
 export const metadata = {
@@ -30,9 +30,204 @@ export const metadata = {
 
 export default function IlovaKursLayout({ children }) {
   return (
-    <div className="jda-ilova-qobiq min-h-[100dvh] bg-[#080d22] text-slate-100">
+    <div className="jda-ilova-qobiq min-h-[100dvh] bg-[var(--ilova-bg)] text-[var(--ilova-text)]" data-tema="dark">
       <style>{`
+        :root,
+        .jda-ilova-qobiq,
+        .jda-ilova-qobiq[data-tema="dark"] {
+          --ilova-bg: #04090d;
+          --ilova-bg-grad: radial-gradient(880px 460px at 86% -60px, rgba(16, 185, 129, 0.24), transparent 62%),
+            radial-gradient(700px 420px at 8% 38%, rgba(6, 182, 212, 0.16), transparent 60%),
+            radial-gradient(640px 420px at 88% 82%, rgba(20, 184, 166, 0.18), transparent 60%), #04090d;
+          --ilova-surface: rgba(12, 30, 35, 0.44);
+          --ilova-surface-soft: rgba(18, 42, 46, 0.48);
+          --ilova-surface-2: rgba(8, 20, 26, 0.42);
+          --ilova-header-bg: rgba(5, 14, 18, 0.62);
+          --ilova-nav-bg: rgba(8, 22, 26, 0.68);
+          --ilova-border: rgba(110, 231, 183, 0.18);
+          --ilova-text: #f4f7fb;
+          --ilova-muted: #9eb3c4;
+          --ilova-primary: #10b981;
+          --ilova-accent: #10b981;
+          --ilova-primary-hover: #059669;
+          --ilova-success: #10b981;
+          --ilova-warning: #f59e0b;
+          --ilova-danger: #f43f5e;
+          --ilova-shadow: 0 18px 40px -20px rgba(0, 0, 0, 0.82);
+          --ilova-path-halo: rgba(2, 6, 23, 0.88);
+          --v3-fon: rgba(12, 30, 35, 0.56);
+          --v3-chiziq: rgba(110, 231, 183, 0.18);
+          --v3-urgu: #10b981;
+          --v3-matn: #f4f7fb;
+        }
+        .jda-ilova-qobiq[data-tema="light"] {
+          --ilova-bg: #e7f3fb;
+          --ilova-bg-grad: radial-gradient(860px 420px at 84% -50px, rgba(16, 185, 129, 0.22), transparent 64%),
+            radial-gradient(720px 380px at 10% 24%, rgba(56, 189, 248, 0.22), transparent 62%),
+            linear-gradient(180deg, #e7f3fb 0%, #f4f9ff 52%, #e6f2fa 100%);
+          --ilova-surface: rgba(255, 255, 255, 0.60);
+          --ilova-surface-soft: rgba(244, 251, 255, 0.72);
+          --ilova-surface-2: rgba(255, 255, 255, 0.52);
+          --ilova-header-bg: rgba(255, 255, 255, 0.64);
+          --ilova-nav-bg: rgba(255, 255, 255, 0.72);
+          --ilova-border: rgba(16, 185, 129, 0.20);
+          --ilova-text: #0f172a;
+          --ilova-muted: #52627a;
+          --ilova-primary: #059669;
+          --ilova-accent: #059669;
+          --ilova-primary-hover: #047857;
+          --ilova-success: #059669;
+          --ilova-warning: #d97706;
+          --ilova-danger: #e11d48;
+          --ilova-shadow: 0 14px 34px -16px rgba(15, 35, 66, 0.16);
+          --ilova-path-halo: rgba(16, 185, 129, 0.14);
+          --v3-fon: rgba(255, 255, 255, 0.72);
+          --v3-chiziq: rgba(15, 23, 42, 0.10);
+          --v3-urgu: #059669;
+          --v3-matn: #0f172a;
+          color-scheme: light;
+        }
+        .jda-ilova-fon {
+          background: var(--ilova-bg-grad);
+          color: var(--ilova-text);
+          transition: background 240ms ease, color 200ms ease;
+        }
+        .jda-glass {
+          background: linear-gradient(148deg, rgba(28, 72, 68, 0.34) 0%, rgba(12, 26, 36, 0.40) 56%, rgba(7, 16, 26, 0.48) 100%);
+          border: 1px solid rgba(167, 243, 208, 0.24);
+          box-shadow:
+            inset 0 1.5px 0 0 rgba(255, 255, 255, 0.28),
+            inset 1px 0 0 0 rgba(255, 255, 255, 0.12),
+            inset 0 -1.5px 0 0 rgba(0, 0, 0, 0.42),
+            0 18px 40px -16px rgba(0, 0, 0, 0.84),
+            0 0 28px -14px rgba(16, 185, 129, 0.34);
+          backdrop-filter: blur(26px) saturate(185%);
+          -webkit-backdrop-filter: blur(26px) saturate(185%);
+        }
+        .jda-ilova-qobiq[data-tema="light"] .jda-glass {
+          background: linear-gradient(148deg, rgba(255, 255, 255, 0.72) 0%, rgba(235, 248, 255, 0.56) 100%);
+          border: 1px solid rgba(255, 255, 255, 0.92);
+          box-shadow:
+            inset 0 1.5px 0 0 rgba(255, 255, 255, 0.98),
+            inset 0 -1px 0 0 rgba(15, 23, 42, 0.06),
+            0 16px 34px -16px rgba(14, 52, 74, 0.18);
+        }
+        .jda-shisha-hero {
+          position: relative;
+          overflow: hidden;
+          background:
+            radial-gradient(260px 180px at 18% 12%, rgba(16, 185, 129, 0.42), transparent 66%),
+            radial-gradient(240px 180px at 88% 85%, rgba(6, 182, 212, 0.28), transparent 66%),
+            linear-gradient(142deg, rgba(16, 62, 52, 0.62) 0%, rgba(10, 28, 36, 0.64) 54%, rgba(6, 16, 26, 0.74) 100%);
+          border: 1px solid rgba(167, 243, 208, 0.36);
+          box-shadow:
+            inset 0 1.5px 0 0 rgba(255, 255, 255, 0.34),
+            inset 1px 0 0 0 rgba(255, 255, 255, 0.14),
+            inset 0 -2px 0 0 rgba(0, 0, 0, 0.46),
+            0 24px 52px -18px rgba(0, 0, 0, 0.88),
+            0 0 44px -14px rgba(16, 185, 129, 0.48);
+          backdrop-filter: blur(28px) saturate(185%);
+          -webkit-backdrop-filter: blur(28px) saturate(185%);
+        }
+        .jda-plita {
+          background: linear-gradient(158deg, rgba(255, 255, 255, 0.14) 0%, rgba(16, 185, 129, 0.05) 55%, rgba(0, 0, 0, 0.20) 100%);
+          border: 1px solid rgba(255, 255, 255, 0.18);
+          box-shadow:
+            inset 0 1.5px 0 0 rgba(255, 255, 255, 0.25),
+            inset 0 -1.5px 0 0 rgba(0, 0, 0, 0.38),
+            0 10px 22px -12px rgba(0, 0, 0, 0.72);
+          backdrop-filter: blur(16px) saturate(155%);
+          -webkit-backdrop-filter: blur(16px) saturate(155%);
+        }
+        .jda-ilova-qobiq[data-tema="light"] .jda-plita {
+          background: linear-gradient(160deg, rgba(255, 255, 255, 0.86) 0%, rgba(235, 245, 252, 0.68) 100%);
+          border: 1px solid rgba(15, 23, 42, 0.08);
+          box-shadow:
+            inset 0 1px 0 0 rgba(255, 255, 255, 0.96),
+            0 8px 18px -12px rgba(14, 52, 74, 0.14);
+        }
+        .jda-glass-yumshoq {
+          background: var(--ilova-surface-2);
+          border: 1px solid var(--ilova-border);
+          backdrop-filter: blur(14px);
+          -webkit-backdrop-filter: blur(14px);
+        }
+        /* Light Frost moslashuv — ichki komponentlar ham o'qishli qolishi uchun */
+        .jda-ilova-qobiq[data-tema="light"] [class~="text-white"]:not(.jda-oq-qolsin):not(.jda-oq-qolsin *) {
+          color: #0f172a;
+        }
+        .jda-ilova-qobiq[data-tema="light"] [class*="bg-[var(--ilova-accent)]"],
+        .jda-ilova-qobiq[data-tema="light"] [class*="bg-[var(--ilova-accent)]"] * {
+          color: #ffffff;
+        }
+        .jda-ilova-qobiq[data-tema="light"] [class~="text-zinc-200"]:not(.jda-oq-qolsin *),
+        .jda-ilova-qobiq[data-tema="light"] [class~="text-slate-200"]:not(.jda-oq-qolsin *),
+        .jda-ilova-qobiq[data-tema="light"] [class~="text-slate-300"]:not(.jda-oq-qolsin *) {
+          color: #1e293b;
+        }
+        .jda-ilova-qobiq[data-tema="light"] [class~="text-zinc-400"]:not(.jda-oq-qolsin *),
+        .jda-ilova-qobiq[data-tema="light"] [class~="text-zinc-500"]:not(.jda-oq-qolsin *),
+        .jda-ilova-qobiq[data-tema="light"] [class~="text-slate-400"]:not(.jda-oq-qolsin *),
+        .jda-ilova-qobiq[data-tema="light"] [class~="text-slate-500"]:not(.jda-oq-qolsin *) {
+          color: #52627a;
+        }
+        .jda-ilova-qobiq[data-tema="light"] [class~="text-emerald-100"]:not(.jda-oq-qolsin *),
+        .jda-ilova-qobiq[data-tema="light"] [class~="text-emerald-200"]:not(.jda-oq-qolsin *),
+        .jda-ilova-qobiq[data-tema="light"] [class~="text-emerald-300"]:not(.jda-oq-qolsin *),
+        .jda-ilova-qobiq[data-tema="light"] [class~="text-emerald-400"]:not(.jda-oq-qolsin *) {
+          color: #047857;
+        }
+        .jda-ilova-qobiq[data-tema="light"] [class~="text-rose-100"]:not(.jda-oq-qolsin *),
+        .jda-ilova-qobiq[data-tema="light"] [class~="text-rose-200"]:not(.jda-oq-qolsin *),
+        .jda-ilova-qobiq[data-tema="light"] [class~="text-rose-300"]:not(.jda-oq-qolsin *) {
+          color: #be123c;
+        }
+        .jda-ilova-qobiq[data-tema="light"] [class~="text-cyan-100"]:not(.jda-oq-qolsin *),
+        .jda-ilova-qobiq[data-tema="light"] [class~="text-cyan-200"]:not(.jda-oq-qolsin *),
+        .jda-ilova-qobiq[data-tema="light"] [class~="text-cyan-300"]:not(.jda-oq-qolsin *),
+        .jda-ilova-qobiq[data-tema="light"] [class~="text-sky-100"]:not(.jda-oq-qolsin *),
+        .jda-ilova-qobiq[data-tema="light"] [class~="text-sky-200"]:not(.jda-oq-qolsin *),
+        .jda-ilova-qobiq[data-tema="light"] [class~="text-sky-300"]:not(.jda-oq-qolsin *) {
+          color: #0369a1;
+        }
+        .jda-ilova-qobiq[data-tema="light"] [class~="text-amber-100"]:not(.jda-oq-qolsin *),
+        .jda-ilova-qobiq[data-tema="light"] [class~="text-amber-200"]:not(.jda-oq-qolsin *),
+        .jda-ilova-qobiq[data-tema="light"] [class~="text-amber-300"]:not(.jda-oq-qolsin *),
+        .jda-ilova-qobiq[data-tema="light"] [class~="text-amber-400"]:not(.jda-oq-qolsin *),
+        .jda-ilova-qobiq[data-tema="light"] [class~="text-orange-200"]:not(.jda-oq-qolsin *) {
+          color: #b45309;
+        }
+        .jda-ilova-qobiq[data-tema="light"] [class~="text-indigo-200"]:not(.jda-oq-qolsin *),
+        .jda-ilova-qobiq[data-tema="light"] [class~="text-indigo-300"]:not(.jda-oq-qolsin *),
+        .jda-ilova-qobiq[data-tema="light"] [class~="text-violet-300"]:not(.jda-oq-qolsin *),
+        .jda-ilova-qobiq[data-tema="light"] [class~="text-purple-300"]:not(.jda-oq-qolsin *) {
+          color: #5b21b6;
+        }
+        .jda-ilova-qobiq[data-tema="light"] [class*="bg-[#11131a]"]:not(.jda-oq-qolsin),
+        .jda-ilova-qobiq[data-tema="light"] [class*="bg-[#171a24]"]:not(.jda-oq-qolsin),
+        .jda-ilova-qobiq[data-tema="light"] [class*="bg-[#12151e]"]:not(.jda-oq-qolsin),
+        .jda-ilova-qobiq[data-tema="light"] [class*="bg-[#151822]"]:not(.jda-oq-qolsin),
+        .jda-ilova-qobiq[data-tema="light"] [class*="bg-[#090b10]"]:not(.jda-oq-qolsin),
+        .jda-ilova-qobiq[data-tema="light"] [class*="bg-[#0a0c12]"]:not(.jda-oq-qolsin),
+        .jda-ilova-qobiq[data-tema="light"] [class*="bg-[#0d1018]"]:not(.jda-oq-qolsin),
+        .jda-ilova-qobiq[data-tema="light"] [class*="bg-[#050608]"]:not(.jda-oq-qolsin),
+        .jda-ilova-qobiq[data-tema="light"] [class*="bg-slate-900"]:not(.jda-oq-qolsin),
+        .jda-ilova-qobiq[data-tema="light"] [class*="bg-black/"]:not(.jda-oq-qolsin) {
+          background-color: rgba(255, 255, 255, 0.90);
+        }
+        .jda-ilova-qobiq[data-tema="light"] [class*="bg-white/5"]:not(.jda-oq-qolsin):not(.jda-oq-qolsin *),
+        .jda-ilova-qobiq[data-tema="light"] [class*="bg-white/[0.04]"]:not(.jda-oq-qolsin):not(.jda-oq-qolsin *),
+        .jda-ilova-qobiq[data-tema="light"] [class*="bg-white/[0.03]"]:not(.jda-oq-qolsin):not(.jda-oq-qolsin *) {
+          background-color: rgba(15, 23, 42, 0.04);
+        }
+        .jda-ilova-qobiq[data-tema="light"] [class*="border-white/"]:not(.jda-oq-qolsin) {
+          border-color: rgba(15, 23, 42, 0.09);
+        }
+        .jda-ilova-qobiq[data-tema="light"] [class*="bg-white/10"]:not(.jda-oq-qolsin):not(.jda-oq-qolsin *) {
+          background-color: rgba(15, 23, 42, 0.07);
+        }
         .jda-ilova-qobiq {
+          font-family: var(--font-inter), system-ui, sans-serif;
           overscroll-behavior-y: contain;
           -webkit-overflow-scrolling: touch;
           -webkit-tap-highlight-color: transparent;
@@ -40,6 +235,12 @@ export default function IlovaKursLayout({ children }) {
           user-select: none;
           -webkit-user-select: none;
           -webkit-touch-callout: none;
+        }
+        .jda-ilova-qobiq h1,
+        .jda-ilova-qobiq h2,
+        .jda-ilova-qobiq h3,
+        .jda-ilova-qobiq h4 {
+          font-family: var(--font-space-grotesk), var(--font-inter), system-ui, sans-serif;
         }
         .jda-ilova-qobiq input,
         .jda-ilova-qobiq textarea {
@@ -166,8 +367,6 @@ export default function IlovaKursLayout({ children }) {
         }
         .jda-bosish {
           transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms ease, border-color 160ms ease, background-color 160ms ease;
-          transform: translateZ(0);
-          will-change: transform;
           touch-action: manipulation;
         }
         .jda-bosish:not(:disabled):active {
@@ -175,8 +374,6 @@ export default function IlovaKursLayout({ children }) {
         }
         .jda-tugma-3d {
           transition: transform 120ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 120ms ease;
-          transform: translate3d(0, 0, 0);
-          will-change: transform;
           touch-action: manipulation;
         }
         .jda-tugma-3d:not(:disabled):active {
@@ -226,11 +423,9 @@ export default function IlovaKursLayout({ children }) {
         }
         .jda-bulut-1 {
           animation: jdaBulutSuz1 10s ease-in-out infinite;
-          will-change: transform;
         }
         .jda-bulut-2 {
           animation: jdaBulutSuz2 13s ease-in-out infinite;
-          will-change: transform;
         }
         .jda-yaltiroq::after {
           content: '';
@@ -246,7 +441,6 @@ export default function IlovaKursLayout({ children }) {
         }
         .jda-stansiya-pulse {
           animation: jdaStansiyaPulse 2.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
-          will-change: transform, opacity;
         }
         .jda-qulf-tebran {
           animation: jdaQulfTebran 380ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;

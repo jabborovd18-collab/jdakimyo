@@ -12,9 +12,11 @@ import { ilovaFetch } from '@/lib/ilova-fetch'
 export default function IlovaMashqEkrani({ turi = 'xatolar', onOrqaga, onYangila }) {
   const [yuklanmoqda, setYuklanmoqda] = useState(true)
   const [savollar, setSavollar] = useState([])
+  const [qulflanganTestSoni, setQulflanganTestSoni] = useState(0)
   const [indeks, setIndeks] = useState(0)
   const [tanlangan, setTanlangan] = useState(null)
   const [togriSoni, setTogriSoni] = useState(0)
+  const [yakunlanmoqda, setYakunlanmoqda] = useState(false)
   const kutilayotganSorovRef = useRef(null)
 
   useEffect(() => {
@@ -22,7 +24,10 @@ export default function IlovaMashqEkrani({ turi = 'xatolar', onOrqaga, onYangila
     ilovaFetch(`/api/ilova/kurs/mashq?turi=${encodeURIComponent(turi)}`, { cache: 'no-store', timeoutMs: 12000, retry: 1 })
       .then((r) => r.json())
       .then((d) => {
-        if (!bekor && d.success) setSavollar(d.savollar || [])
+        if (!bekor && d.success) {
+          setSavollar(d.savollar || [])
+          setQulflanganTestSoni(Number(d.qulflanganTestSoni) || 0)
+        }
       })
       .catch(() => toast.error('Savollarni yuklab bo‘lmadi'))
       .finally(() => {
@@ -73,16 +78,23 @@ export default function IlovaMashqEkrani({ turi = 'xatolar', onOrqaga, onYangila
   }
 
   const keyingi = async () => {
-    setTanlangan(null)
+    if (yakunlanmoqda) return
     if (indeks < savollar.length - 1) {
+      setTanlangan(null)
       setIndeks((i) => i + 1)
     } else {
-      if (kutilayotganSorovRef.current) {
-        await kutilayotganSorovRef.current
+      setYakunlanmoqda(true)
+      try {
+        if (kutilayotganSorovRef.current) {
+          await kutilayotganSorovRef.current
+        }
+        toast.success(`Mashq tugadi! ${togriSoni}/${savollar.length} to‘g‘ri`)
+        if (onYangila) await onYangila()
+        setTanlangan(null)
+        onOrqaga()
+      } finally {
+        setYakunlanmoqda(false)
       }
-      toast.success(`Mashq tugadi! ${togriSoni}/${savollar.length} to‘g‘ri`)
-      if (onYangila) await onYangila()
-      onOrqaga()
     }
   }
 
@@ -95,7 +107,7 @@ export default function IlovaMashqEkrani({ turi = 'xatolar', onOrqaga, onYangila
             if (onYangila) onYangila()
             onOrqaga()
           }}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-bold text-white"
+          className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl border border-[var(--ilova-border)] bg-white/5 px-3 py-2 text-xs font-bold text-white"
         >
           <Ikon nom="chap" olcham={14} />
           Orqaga
@@ -103,7 +115,7 @@ export default function IlovaMashqEkrani({ turi = 'xatolar', onOrqaga, onYangila
         <div className="text-center min-w-0">
           <div className="text-sm font-extrabold text-white truncate">{sarlavha}</div>
           {savollar.length > 0 && (
-            <div className="text-[11px] text-cyan-300 font-semibold">
+            <div className="text-xs text-cyan-300 font-semibold">
               {indeks + 1} / {savollar.length} · {togriSoni} to‘g‘ri
             </div>
           )}
@@ -113,16 +125,16 @@ export default function IlovaMashqEkrani({ turi = 'xatolar', onOrqaga, onYangila
             type="button"
             onClick={saqlashAlmashtir}
             aria-label="Saqlash"
-            className={`rounded-xl border px-2.5 py-2 text-xs font-bold ${
+            className={`min-h-[44px] min-w-[44px] rounded-xl border px-2.5 py-2 text-xs font-bold ${
               s.saqlangan
                 ? 'border-amber-400/50 bg-amber-400/20 text-amber-200'
-                : 'border-white/15 bg-white/5 text-slate-300'
+                : 'border-[var(--ilova-border)] bg-white/5 text-slate-300'
             }`}
           >
             {s.saqlangan ? '★' : '☆'}
           </button>
         ) : (
-          <div className="w-10" />
+          <div className="w-11" />
         )}
       </div>
 
@@ -133,27 +145,29 @@ export default function IlovaMashqEkrani({ turi = 'xatolar', onOrqaga, onYangila
           <div className="h-14 rounded-2xl bg-white/5" />
         </div>
       ) : savollar.length === 0 ? (
-        <div className="rounded-3xl border border-white/10 bg-[#0d142c] p-8 text-center space-y-3">
+        <div className="rounded-3xl border border-[var(--ilova-border)] bg-[var(--ilova-surface)] p-8 text-center space-y-3">
           <div className="text-base font-extrabold text-white">
             {turi === 'saqlangan' ? 'Saqlangan savollar yo‘q' : 'Xato savollar qolmadi!'}
           </div>
           <p className="text-xs text-slate-300 leading-relaxed">
-            {turi === 'saqlangan'
-              ? 'Test yechayotganda yoki tahlilda ☆ belgisini bossangiz, qiyin savollar shu yerga saqlanadi.'
-              : 'Hozircha qayta ishlash kerak bo‘lgan xato savol topilmadi — ajoyib natija!'}
+            {qulflanganTestSoni > 0
+              ? `${qulflanganTestSoni} ta testning kaliti ketma-ket 3×80% ga yetkazilmaguncha yopiq turadi — avval testni topshirib kalitni oching.`
+              : turi === 'saqlangan'
+                ? 'Test yechayotganda yoki tahlilda ☆ belgisini bossangiz, qiyin savollar shu yerga saqlanadi.'
+                : 'Hozircha qayta ishlash kerak bo‘lgan xato savol topilmadi — ajoyib natija!'}
           </p>
           <button
             type="button"
             onClick={onOrqaga}
-            className="rounded-xl bg-gradient-to-r from-cyan-500 to-fuchsia-500 px-5 py-2.5 text-xs font-bold text-white"
+            className="min-h-[44px] rounded-xl bg-[var(--ilova-accent)] px-5 py-2.5 text-xs font-bold text-slate-950"
           >
             Profilga qaytish
           </button>
         </div>
       ) : (
         <div className="flex-1 space-y-3">
-          <div className="rounded-2xl border border-white/10 bg-[#0e1633] p-4 space-y-2.5">
-            <div className="text-[11px] font-semibold text-cyan-300">
+          <div className="rounded-2xl border border-[var(--ilova-border)] bg-[var(--ilova-surface)] p-4 space-y-2.5">
+            <div className="text-xs font-semibold text-cyan-300">
               {s.mavzuNomi} · {s.testNomi}
             </div>
             <div className="text-[15px] text-white leading-relaxed">
@@ -163,7 +177,7 @@ export default function IlovaMashqEkrani({ turi = 'xatolar', onOrqaga, onYangila
               <img
                 src={s.rasmUrl}
                 alt="Savol rasmi"
-                className="max-h-52 rounded-xl border border-white/10 object-contain"
+                className="max-h-52 rounded-xl border border-[var(--ilova-border)] object-contain"
               />
             )}
           </div>
@@ -184,13 +198,14 @@ export default function IlovaMashqEkrani({ turi = 'xatolar', onOrqaga, onYangila
                       ? 'border-emerald-400 bg-emerald-500/20 text-white'
                       : buXato
                         ? 'border-rose-400 bg-rose-500/20 text-rose-100'
-                        : 'border-white/10 bg-[#0d142c] text-slate-200'
+                        : 'border-[var(--ilova-border)] bg-[var(--ilova-surface)] text-slate-200'
                   }`}
                 >
                   <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-white/10 text-xs font-bold">
                     {harf}
                   </span>
                   <div className="flex-1 min-w-0 text-sm leading-relaxed">
+                    {v.rasmUrl && <img src={v.rasmUrl} alt={`${harf} variant rasmi`} className="max-h-36 max-w-full rounded-lg bg-white object-contain p-1.5" />}
                     <BoyitilganMatn matn={v.matn} />
                   </div>
                 </button>
@@ -209,7 +224,7 @@ export default function IlovaMashqEkrani({ turi = 'xatolar', onOrqaga, onYangila
               <button
                 type="button"
                 onClick={keyingi}
-                className="w-full rounded-xl bg-gradient-to-r from-cyan-500 to-fuchsia-500 py-3.5 text-xs font-extrabold text-white shadow-lg"
+                className="w-full rounded-xl bg-[var(--ilova-accent)] py-3.5 text-xs font-extrabold text-slate-950 shadow-lg"
               >
                 {indeks < savollar.length - 1 ? 'Keyingi savol →' : 'Mashqni yakunlash ✓'}
               </button>

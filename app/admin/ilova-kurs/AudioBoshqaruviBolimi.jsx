@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
 import { AdminBadge, AdminEmpty, AdminLoading, AdminPanel } from '@/components/admin/AdminUI'
+import AudioTahrirVaOchirModal from './AudioTahrirVaOchirModal'
 
 function vaqtFormati(s = 0) {
   const n = Math.max(0, Math.floor(Number(s) || 0))
@@ -29,6 +30,10 @@ export default function AudioBoshqaruviBolimi({ kurslar = [], onYangila = null }
   const [audioUrl, setAudioUrl] = useState('')
   const [davomiylikSoniya, setDavomiylikSoniya] = useState('')
   const [saqlanmoqda, setSaqlanmoqda] = useState(false)
+  const [audioKursFiltr, setAudioKursFiltr] = useState('')
+  const [tahrirAudio, setTahrirAudio] = useState(null)
+  const [ochirAudio, setOchirAudio] = useState(null)
+  const [amalJarayon, setAmalJarayon] = useState(false)
 
   useEffect(() => {
     if (!kursId && audioKursStandart) setKursId(audioKursStandart)
@@ -169,16 +174,25 @@ export default function AudioBoshqaruviBolimi({ kurslar = [], onYangila = null }
     }
   }
 
-  const audioOchir = async (id) => {
-    if (!confirm('Ushbu audio bobni o‘chirmoqchimisiz?')) return
-    const res = await fetch('/api/admin/ilova-kurs/audio', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ amal: 'ochir', id }),
-    })
-    if (res.ok) {
+  const audioOchirTasdiqla = async () => {
+    if (!ochirAudio) return
+    setAmalJarayon(true)
+    try {
+      const res = await fetch('/api/admin/ilova-kurs/audio', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ amal: 'ochir', id: ochirAudio.id }),
+      })
+      const d = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        toast.error(d.error || 'O‘chirishda xatolik')
+        return
+      }
       toast.success('O‘chirildi')
+      setOchirAudio(null)
       await yukla()
+    } finally {
+      setAmalJarayon(false)
     }
   }
 
@@ -280,6 +294,9 @@ export default function AudioBoshqaruviBolimi({ kurslar = [], onYangila = null }
           </div>
 
           <div className="md:col-span-4">
+            <label className="block text-[11px] font-semibold text-[var(--v3-xira)] mb-1">
+              {manbaUsul === 'url' ? 'Audio HTTPS havolasi' : 'Audio fayl (mp3/m4a/ogg)'}
+            </label>
             {manbaUsul === 'url' ? (
               <input
                 value={audioUrl}
@@ -305,45 +322,92 @@ export default function AudioBoshqaruviBolimi({ kurslar = [], onYangila = null }
       </AdminPanel>
 
       <AdminPanel>
-        <h3 className="text-sm font-bold text-[var(--v3-matn)] mb-3">Yuklangan Audio Boblar</h3>
-        {audiolar.length === 0 ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <h3 className="text-sm font-bold text-[var(--v3-matn)]">Yuklangan Audio Boblar</h3>
+          <select
+            value={audioKursFiltr}
+            onChange={(e) => setAudioKursFiltr(e.target.value)}
+            aria-label="Kurs bo‘yicha filtrlash"
+            className="rounded-xl border border-[var(--v3-chiziq)] bg-[var(--v3-yuza)] px-3 py-1.5 text-xs text-[var(--v3-matn)]"
+          >
+            <option value="">Barcha kurslar ({audiolar.length})</option>
+            {kurslar.map((k) => (
+              <option key={k.id} value={k.id}>
+                {k.nomi}
+              </option>
+            ))}
+          </select>
+        </div>
+        {audiolar.filter((a) => !audioKursFiltr || a.kursId === audioKursFiltr).length === 0 ? (
           <AdminEmpty
             ikon="ovoz"
-            title="Hali audio boblar yuklanmagan"
-            description="Yuqoridagi forma orqali birinchi MP3/M4A audio darslikni yuklang."
+            title="Mos audio boblar topilmadi"
+            description="Yuqoridagi forma orqali MP3/M4A audio darslikni yuklang yoki filtrni tozalang."
           />
         ) : (
           <div className="space-y-2.5">
-            {audiolar.map((a) => (
-              <div
-                key={a.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--v3-chiziq)] bg-[var(--v3-yuza)] p-3 text-xs"
-              >
-                <div>
-                  <div className="font-bold text-[var(--v3-matn)]">
-                    {a.darsRaqam > 0 ? `${a.darsRaqam}-bob · ` : ''}
-                    {a.nomi}
+            {audiolar
+              .filter((a) => !audioKursFiltr || a.kursId === audioKursFiltr)
+              .map((a) => (
+                <div
+                  key={a.id}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--v3-chiziq)] bg-[var(--v3-yuza)] p-3 text-xs"
+                >
+                  <div>
+                    <div className="font-bold text-[var(--v3-matn)]">
+                      {a.darsRaqam > 0 ? `${a.darsRaqam}-bob · ` : ''}
+                      {a.nomi}
+                    </div>
+                    <div className="text-[11px] text-[var(--v3-xira)]">
+                      {a.kurs?.nomi} · {vaqtFormati(a.davomiylikSoniya || 0)} · Manba: {a.manbaTuri.toUpperCase()} · Tinglaganlar:{' '}
+                      {a._count?.tinglashlar || 0}
+                    </div>
                   </div>
-                  <div className="text-[11px] text-[var(--v3-xira)]">
-                    {a.kurs?.nomi} · {vaqtFormati(a.davomiylikSoniya || 0)} · Manba: {a.manbaTuri.toUpperCase()} · Tinglaganlar:{' '}
-                    {a._count?.tinglashlar || 0}
+                  <div className="flex items-center gap-2.5">
+                    <button type="button" onClick={() => holatAlmashtir(a.id, a.holat)}>
+                      <AdminBadge tone={a.holat === 'faol' ? 'success' : 'neutral'}>
+                        {a.holat === 'faol' ? 'Faol' : 'Qoralama'}
+                      </AdminBadge>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setTahrirAudio({
+                          id: a.id,
+                          nomi: a.nomi || '',
+                          tavsif: a.tavsif || '',
+                          darsRaqam: String(a.darsRaqam ?? 0),
+                          davomiylikSoniya: String(a.davomiylikSoniya ?? 0),
+                        })
+                      }
+                      className="text-sky-400 hover:underline"
+                    >
+                      Tahrir
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setOchirAudio({ id: a.id, nomi: a.nomi })}
+                      className="text-rose-400 hover:underline"
+                    >
+                      O‘chirish
+                    </button>
                   </div>
                 </div>
-                <div className="flex items-center gap-2">
-                  <button type="button" onClick={() => holatAlmashtir(a.id, a.holat)}>
-                    <AdminBadge tone={a.holat === 'faol' ? 'success' : 'neutral'}>
-                      {a.holat === 'faol' ? 'Faol' : 'Qoralama'}
-                    </AdminBadge>
-                  </button>
-                  <button type="button" onClick={() => audioOchir(a.id)} className="text-rose-400 hover:underline">
-                    O‘chirish
-                  </button>
-                </div>
-              </div>
-            ))}
+              ))}
           </div>
         )}
       </AdminPanel>
+
+      <AudioTahrirVaOchirModal
+        tahrirAudio={tahrirAudio}
+        setTahrirAudio={setTahrirAudio}
+        ochirAudio={ochirAudio}
+        setOchirAudio={setOchirAudio}
+        amalJarayon={amalJarayon}
+        setAmalJarayon={setAmalJarayon}
+        yukla={yukla}
+        audioOchirTasdiqla={audioOchirTasdiqla}
+      />
     </div>
   )
 }

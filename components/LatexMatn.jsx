@@ -24,6 +24,8 @@ export default function LatexMatn({ matn = "", inline = true, className = "" }) 
           throwOnError: true,
           output: "html",
           trust: false,
+          maxExpand: 200,
+          maxSize: 50,
         }),
         zaxira: "",
       };

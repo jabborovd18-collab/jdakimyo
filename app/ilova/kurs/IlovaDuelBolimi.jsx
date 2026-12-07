@@ -2,10 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
-import BoyitilganMatn from '@/components/BoyitilganMatn'
 import Ikon from '@/components/Ikon'
+import KimyoIkon from '@/components/ilova/KimyoIkonlar'
 import { qachon } from '@/lib/sana'
 import { ilovaFetch } from '@/lib/ilova-fetch'
+import { IlovaDuelJangEkrani, IlovaDuelKutishEkrani, IlovaDuelNatijaEkrani } from './IlovaDuelJangEkrani'
 
 export default function IlovaDuelBolimi({
   joriyUserId,
@@ -21,6 +22,10 @@ export default function IlovaDuelBolimi({
   const [amalJarayonda, setAmalJarayonda] = useState(false)
   const [mahalliySoniya, setMahalliySoniya] = useState(45)
   const [aloqaSekin, setAloqaSekin] = useState(false)
+  const [taslimModal, setTaslimModal] = useState(false)
+  const [vositaOchiq, setVositaOchiq] = useState(false)
+  const kursIdRef = useRef(kursId)
+  kursIdRef.current = kursId
   const xpBerildiRef = useRef(new Set())
   const yuborilayotganIndeksRef = useRef(null)
   const tugashMsRef = useRef(Date.now() + 45000)
@@ -33,7 +38,7 @@ export default function IlovaDuelBolimi({
       const data = await res.json()
       if (res.ok && data.success) {
         setLobby(data)
-        if (!kursId && data.kurslar?.[0]?.id) {
+        if (!kursIdRef.current && data.kurslar?.[0]?.id) {
           setKursId(data.kurslar[0].id)
         }
         if (data.aktivDuel) {
@@ -48,7 +53,7 @@ export default function IlovaDuelBolimi({
     } finally {
       setYuklanmoqda(false)
     }
-  }, [kursId])
+  }, [])
 
   useEffect(() => {
     lobbyYukla()
@@ -57,7 +62,7 @@ export default function IlovaDuelBolimi({
   // Tashqaridan ?duel=XXXX havola bilan kelganda avtomatik qo'shilish
   useEffect(() => {
     if (!boshlangichDuelKod || yuklanmoqda) return
-    const kod = boshlangichDuelKod.replace(/\D/g, '')
+    const kod = boshlangichDuelKod.replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 6)
     if (onDuelKodIshlatildi) onDuelKodIshlatildi()
     if (kod.length >= 4) {
       kodBilanQoshil(kod)
@@ -132,7 +137,7 @@ export default function IlovaDuelBolimi({
       }
     }
 
-    const timer = setInterval(sinxronla, faolDuelHolat === 'kutmoqda' ? 1600 : 1300)
+    const timer = setInterval(sinxronla, faolDuelHolat === 'kutmoqda' ? 2500 : 2000)
     const onVisible = () => {
       if (!document.hidden) sinxronla()
     }
@@ -152,6 +157,20 @@ export default function IlovaDuelBolimi({
     }, 500)
     return () => clearInterval(t)
   }, [duel?.holat, duel?.joriyIndeks])
+
+  useEffect(() => {
+    if (!taslimModal || typeof document === 'undefined') return undefined
+    const oldOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    const onKey = (e) => {
+      if (e.key === 'Escape') setTaslimModal(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => {
+      document.body.style.overflow = oldOverflow
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [taslimModal])
 
   const duelBoshla = async (amal) => {
     setAmalJarayonda(true)
@@ -179,9 +198,9 @@ export default function IlovaDuelBolimi({
   }
 
   async function kodBilanQoshil(kodQiymat) {
-    const toza = String(kodQiymat ?? kiritKod).replace(/\D/g, '')
+    const toza = String(kodQiymat ?? kiritKod).replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 6)
     if (toza.length < 4) {
-      toast.error('4 xonali kodni kiriting')
+      toast.error('Duel kodini to‘liq kiriting (6 ta belgi)')
       return
     }
     setAmalJarayonda(true)
@@ -258,13 +277,13 @@ export default function IlovaDuelBolimi({
     }
   }
 
-  const duelBekor = async () => {
+  const duelBekor = async (tasdiqlangan = false) => {
     if (!duel) return
-    if (duel.holat === 'jarayonda') {
-      if (!window.confirm('Duelni tark etsangiz raqibingizga texnik g‘alaba yoziladi. Chiqasizmi?')) {
-        return
-      }
+    if (duel.holat === 'jarayonda' && !tasdiqlangan) {
+      setTaslimModal(true)
+      return
     }
+    setTaslimModal(false)
     try {
       const res = await ilovaFetch('/api/ilova/kurs/duel', {
         method: 'POST',
@@ -286,292 +305,37 @@ export default function IlovaDuelBolimi({
 
   // 1. KUTISH XONASI
   if (duel?.holat === 'kutmoqda') {
-    const ulashUrl =
-      typeof window !== 'undefined'
-        ? `${window.location.origin}/ilova/kurs?duel=${duel.kod}`
-        : `https://www.jdakimyo.uz/ilova/kurs?duel=${duel.kod}`
-    const tgShare = `https://t.me/share/url?url=${encodeURIComponent(ulashUrl)}&text=${encodeURIComponent(
-      `⚡ JDA Kimyo 1v1 Duelga chiq! Xona kodi: ${duel.kod}`,
-    )}`
-    const uzoqKutildi = (duel.kutishSoniya || 0) >= 25
-
-    return (
-      <div className="rounded-3xl border border-cyan-400/30 bg-gradient-to-br from-[#10193c] to-[#1d1136] p-5 text-center space-y-4">
-        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-cyan-500/20 text-cyan-300 animate-pulse">
-          <Ikon nom="chaqmoq" olcham={28} />
-        </div>
-        <div>
-          <h2 className="text-lg font-extrabold text-white">
-            {duel.turi === 'navbat' && !uzoqKutildi
-              ? 'Kursdosh qidirilmoqda...'
-              : 'Do‘stingizni duelga chaqiring!'}
-          </h2>
-          <p className="text-xs text-slate-300 mt-1">
-            {uzoqKutildi
-              ? 'Hozir navbatda bo‘sh kursdosh ko‘rinmadi — guruhga pastdagi kod yoki havolani yuboring!'
-              : `${duel.kursNomi} · 5 ta savol · har savolga 45s`}
-          </p>
-        </div>
-
-        <div className="rounded-2xl border border-white/15 bg-[#080d22] p-4 space-y-2">
-          <div className="text-[11px] text-slate-400 uppercase tracking-wider font-bold">
-            Duel xona kodi
-          </div>
-          <div className="font-mono text-3xl font-extrabold tracking-[0.28em] text-cyan-300">
-            {duel.kod}
-          </div>
-          <div className="flex gap-2 pt-1">
-            <button
-              type="button"
-              onClick={async () => {
-                try {
-                  await navigator.clipboard.writeText(ulashUrl)
-                  toast.success('Duel havolasi nusxalandi!')
-                } catch {}
-              }}
-              className="flex-1 rounded-xl border border-white/15 bg-white/10 py-2.5 text-xs font-bold text-white"
-            >
-              Havolani nusxalash
-            </button>
-            <a
-              href={tgShare}
-              target="_blank"
-              rel="noreferrer"
-              className="flex-1 rounded-xl bg-sky-500 py-2.5 text-xs font-bold text-slate-950 inline-flex items-center justify-center gap-1"
-            >
-              <Ikon nom="telegram" olcham={14} />
-              Telegramga ulashish
-            </a>
-          </div>
-        </div>
-
-        <button
-          type="button"
-          onClick={duelBekor}
-          className="text-xs font-bold text-rose-300 underline"
-        >
-          Kutishni bekor qilish
-        </button>
-      </div>
-    )
+    return <IlovaDuelKutishEkrani duel={duel} onBekor={() => duelBekor(false)} onToast={(m) => toast.success(m)} />
   }
 
   // 2. JONLI JANG EKRANI
   if (duel?.holat === 'jarayonda' && duel.joriySavol) {
-    const men = duel.menBirinchimi ? duel.birinchiUser : duel.ikkinchiUser
-    const raqib = duel.menBirinchimi ? duel.ikkinchiUser : duel.birinchiUser
-    const menBall = duel.menBirinchimi ? duel.birinchiBall : duel.ikkinchiBall
-    const raqibBall = duel.menBirinchimi ? duel.ikkinchiBall : duel.birinchiBall
-    const savol = duel.joriySavol
-
     return (
-      <div className="space-y-3.5">
-        {aloqaSekin && (
-          <div className="rounded-xl border border-amber-400/40 bg-amber-500/15 px-3 py-1.5 text-center text-[11px] font-semibold text-amber-200">
-            Internet sekinlashdi — qayta ulanmoqda...
-          </div>
-        )}
-        {/* VS hisob taxtasi */}
-        <div className="rounded-2xl border border-cyan-400/30 bg-[#0d142c] p-3 grid grid-cols-3 items-center gap-2">
-          <div className="min-w-0">
-            <div className="text-xs font-extrabold text-cyan-300 truncate">
-              {men?.fullName || men?.username || 'Siz'}
-            </div>
-            <div className="text-xl font-extrabold text-white">{menBall}</div>
-            <div className="text-[10px] text-slate-400">
-              {duel.meningJoriyJavobim ? 'Belgilandi ✓' : 'O‘ylamoqda...'}
-            </div>
-          </div>
-
-          <div className="text-center">
-            <div className="text-[10px] font-bold uppercase text-fuchsia-300">
-              {duel.joriyIndeks + 1} / {duel.savolSoni}
-            </div>
-            <div
-              className={`mt-0.5 inline-block rounded-xl px-3 py-1 font-mono text-base font-extrabold ${
-                mahalliySoniya <= 10
-                  ? 'bg-rose-500/25 text-rose-200 animate-pulse'
-                  : 'bg-white/10 text-white'
-              }`}
-            >
-              {mahalliySoniya}s
-            </div>
-          </div>
-
-          <div className="min-w-0 text-right">
-            <div className="text-xs font-extrabold text-fuchsia-300 truncate">
-              {raqib?.fullName || raqib?.username || 'Raqib'}
-            </div>
-            <div className="text-xl font-extrabold text-white">{raqibBall}</div>
-            <div className="text-[10px] text-amber-300 font-semibold inline-flex items-center justify-end gap-1">
-              {duel.raqibJavobBerdi ? (
-                <>
-                  <span>Javob berdi</span>
-                  <Ikon nom="chaqmoq" olcham={11} />
-                </>
-              ) : (
-                'O‘ylamoqda...'
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* Savol (duel savoli almashganda silliq GPU o'tish) */}
-        <div key={duel.joriyIndeks} className="jda-silliq-ekran space-y-3">
-          <div className="rounded-2xl border border-white/10 bg-[#0e1633] p-4 space-y-2.5">
-            {savol.mavzuNomi && (
-              <div className="text-[11px] font-semibold text-cyan-300">{savol.mavzuNomi}</div>
-            )}
-            <div className="text-[15px] text-white leading-relaxed">
-              <BoyitilganMatn matn={savol.matn} />
-            </div>
-            {savol.rasmUrl && (
-              <img
-                src={savol.rasmUrl}
-                alt="Savol rasmi"
-                className="mx-auto max-h-52 rounded-xl border border-white/10 object-contain"
-              />
-            )}
-          </div>
-
-          {/* Variantlar */}
-          <div className="space-y-2">
-            {savol.variantlar.map((v, vIdx) => {
-              const harf = String.fromCharCode(65 + vIdx)
-              const tanlangan = duel.meningJoriyJavobim === v.id
-              return (
-                <button
-                  key={v.id}
-                  type="button"
-                  disabled={Boolean(duel.meningJoriyJavobim)}
-                  onClick={() => javobYubor(v.id)}
-                  className={`jda-bosish w-full text-left rounded-2xl border p-3.5 min-h-[52px] flex items-start gap-3 ${
-                    tanlangan
-                      ? 'border-cyan-400 bg-cyan-500/20 text-white'
-                      : 'border-white/10 bg-[#0d142c] text-slate-200 disabled:opacity-60'
-                  }`}
-                >
-                  <span
-                    className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-xs font-bold ${
-                      tanlangan ? 'bg-cyan-400 text-slate-950' : 'bg-white/10 text-slate-300'
-                    }`}
-                  >
-                    {harf}
-                  </span>
-                  <div className="flex-1 min-w-0 text-sm leading-relaxed">
-                    <BoyitilganMatn matn={v.matn} />
-                  </div>
-                </button>
-              )
-            })}
-          </div>
-        </div>
-
-        {duel.meningJoriyJavobim && !duel.raqibJavobBerdi && (
-          <div className="text-center text-xs text-cyan-200 animate-pulse">
-            Javobingiz qabul qilindi — raqib javob berishi kutilmoqda...
-          </div>
-        )}
-
-        <div className="text-center pt-1">
-          <button type="button" onClick={duelBekor} className="text-[11px] text-slate-400 underline">
-            Dueldan chiqish (taslim bo‘lish)
-          </button>
-        </div>
-      </div>
+      <IlovaDuelJangEkrani
+        duel={duel}
+        aloqaSekin={aloqaSekin}
+        mahalliySoniya={mahalliySoniya}
+        vositaOchiq={vositaOchiq}
+        setVositaOchiq={setVositaOchiq}
+        taslimModal={taslimModal}
+        setTaslimModal={setTaslimModal}
+        javobYubor={javobYubor}
+        duelBekor={duelBekor}
+      />
     )
   }
 
   // 3. YAKUNLANGAN DUEL NATIJASI
   if (duel?.holat === 'yakunlandi') {
-    const menYutdim = duel.golibUserId === joriyUserId
-    const durang = !duel.golibUserId
-    const menBall = duel.menBirinchimi ? duel.birinchiBall : duel.ikkinchiBall
-    const raqibBall = duel.menBirinchimi ? duel.ikkinchiBall : duel.birinchiBall
-    const menSon = duel.menBirinchimi ? duel.birinchiSoniya : duel.ikkinchiSoniya
-    const raqibSon = duel.menBirinchimi ? duel.ikkinchiSoniya : duel.birinchiSoniya
-    const raqib = duel.menBirinchimi ? duel.ikkinchiUser : duel.birinchiUser
-
     return (
-      <div className="space-y-4">
-        <div
-          className={`rounded-3xl border p-5 text-center space-y-3 ${
-            menYutdim
-              ? 'border-emerald-400/40 bg-gradient-to-br from-emerald-950/60 to-[#0d142c]'
-              : durang
-                ? 'border-amber-400/40 bg-[#0d142c]'
-                : 'border-rose-400/40 bg-gradient-to-br from-rose-950/50 to-[#0d142c]'
-          }`}
-        >
-          <div className="inline-flex items-center justify-center gap-1.5 text-2xl font-extrabold text-white">
-            {menYutdim && <Ikon nom="chaqmoq" olcham={22} className="text-emerald-300" />}
-            <span>{menYutdim ? 'G‘ALABA!' : durang ? 'DURANG!' : 'MAG‘LUBIYAT'}</span>
-          </div>
-          <div className="text-3xl font-extrabold text-cyan-300">
-            {menBall} <span className="text-slate-400 text-lg">:</span> {raqibBall}
-          </div>
-          <div className="text-xs text-slate-300">
-            Siz: {menSon}s · {raqib?.fullName || raqib?.username || 'Raqib'}: {raqibSon}s
-          </div>
-          {menYutdim && (
-            <div>
-              {duel.berilganXp > 0 ? (
-                <span className="inline-block rounded-full bg-emerald-500/25 px-3.5 py-1 text-xs font-extrabold text-emerald-200">
-                  +{duel.berilganXp} XP qo‘shildi!
-                </span>
-              ) : (
-                <span className="text-[11px] text-amber-200">
-                  Kunlik duel XP limiti (3 ta) yoki bu raqibdan bugungi limit to‘lgan — g‘alaba tarixga yozildi!
-                </span>
-              )}
-            </div>
-          )}
-          <button
-            type="button"
-            onClick={() => {
-              setDuel(null)
-              lobbyYukla()
-            }}
-            className="w-full rounded-xl bg-gradient-to-r from-cyan-500 to-fuchsia-500 py-3 text-xs font-extrabold text-white"
-          >
-            Yana duel o‘ynash
-          </button>
-        </div>
-
-        {/* Tahlil */}
-        {duel.tahlil?.length > 0 && (
-          <div className="space-y-2.5">
-            <div className="text-xs font-bold text-slate-300">Savollar tahlili</div>
-            {duel.tahlil.map((t) => {
-              const meningTanlov = duel.menBirinchimi ? t.birinchiTanlov : t.ikkinchiTanlov
-              const togri = meningTanlov === t.togriId
-              return (
-                <div
-                  key={t.tartib}
-                  className={`rounded-2xl border p-3.5 space-y-2 text-xs ${
-                    togri ? 'border-emerald-500/30 bg-emerald-500/5' : 'border-rose-500/30 bg-rose-500/5'
-                  }`}
-                >
-                  <div className="flex justify-between font-bold">
-                    <span className="text-slate-300">{t.tartib}-savol</span>
-                    <span className={togri ? 'text-emerald-300' : 'text-rose-300'}>
-                      {togri ? 'To‘g‘ri ✓' : 'Xato ✗'}
-                    </span>
-                  </div>
-                  <div className="text-white text-sm">
-                    <BoyitilganMatn matn={t.matn} />
-                  </div>
-                  {t.izoh && (
-                    <div className="rounded-xl bg-white/5 px-3 py-2 text-cyan-100">
-                      <BoyitilganMatn matn={t.izoh} />
-                    </div>
-                  )}
-                </div>
-              )
-            })}
-          </div>
-        )}
-      </div>
+      <IlovaDuelNatijaEkrani
+        duel={duel}
+        joriyUserId={joriyUserId}
+        onQaytaOynash={() => {
+          setDuel(null)
+          lobbyYukla()
+        }}
+      />
     )
   }
 
@@ -579,53 +343,79 @@ export default function IlovaDuelBolimi({
   const kurslar = lobby?.kurslar || []
   const stat = lobby?.statistika || { bugungiXpSoni: 0, kunlikLimit: 3, jamiGalaba: 0 }
 
+  const limitFoiz =
+    stat.kunlikLimit > 0 ? Math.min(100, Math.round((stat.bugungiXpSoni / stat.kunlikLimit) * 100)) : 0
+
   return (
     <div className="space-y-4">
-      <div className="rounded-3xl border border-fuchsia-400/30 bg-gradient-to-br from-[#13193e] via-[#171138] to-[#241038] p-5 space-y-4">
-        <div className="flex items-start justify-between gap-2">
+      {/* 3D Shisha Arena Hero Kartasi */}
+      <section className="jda-oq-qolsin jda-shisha-hero rounded-[28px] p-5 space-y-4">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-14 -left-14 h-40 w-60 rotate-12 rounded-full bg-white/[0.08] blur-2xl"
+        />
+        <img
+          src="/ilova/kurs/rasmlar/organika-benzol.png"
+          alt=""
+          aria-hidden="true"
+          className="pointer-events-none absolute right-2 top-16 h-24 w-24 object-contain opacity-80 drop-shadow-[0_12px_24px_rgba(99,102,241,0.45)]"
+        />
+
+        <div className="relative z-10 flex items-start justify-between gap-3">
           <div>
-            <div className="inline-flex items-center gap-1 rounded-full bg-fuchsia-500/20 px-2.5 py-0.5 text-[10px] font-extrabold text-fuchsia-200">
-              <Ikon nom="chaqmoq" olcham={12} />
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-cyan-400/35 bg-cyan-500/20 px-3 py-0.5 text-[11px] font-extrabold text-cyan-200 shadow-inner">
+              <KimyoIkon nom="duel" olcham={13} />
               JONLI 1v1 BELLASHUV
             </div>
-            <h2 className="text-xl font-extrabold text-white mt-1.5">Kimyo Dueli</h2>
+            <h2 className="text-xl font-black text-white mt-2">Kimyo Dueli</h2>
             <p className="text-xs text-slate-300 mt-0.5">
-              5 ta savol · har savolga 45s · g‘olibga <strong>+15 XP</strong>
+              5 ta savol · har savolga 45s · g‘olibga <strong className="text-emerald-300">+15 XP</strong>
             </p>
           </div>
-          <div className="text-right shrink-0 rounded-2xl bg-black/30 px-3 py-2">
-            <div className="text-sm font-extrabold text-amber-300">{stat.jamiGalaba}</div>
-            <div className="text-[10px] text-slate-400">G‘alaba</div>
+          <div className="jda-plita shrink-0 rounded-2xl border-amber-400/35 px-3.5 py-2 text-center">
+            <div className="flex items-center justify-center gap-1 text-base font-black text-amber-300">
+              <Ikon nom="kubok" olcham={15} />
+              {stat.jamiGalaba}
+            </div>
+            <div className="text-[11px] font-semibold text-slate-300">G‘alaba</div>
           </div>
         </div>
 
-        <div className="flex items-center justify-between rounded-2xl bg-black/25 px-3.5 py-2 text-xs">
-          <span className="text-slate-300">Bugungi XP mukofot limiti</span>
-          <span className="font-bold text-cyan-300">
-            {stat.bugungiXpSoni} / {stat.kunlikLimit} (+15 XP dan)
-          </span>
+        <div className="relative z-10 jda-plita rounded-2xl px-3.5 py-2.5 space-y-1.5 text-xs">
+          <div className="flex items-center justify-between">
+            <span className="text-slate-300">Bugungi XP mukofot limiti</span>
+            <span className="font-extrabold text-emerald-300">
+              {stat.bugungiXpSoni} / {stat.kunlikLimit} (+15 XP dan)
+            </span>
+          </div>
+          <div className="h-1.5 w-full rounded-full bg-white/15 overflow-hidden">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-cyan-400 transition-all"
+              style={{ width: `${limitFoiz}%` }}
+            />
+          </div>
         </div>
 
         {kurslar.length > 1 && (
           <select
             value={kursId}
             onChange={(e) => setKursId(e.target.value)}
-            className="w-full rounded-xl border border-white/15 bg-[#080d22] px-3 py-2.5 text-[16px] text-white outline-none"
+            className="relative z-10 w-full min-h-[44px] rounded-2xl border border-white/15 bg-black/35 px-3.5 py-2.5 text-[16px] sm:text-xs font-bold text-white outline-none"
           >
             {kurslar.map((k) => (
-              <option key={k.id} value={k.id}>
+              <option key={k.id} value={k.id} className="bg-slate-900">
                 {k.nomi}
               </option>
             ))}
           </select>
         )}
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <div className="relative z-10 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <button
             type="button"
             disabled={amalJarayonda || yuklanmoqda}
             onClick={() => duelBoshla('navbat')}
-            className="inline-flex items-center justify-center gap-1.5 rounded-2xl bg-gradient-to-r from-cyan-500 to-fuchsia-500 py-3.5 px-4 text-xs font-extrabold text-white shadow-lg active:scale-[0.98] disabled:opacity-50"
+            className="jda-bosish min-h-[48px] inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 py-3 px-4 text-xs font-extrabold text-white shadow-lg disabled:opacity-50"
           >
             <Ikon nom="chaqmoq" olcham={15} />
             Tasodifiy kursdosh izlash
@@ -634,48 +424,49 @@ export default function IlovaDuelBolimi({
             type="button"
             disabled={amalJarayonda || yuklanmoqda}
             onClick={() => duelBoshla('yaratish')}
-            className="rounded-2xl border border-cyan-400/35 bg-cyan-500/15 py-3.5 px-4 text-xs font-extrabold text-cyan-100 active:scale-[0.98] disabled:opacity-50"
+            className="jda-bosish min-h-[48px] inline-flex items-center justify-center gap-2 rounded-2xl border border-cyan-400/35 bg-cyan-500/15 py-3 px-4 text-xs font-extrabold text-cyan-100 disabled:opacity-50"
           >
+            <Ikon nom="ulashish" olcham={15} />
             Do‘st uchun kod yaratish
           </button>
         </div>
-      </div>
+      </section>
 
-      {/* Kod orqali qo'shilish */}
       <form
         onSubmit={(e) => {
           e.preventDefault()
           kodBilanQoshil(kiritKod)
         }}
-        className="rounded-2xl border border-white/10 bg-[#0d142c] p-4 space-y-2.5"
+        className="jda-glass rounded-[24px] p-4 space-y-2.5"
       >
-        <label className="block text-xs font-bold text-slate-300">
-          Do‘stingiz yuborgan 4 xonali kod bilan kirish
+        <label className="block text-xs font-extrabold text-slate-300">
+          Do‘stingiz yuborgan 6 belgili duel kodi bilan kirish
         </label>
         <div className="flex gap-2">
           <input
             type="text"
-            inputMode="numeric"
             maxLength={6}
             value={kiritKod}
-            onChange={(e) => setKiritKod(e.target.value.replace(/\D/g, ''))}
-            placeholder="4829"
-            className="flex-1 rounded-xl border border-white/15 bg-[#080d22] px-3.5 py-2.5 font-mono text-[16px] font-bold tracking-widest text-cyan-300 outline-none focus:border-cyan-400"
+            onChange={(e) => setKiritKod(e.target.value.replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 6))}
+            placeholder="A7K9M2"
+            className="flex-1 min-h-[46px] rounded-2xl border border-[var(--ilova-border)] bg-[var(--ilova-bg)] px-4 py-2 font-mono text-[16px] font-black uppercase tracking-widest text-cyan-300 outline-none focus:border-emerald-400"
           />
           <button
             type="submit"
             disabled={amalJarayonda}
-            className="rounded-xl bg-white/15 hover:bg-white/20 px-4 py-2.5 text-xs font-extrabold text-white"
+            className="jda-bosish jda-oq-qolsin min-h-[46px] rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 px-5 py-2.5 text-xs font-extrabold text-white shadow"
           >
             Qo‘shilish
           </button>
         </div>
       </form>
 
-      {/* Oxirgi duellar tarixi */}
       {lobby?.tarix?.length > 0 && (
-        <div className="rounded-2xl border border-white/10 bg-[#0d142c] p-4 space-y-2.5">
-          <div className="text-xs font-bold text-slate-300">Oxirgi duellarim</div>
+        <div className="rounded-[24px] border border-[var(--ilova-border)] bg-[var(--ilova-surface)] p-4 space-y-2.5">
+          <div className="flex items-center gap-2 text-xs font-extrabold text-white">
+            <Ikon nom="kubok" olcham={14} className="text-emerald-400" />
+            Oxirgi duellarim
+          </div>
           <div className="space-y-2">
             {lobby.tarix.map((d) => {
               const men1 = d.birinchiUser?.id === joriyUserId
@@ -687,7 +478,7 @@ export default function IlovaDuelBolimi({
               return (
                 <div
                   key={d.id}
-                  className="rounded-xl bg-white/[0.04] px-3 py-2 flex items-center justify-between gap-2 text-xs"
+                  className="rounded-2xl border border-[var(--ilova-border)] bg-[var(--ilova-surface-2)] px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs"
                 >
                   <div className="min-w-0">
                     <div className="font-bold text-white truncate">
@@ -695,17 +486,23 @@ export default function IlovaDuelBolimi({
                     </div>
                     <div className="text-[11px] text-slate-400">{qachon(d.yakunlanganAt)}</div>
                   </div>
-                  <div className="text-right shrink-0">
-                    <div
-                      className={`font-extrabold ${
-                        yutdim ? 'text-emerald-300' : durang ? 'text-amber-300' : 'text-rose-300'
+                  <div className="text-right shrink-0 flex items-center gap-2">
+                    {d.berilganXp > 0 && (
+                      <span className="rounded-full bg-cyan-500/15 px-2 py-0.5 text-[11px] font-bold text-cyan-300">
+                        +{d.berilganXp} XP
+                      </span>
+                    )}
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 font-extrabold ${
+                        yutdim
+                          ? 'bg-emerald-500/20 text-emerald-300'
+                          : durang
+                            ? 'bg-amber-500/20 text-amber-300'
+                            : 'bg-rose-500/20 text-rose-300'
                       }`}
                     >
                       {mBall} : {rBall} {yutdim ? '✓' : ''}
-                    </div>
-                    {d.berilganXp > 0 && (
-                      <div className="text-[10px] font-bold text-cyan-300">+{d.berilganXp} XP</div>
-                    )}
+                    </span>
                   </div>
                 </div>
               )

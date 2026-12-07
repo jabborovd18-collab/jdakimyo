@@ -4,10 +4,9 @@
 // - Kursdagi ochiq testlardan 5 ta savol, har savolga 45 soniya
 // - Ball teng kelsa kamroq soniya sarflagan yutadi
 // - G'olibga +15 XP (kuniga max 3 ta g'alabadan XP + bir xil raqibdan kuniga 1 marta XP)
-import { NextResponse } from 'next/server'
+import { NextResponse, after } from 'next/server'
 import { randomInt } from 'node:crypto'
-import { getServerSession } from 'next-auth'
-import { authOptions } from '@/app/api/auth/[...nextauth]/route'
+import { ilovaSessiyaOl } from '@/lib/ilova-sessiya'
 import { prisma } from '@/lib/prisma'
 import { isAdminRole } from '@/lib/roles'
 import { trackActivity } from '@/lib/streak'
@@ -21,10 +20,24 @@ import {
   duelXpBerilsinmi,
   testHolatiniHisobla,
 } from '@/lib/ilova-kurs'
-import { kursAzolikHolati } from '@/lib/ilova-kurs-reyting'
+import { kursAzolikHolati, kursZanjiriniYukle } from '@/lib/ilova-kurs-reyting'
 import { testDarsRaqaminiAjrat, testUchunMajburiyVideolar } from '@/lib/ilova-video'
+import { duelRaqibKirdiBildir } from '@/lib/ilova-bildirishnoma'
+import { tezlikOshdimiDb } from '@/lib/tezlik-cheklov'
+
+function fonBajar(fn) {
+  try {
+    after(() => fn().catch(() => {}))
+  } catch {
+    Promise.resolve().then(fn).catch(() => {})
+  }
+}
+
+const DUEL_KOD_ALIFBO = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 
 export const dynamic = 'force-dynamic'
+
+const DUEL_KOD_TEZLIK = [{ soni: 15, oynaMs: 60_000, xabar: 'Juda ko‘p xona qidirildi — biroz kuting.' }]
 
 const USER_DUEL_SELECT = {
   id: true,
@@ -36,15 +49,19 @@ const USER_DUEL_SELECT = {
 
 async function noyobDuelKodi() {
   for (let i = 0; i < 15; i += 1) {
-    const kod = String(randomInt(1000, 10000))
+    let kod = ''
+    for (let j = 0; j < 6; j += 1) {
+      kod += DUEL_KOD_ALIFBO[randomInt(0, DUEL_KOD_ALIFBO.length)]
+    }
     const bor = await prisma.kursDuel.findUnique({ where: { kod }, select: { id: true } })
     if (!bor) return kod
   }
-  return String(Date.now()).slice(-6)
+  return `D${Date.now().toString(36).toUpperCase().slice(-5)}`
 }
 
-async function ochiqKursSavollariniOl(kursId, userId = null, adminmi = false, sinovDarsChegarasi = null) {
-  const [testlar, videolar, korishlar] = await Promise.all([
+async function ochiqKursSavollariniOl(kursId, userId = null, adminmi = false, sinovDarsChegarasi = null, kursObj = null) {
+  const zanjirKerak = !adminmi && Boolean(userId) && Boolean(kursObj?.id)
+  const [testlar, videolar, korishlar, bankSavollar, zanjir] = await Promise.all([
     prisma.kursMavzuTest.findMany({
       where: { kursId, holat: 'faol' },
       select: {
@@ -54,10 +71,12 @@ async function ochiqKursSavollariniOl(kursId, userId = null, adminmi = false, si
         nomi: true,
         mavzuNomi: true,
         tartib: true,
+        darsRaqam: true,
         holat: true,
         boshlanishVaqti: true,
         tugashVaqti: true,
         majburiyVideoId: true,
+        savolBankDanSoni: true,
         savollar: true,
       },
     }),
@@ -82,19 +101,46 @@ async function ochiqKursSavollariniOl(kursId, userId = null, adminmi = false, si
           select: { videoId: true },
         })
       : Promise.resolve([]),
+    prisma.kursSavolBank.findMany({
+      where: { kursId, faol: true },
+      orderBy: { createdAt: 'asc' },
+    }),
+    zanjirKerak
+      ? kursZanjiriniYukle({ kurs: kursObj, userId, sinovDarsChegarasi, adminmi: false })
+      : Promise.resolve([]),
   ])
 
+  const bankByDars = new Map()
+  for (const b of bankSavollar) {
+    if (!bankByDars.has(b.darsRaqam)) bankByDars.set(b.darsRaqam, [])
+    bankByDars.get(b.darsRaqam).push(b)
+  }
+
   const tugaganSet = new Set(korishlar.map((k) => k.videoId))
-  const ochiqlar = testlar.filter((t) => {
-    if (!testHolatiniHisobla(t).ochiq) return false
-    if (adminmi) return true
-    if (sinovDarsChegarasi != null) {
-      const darsR = testDarsRaqaminiAjrat(t)
-      if (darsR != null && darsR > Number(sinovDarsChegarasi)) return false
-    }
-    const kerakli = testUchunMajburiyVideolar(t, videolar)
-    return kerakli.every((v) => tugaganSet.has(v.id))
-  })
+  const ochiqlar = testlar
+    .filter((t) => {
+      if (!testHolatiniHisobla(t).ochiq) return false
+      if (adminmi) return true
+      const darsR = Number.isInteger(t.darsRaqam) ? t.darsRaqam : testDarsRaqaminiAjrat(t)
+      if (sinovDarsChegarasi != null && darsR != null && darsR > Number(sinovDarsChegarasi)) {
+        return false
+      }
+      if (Array.isArray(zanjir) && zanjir.length > 0) {
+        const dars = zanjir.find((d) => Array.isArray(d.testlar) && d.testlar.some((dt) => dt.id === t.id))
+        if (dars && (!dars.ochiq || (dars.bosqich1 && !dars.bosqich1.tugadi))) return false
+      }
+      const kerakli = testUchunMajburiyVideolar(t, videolar)
+      return kerakli.every((v) => tugaganSet.has(v.id))
+    })
+    .map((t) => {
+      const r = (Number.isInteger(t.darsRaqam) ? t.darsRaqam : testDarsRaqaminiAjrat(t)) || 0
+      const bank = bankByDars.get(r) || []
+      const asosiy = Array.isArray(t.savollar) ? t.savollar : []
+      return {
+        ...t,
+        savollar: t.savolBankDanSoni > 0 && bank.length > 0 ? bank : asosiy.length > 0 ? asosiy : bank,
+      }
+    })
   return duelSavollariniTanla(ochiqlar, DUEL_SAVOL_SONI)
 }
 
@@ -104,16 +150,73 @@ async function sinovDuelXonasiRuxsatlimi(savollar = [], sinovDarsChegarasi = nul
   if (testIds.length === 0) return true
   const testlar = await prisma.kursMavzuTest.findMany({
     where: { id: { in: testIds } },
-    select: { id: true, slug: true, nomi: true, tartib: true },
+    select: { id: true, slug: true, nomi: true, tartib: true, darsRaqam: true },
   })
   const chegara = Number(sinovDarsChegarasi)
   return testlar.every((t) => {
-    const darsR = testDarsRaqaminiAjrat(t)
+    const darsR = Number.isInteger(t.darsRaqam) ? t.darsRaqam : testDarsRaqaminiAjrat(t)
     return darsR == null || darsR <= chegara
   })
 }
 
-function mijozDuelHolati(duel, joriyUserId) {
+async function ikkinchiOyinchiSavolRuxsatlimi({
+  savollar = [],
+  kurs,
+  userId,
+  sinovDarsChegarasi = null,
+  adminmi = false,
+}) {
+  if (adminmi) return true
+  const sinovOk = await sinovDuelXonasiRuxsatlimi(savollar, sinovDarsChegarasi)
+  if (!sinovOk) return false
+
+  const testIds = [...new Set((Array.isArray(savollar) ? savollar : []).map((s) => s?.sourceTestId || s?.testId).filter(Boolean))]
+  if (testIds.length === 0 || !kurs?.id) return true
+
+  const [testlar, videolar, korishlar, zanjir] = await Promise.all([
+    prisma.kursMavzuTest.findMany({
+      where: { id: { in: testIds } },
+      select: { id: true, kursId: true, slug: true, nomi: true, tartib: true, darsRaqam: true, majburiyVideoId: true },
+    }),
+    prisma.kursVideo.findMany({
+      where: { kursId: kurs.id, holat: 'faol' },
+      select: {
+        id: true,
+        kursId: true,
+        darsRaqam: true,
+        bolim: true,
+        nomi: true,
+        holat: true,
+        manbaTuri: true,
+        r2Kalit: true,
+        driveFileId: true,
+      },
+    }),
+    prisma.kursVideoKorish.findMany({
+      where: { userId },
+      select: { videoId: true, tugallandi: true },
+    }),
+    kursZanjiriniYukle({ kurs, userId, sinovDarsChegarasi, adminmi: false }),
+  ])
+
+  const tugaganVids = new Set(korishlar.filter((k) => k.tugallandi).map((k) => k.videoId))
+  for (const t of testlar) {
+    const dars = zanjir.find((d) => Array.isArray(d.testlar) && d.testlar.some((dt) => dt.id === t.id))
+    if (dars && (!dars.ochiq || (dars.bosqich1 && !dars.bosqich1.tugadi))) return false
+    const maj = testUchunMajburiyVideolar(t, videolar)
+    if (maj.some((v) => !tugaganVids.has(v.id))) return false
+  }
+  return true
+}
+
+function tahlilSavolOchilsinmi(savol, ochiqKalitTestIds = null) {
+  if (!ochiqKalitTestIds) return true
+  const srcId = savol?.sourceTestId || savol?.testId
+  return Boolean(srcId && ochiqKalitTestIds.has(srcId))
+}
+
+function mijozDuelHolati(duel, joriyUserId, ochiqKalitTestIds = null) {
+  if (!duel) return null
   const savollar = Array.isArray(duel.savollar) ? duel.savollar : []
   const menBirinchimi = duel.birinchiUserId === joriyUserId
   const bJavob = duel.birinchiJavoblar && typeof duel.birinchiJavoblar === 'object' ? duel.birinchiJavoblar : {}
@@ -163,7 +266,7 @@ function mijozDuelHolati(duel, joriyUserId) {
       duel.holat === 'jarayonda' && joriySavolXom
         ? {
             indeks: duel.joriyIndeks,
-            id: joriySavolXom.id,
+            id: `dq_${duel.joriyIndeks + 1}`,
             mavzuNomi: joriySavolXom.mavzuNomi,
             matn: joriySavolXom.matn,
             rasmUrl: joriySavolXom.rasmUrl,
@@ -172,20 +275,62 @@ function mijozDuelHolati(duel, joriyUserId) {
         : null,
     tahlil:
       duel.holat === 'yakunlandi'
-        ? savollar.map((s, idx) => ({
-            tartib: idx + 1,
-            matn: s.matn,
-            variantlar: s.variantlar,
-            togriId: s.togriId,
-            izoh: s.izoh,
-            birinchiTanlov: bJavob[String(idx)]?.varId || null,
-            ikkinchiTanlov: iJavob[String(idx)]?.varId || null,
-          }))
+        ? savollar.map((s, idx) => {
+            const kalitOchiq = tahlilSavolOchilsinmi(s, ochiqKalitTestIds)
+            return {
+              tartib: idx + 1,
+              matn: s.matn,
+              variantlar: s.variantlar,
+              togriId: kalitOchiq ? s.togriId : null,
+              izoh: kalitOchiq ? s.izoh : null,
+              kalitYopiq: !kalitOchiq,
+              birinchiTanlov: bJavob[String(idx)]?.varId || null,
+              ikkinchiTanlov: iJavob[String(idx)]?.varId || null,
+            }
+          })
         : null,
   }
 }
 
-async function duelniYakunlaAtomik(duelId, majburiyGolibId = null) {
+async function foydalanuvchiDuelKalitOchiqlari(userId, duel, adminmi = false) {
+  if (!duel || duel.holat !== 'yakunlandi') return null
+  if (adminmi || !duel.kurs?.ketmaKet) return null
+  const savollar = Array.isArray(duel.savollar) ? duel.savollar : []
+  const testIds = [...new Set(savollar.map((s) => s?.sourceTestId || s?.testId).filter(Boolean))]
+  if (testIds.length === 0) return new Set()
+
+  const urinishlar = await prisma.kursMavzuUrinish.findMany({
+    where: { userId, testId: { in: testIds }, holat: 'yakunlandi' },
+    select: { testId: true, foiz: true, yakunlanganVaqt: true, boshlanganVaqt: true },
+  })
+  const otishFoiz = Math.max(50, Number(duel.kurs?.otishFoiz) || 80)
+  const kerakli = Math.max(1, Number(duel.kurs?.quizKetmaKetSoni) || 3)
+
+  const byTest = new Map()
+  for (const u of urinishlar) {
+    if (!byTest.has(u.testId)) byTest.set(u.testId, [])
+    byTest.get(u.testId).push(u)
+  }
+
+  const ochiq = new Set()
+  for (const [tId, list] of byTest.entries()) {
+    list.sort((a, b) => new Date(a.yakunlanganVaqt || a.boshlanganVaqt) - new Date(b.yakunlanganVaqt || b.boshlanganVaqt))
+    let seriya = 0
+    let maxSeriya = 0
+    for (const r of list) {
+      if ((Number(r.foiz) || 0) >= otishFoiz) {
+        seriya += 1
+        if (seriya > maxSeriya) maxSeriya = seriya
+      } else {
+        seriya = 0
+      }
+    }
+    if (maxSeriya >= kerakli) ochiq.add(tId)
+  }
+  return ochiq
+}
+
+async function duelniYakunlaAtomik(duelId, majburiyGolibId = null, { xpBerilmasin = false } = {}) {
   let mukofotOlganId = null
   let mukofotXp = 0
 
@@ -218,7 +363,10 @@ async function duelniYakunlaAtomik(duelId, majburiyGolibId = null) {
     }
 
     let berilganXp = 0
-    if (golibUserId) {
+    if (golibUserId && !xpBerilmasin) {
+      if (typeof tx.$queryRaw === 'function') {
+        await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${golibUserId} FOR UPDATE`
+      }
       const golibUser = golibUserId === d.birinchiUserId ? d.birinchiUser : d.ikkinchiUser
       const golibBall = golibUserId === d.birinchiUserId ? d.birinchiBall : d.ikkinchiBall
       const adminmi = isAdminRole(golibUser?.role)
@@ -273,73 +421,89 @@ async function duelniYakunlaAtomik(duelId, majburiyGolibId = null) {
 }
 
 async function duelVaqtniSiljit(duelId) {
-  let duel = await prisma.kursDuel.findUnique({ where: { id: duelId } })
-  if (!duel) return null
-
-  const hozirMs = Date.now()
-  if (duel.holat === 'kutmoqda' && hozirMs - new Date(duel.createdAt).getTime() > 10 * 60 * 1000) {
-    await prisma.kursDuel.updateMany({
-      where: { id: duel.id, holat: 'kutmoqda' },
-      data: { holat: 'bekor' },
-    })
-  } else if (duel.holat === 'jarayonda' && duel.savolBoshlandiAt) {
-    // Agar ikkala o'quvchi ham chiqib ketgan bo'lsa, o'tib ketgan barcha 45s oynalarni bir yo'la siljitamiz
-    for (let qadam = 0; qadam < duel.savolSoni; qadam += 1) {
-      if (!duel || duel.holat !== 'jarayonda' || !duel.savolBoshlandiAt) break
-      const boshMs = new Date(duel.savolBoshlandiAt).getTime()
-      const muddatMs = boshMs + duel.harSavolSoniya * 1000
-      if (Date.now() < muddatMs) break
-
-      const idxKey = String(duel.joriyIndeks)
-      const bJavob = { ...(duel.birinchiJavoblar || {}) }
-      const iJavob = { ...(duel.ikkinchiJavoblar || {}) }
-      let bSon = duel.birinchiSoniya || 0
-      let iSon = duel.ikkinchiSoniya || 0
-
-      if (!bJavob[idxKey]) {
-        bJavob[idxKey] = { varId: null, togri: false, soniya: duel.harSavolSoniya }
-        bSon += duel.harSavolSoniya
+  await prisma.$transaction(
+    async (tx) => {
+      if (typeof tx.$queryRaw === 'function') {
+        await tx.$queryRaw`SELECT "id" FROM "KursDuel" WHERE "id" = ${duelId} FOR UPDATE`
       }
-      if (!iJavob[idxKey]) {
-        iJavob[idxKey] = { varId: null, togri: false, soniya: duel.harSavolSoniya }
-        iSon += duel.harSavolSoniya
-      }
+      let duel = await tx.kursDuel.findUnique({ where: { id: duelId } })
+      if (!duel) return
 
-      if (duel.joriyIndeks + 1 >= duel.savolSoni) {
-        await prisma.kursDuel.updateMany({
-          where: { id: duel.id, holat: 'jarayonda', joriyIndeks: duel.joriyIndeks },
-          data: {
-            birinchiJavoblar: bJavob,
-            ikkinchiJavoblar: iJavob,
-            birinchiSoniya: bSon,
-            ikkinchiSoniya: iSon,
-          },
+      const hozirMs = Date.now()
+      if (duel.holat === 'kutmoqda' && hozirMs - new Date(duel.createdAt).getTime() > 10 * 60 * 1000) {
+        await tx.kursDuel.updateMany({
+          where: { id: duel.id, holat: 'kutmoqda' },
+          data: { holat: 'bekor' },
         })
-        await duelniYakunlaAtomik(duel.id)
-        break
-      }
+      } else if (duel.holat === 'jarayonda' && duel.savolBoshlandiAt) {
+        for (let qadam = 0; qadam < duel.savolSoni; qadam += 1) {
+          if (!duel || duel.holat !== 'jarayonda' || !duel.savolBoshlandiAt) break
+          const boshMs = new Date(duel.savolBoshlandiAt).getTime()
+          const muddatMs = boshMs + duel.harSavolSoniya * 1000
+          if (Date.now() < muddatMs) break
 
-      const keyingiBoshAt = new Date(muddatMs)
-      const otdi = await prisma.kursDuel.updateMany({
-        where: { id: duel.id, holat: 'jarayonda', joriyIndeks: duel.joriyIndeks },
-        data: {
-          birinchiJavoblar: bJavob,
-          ikkinchiJavoblar: iJavob,
-          birinchiSoniya: bSon,
-          ikkinchiSoniya: iSon,
-          joriyIndeks: duel.joriyIndeks + 1,
-          savolBoshlandiAt: keyingiBoshAt,
-        },
-      })
-      if (otdi.count !== 1) break
-      duel = await prisma.kursDuel.findUnique({ where: { id: duelId } })
-    }
+          const idxKey = String(duel.joriyIndeks)
+          const bJavob = { ...(duel.birinchiJavoblar || {}) }
+          const iJavob = { ...(duel.ikkinchiJavoblar || {}) }
+          let bSon = duel.birinchiSoniya || 0
+          let iSon = duel.ikkinchiSoniya || 0
+
+          if (!bJavob[idxKey]) {
+            bJavob[idxKey] = { varId: null, togri: false, soniya: duel.harSavolSoniya }
+            bSon += duel.harSavolSoniya
+          }
+          if (!iJavob[idxKey]) {
+            iJavob[idxKey] = { varId: null, togri: false, soniya: duel.harSavolSoniya }
+            iSon += duel.harSavolSoniya
+          }
+
+          if (duel.joriyIndeks + 1 >= duel.savolSoni) {
+            await tx.kursDuel.updateMany({
+              where: { id: duel.id, holat: 'jarayonda', joriyIndeks: duel.joriyIndeks },
+              data: {
+                birinchiJavoblar: bJavob,
+                ikkinchiJavoblar: iJavob,
+                birinchiSoniya: bSon,
+                ikkinchiSoniya: iSon,
+              },
+            })
+            break
+          }
+
+          const keyingiBoshAt = new Date(muddatMs)
+          const otdi = await tx.kursDuel.updateMany({
+            where: { id: duel.id, holat: 'jarayonda', joriyIndeks: duel.joriyIndeks },
+            data: {
+              birinchiJavoblar: bJavob,
+              ikkinchiJavoblar: iJavob,
+              birinchiSoniya: bSon,
+              ikkinchiSoniya: iSon,
+              joriyIndeks: duel.joriyIndeks + 1,
+              savolBoshlandiAt: keyingiBoshAt,
+            },
+          })
+          if (otdi.count !== 1) break
+          duel = await tx.kursDuel.findUnique({ where: { id: duelId } })
+        }
+      }
+    },
+    { maxWait: 10000, timeout: 15000 },
+  )
+
+  const joriy = await prisma.kursDuel.findUnique({ where: { id: duelId }, select: { id: true, holat: true, savolSoni: true, joriyIndeks: true, savolBoshlandiAt: true, harSavolSoniya: true } })
+  if (
+    joriy?.holat === 'jarayonda' &&
+    joriy.joriyIndeks + 1 >= joriy.savolSoni &&
+    joriy.savolBoshlandiAt &&
+    Date.now() >= new Date(joriy.savolBoshlandiAt).getTime() + joriy.harSavolSoniya * 1000
+  ) {
+    await duelniYakunlaAtomik(duelId)
   }
 
   return prisma.kursDuel.findUnique({
     where: { id: duelId },
     include: {
-      kurs: { select: { id: true, nomi: true } },
+      kurs: { select: { id: true, nomi: true, ketmaKet: true, otishFoiz: true, quizKetmaKetSoni: true } },
       birinchiUser: { select: USER_DUEL_SELECT },
       ikkinchiUser: { select: USER_DUEL_SELECT },
     },
@@ -348,43 +512,54 @@ async function duelVaqtniSiljit(duelId) {
 
 export async function GET(request) {
   try {
-    const session = await getServerSession(authOptions)
+    const session = await ilovaSessiyaOl(request)
     if (!session?.user?.id) {
       return NextResponse.json({ error: 'Avval tizimga kiring' }, { status: 401, headers: ILOVA_ROBOTS_SARLAVHA })
     }
 
     const userId = session.user.id
-    const [dbUser, azolik] = await Promise.all([
-      prisma.user.findUnique({ where: { id: userId }, select: { isBanned: true } }),
-      kursAzolikHolati(userId, session.user.role),
-    ])
+    const dbUser = await prisma.user.findUnique({ where: { id: userId }, select: { role: true, isBanned: true } })
     if (!dbUser || dbUser.isBanned) {
       return NextResponse.json({ error: 'Kirish cheklangan' }, { status: 403, headers: ILOVA_ROBOTS_SARLAVHA })
     }
+    const azolik = await kursAzolikHolati(userId, dbUser.role || session.user.role)
     if (!azolik.kirishRuxsati) {
       return NextResponse.json({ error: 'Kurs a’zoligi yo‘q' }, { status: 403, headers: ILOVA_ROBOTS_SARLAVHA })
     }
 
     const url = new URL(request.url)
     const id = url.searchParams.get('id')?.trim() || ''
-    const kod = url.searchParams.get('kod')?.trim() || ''
+    const kod = url.searchParams.get('kod')?.trim().toUpperCase() || ''
 
     if (id || kod) {
+      if (kod && !azolik.adminmi) {
+        const chek = await tezlikOshdimiDb(`duel-kod:${userId}`, DUEL_KOD_TEZLIK, prisma)
+        if (chek) {
+          return NextResponse.json({ error: chek }, { status: 429, headers: ILOVA_ROBOTS_SARLAVHA })
+        }
+      }
       const top = id
-        ? await prisma.kursDuel.findUnique({ where: { id }, select: { id: true, birinchiUserId: true, ikkinchiUserId: true, holat: true } })
-        : await prisma.kursDuel.findUnique({ where: { kod }, select: { id: true, birinchiUserId: true, ikkinchiUserId: true, holat: true } })
+        ? await prisma.kursDuel.findUnique({ where: { id }, select: { id: true, kursId: true, birinchiUserId: true, ikkinchiUserId: true, holat: true } })
+        : await prisma.kursDuel.findUnique({ where: { kod }, select: { id: true, kursId: true, birinchiUserId: true, ikkinchiUserId: true, holat: true } })
 
       if (!top) {
         return NextResponse.json({ error: 'Duel xonasi topilmadi' }, { status: 404, headers: ILOVA_ROBOTS_SARLAVHA })
       }
       const ishtirokchi = top.birinchiUserId === userId || top.ikkinchiUserId === userId
+      const allowedKursIds = azolik.biriktirilganKurslar
+        .filter((k) => k.manba !== 'kurs_azo')
+        .map((k) => k.id)
+      if (!azolik.adminmi && !ishtirokchi && !allowedKursIds.includes(top.kursId)) {
+        return NextResponse.json({ error: 'Bu duel xonasining kursiga obunangiz yo‘q' }, { status: 403, headers: ILOVA_ROBOTS_SARLAVHA })
+      }
       if (!ishtirokchi && top.holat !== 'kutmoqda') {
         return NextResponse.json({ error: 'Bu duel boshqa o‘quvchilar o‘rtasida' }, { status: 403, headers: ILOVA_ROBOTS_SARLAVHA })
       }
 
       const toliq = await duelVaqtniSiljit(top.id)
+      const ochiqKalitlar = await foydalanuvchiDuelKalitOchiqlari(userId, toliq, azolik.adminmi)
       return NextResponse.json(
-        { success: true, duel: mijozDuelHolati(toliq, userId) },
+        { success: true, duel: mijozDuelHolati(toliq, userId, ochiqKalitlar) },
         { headers: ILOVA_ROBOTS_SARLAVHA },
       )
     }
@@ -394,9 +569,11 @@ export async function GET(request) {
     const [faolDuel, oxirgiDuellar, bugungiXpSoni, jamiGalaba] = await Promise.all([
       prisma.kursDuel.findFirst({
         where: {
-          holat: { in: ['kutmoqda', 'jarayonda'] },
-          OR: [{ birinchiUserId: userId }, { ikkinchiUserId: userId }],
-          createdAt: { gte: new Date(Date.now() - 10 * 60 * 1000) },
+          OR: [
+            { holat: 'kutmoqda', createdAt: { gte: new Date(Date.now() - 10 * 60 * 1000) } },
+            { holat: 'jarayonda', boshlanganAt: { gte: new Date(Date.now() - 10 * 60 * 1000) } },
+          ],
+          AND: [{ OR: [{ birinchiUserId: userId }, { ikkinchiUserId: userId }] }],
         },
         orderBy: { createdAt: 'desc' },
         select: { id: true },
@@ -464,19 +641,17 @@ export async function GET(request) {
 
 export async function POST(request) {
   try {
-    const session = await getServerSession(authOptions)
+    const session = await ilovaSessiyaOl(request)
     if (!session?.user?.id) {
       return NextResponse.json({ error: 'Avval tizimga kiring' }, { status: 401, headers: ILOVA_ROBOTS_SARLAVHA })
     }
 
     const userId = session.user.id
-    const [dbUser, azolik] = await Promise.all([
-      prisma.user.findUnique({ where: { id: userId }, select: { isBanned: true } }),
-      kursAzolikHolati(userId, session.user.role),
-    ])
+    const dbUser = await prisma.user.findUnique({ where: { id: userId }, select: { role: true, isBanned: true } })
     if (!dbUser || dbUser.isBanned) {
       return NextResponse.json({ error: 'Kirish cheklangan' }, { status: 403, headers: ILOVA_ROBOTS_SARLAVHA })
     }
+    const azolik = await kursAzolikHolati(userId, dbUser.role || session.user.role)
     if (!azolik.kirishRuxsati) {
       return NextResponse.json({ error: 'Kurs a’zoligi yo‘q' }, { status: 403, headers: ILOVA_ROBOTS_SARLAVHA })
     }
@@ -492,7 +667,7 @@ export async function POST(request) {
         where: {
           holat: 'jarayonda',
           OR: [{ birinchiUserId: userId }, { ikkinchiUserId: userId }],
-          createdAt: { gte: new Date(Date.now() - 10 * 60 * 1000) },
+          boshlanganAt: { gte: new Date(Date.now() - 10 * 60 * 1000) },
         },
         select: { id: true },
       })
@@ -530,11 +705,20 @@ export async function POST(request) {
           },
           orderBy: { createdAt: 'asc' },
           take: 5,
-          select: { id: true, savollar: true },
+          select: { id: true, kod: true, birinchiUserId: true, savollar: true },
         })
         let nomzod = null
         for (const n of nomzodlar) {
-          if (azolik.adminmi || (await sinovDuelXonasiRuxsatlimi(n.savollar, ruxsatKurs?.sinovDarsChegarasi))) {
+          if (
+            azolik.adminmi ||
+            (await ikkinchiOyinchiSavolRuxsatlimi({
+              savollar: n.savollar,
+              kurs: ruxsatKurs,
+              userId,
+              sinovDarsChegarasi: ruxsatKurs?.sinovDarsChegarasi ?? null,
+              adminmi: false,
+            }))
+          ) {
             nomzod = n
             break
           }
@@ -553,6 +737,14 @@ export async function POST(request) {
           })
           if (ulandi.count === 1) {
             const toliq = await duelVaqtniSiljit(nomzod.id)
+            fonBajar(() =>
+              duelRaqibKirdiBildir({
+                duelId: nomzod.id,
+                kod: nomzod.kod,
+                birinchiUserId: nomzod.birinchiUserId,
+                raqibUser: toliq?.ikkinchiUser || session.user,
+              }),
+            )
             return NextResponse.json(
               { success: true, duel: mijozDuelHolati(toliq, userId) },
               { headers: ILOVA_ROBOTS_SARLAVHA },
@@ -566,6 +758,7 @@ export async function POST(request) {
         userId,
         azolik.adminmi,
         azolik.adminmi ? null : ruxsatKurs?.sinovDarsChegarasi ?? null,
+        ruxsatKurs || null,
       )
       if (savollar.length < DUEL_SAVOL_SONI) {
         return NextResponse.json(
@@ -574,19 +767,27 @@ export async function POST(request) {
         )
       }
 
-      const kod = await noyobDuelKodi()
-      const yangi = await prisma.kursDuel.create({
-        data: {
-          kod,
-          kursId,
-          turi: amal === 'navbat' ? 'navbat' : 'kod',
-          holat: 'kutmoqda',
-          birinchiUserId: userId,
-          savollar,
-          savolSoni: savollar.length,
-          harSavolSoniya: DUEL_SAVOL_SONIYA,
-        },
-      })
+      let yangi = null
+      for (let ur = 0; ur < 5 && !yangi; ur += 1) {
+        const kod = await noyobDuelKodi()
+        try {
+          yangi = await prisma.kursDuel.create({
+            data: {
+              kod,
+              kursId,
+              turi: amal === 'navbat' ? 'navbat' : 'kod',
+              holat: 'kutmoqda',
+              birinchiUserId: userId,
+              savollar,
+              savolSoni: savollar.length,
+              harSavolSoniya: DUEL_SAVOL_SONIYA,
+            },
+          })
+        } catch (err) {
+          if (err?.code === 'P2002' && ur < 4) continue
+          throw err
+        }
+      }
 
       const toliq = await duelVaqtniSiljit(yangi.id)
       return NextResponse.json(
@@ -596,11 +797,17 @@ export async function POST(request) {
     }
 
     if (amal === 'qoshilish') {
+      if (!azolik.adminmi) {
+        const chek = await tezlikOshdimiDb(`duel-kod:${userId}`, DUEL_KOD_TEZLIK, prisma)
+        if (chek) {
+          return NextResponse.json({ error: chek }, { status: 429, headers: ILOVA_ROBOTS_SARLAVHA })
+        }
+      }
       const joriyJarayon = await prisma.kursDuel.findFirst({
         where: {
           holat: 'jarayonda',
           OR: [{ birinchiUserId: userId }, { ikkinchiUserId: userId }],
-          createdAt: { gte: new Date(Date.now() - 10 * 60 * 1000) },
+          boshlanganAt: { gte: new Date(Date.now() - 10 * 60 * 1000) },
         },
         select: { id: true },
       })
@@ -614,9 +821,12 @@ export async function POST(request) {
         }
       }
 
-      const kod = String(tana?.kod || '').replace(/\D/g, '').trim()
+      const kod = String(tana?.kod || '')
+        .replace(/[^a-zA-Z0-9]/g, '')
+        .toUpperCase()
+        .trim()
       if (kod.length < 4) {
-        return NextResponse.json({ error: '4 xonali duel kodini kiriting' }, { status: 400, headers: ILOVA_ROBOTS_SARLAVHA })
+        return NextResponse.json({ error: '6 belgili duel kodini kiriting' }, { status: 400, headers: ILOVA_ROBOTS_SARLAVHA })
       }
 
       const xona = await prisma.kursDuel.findUnique({ where: { kod } })
@@ -633,16 +843,25 @@ export async function POST(request) {
           { headers: ILOVA_ROBOTS_SARLAVHA },
         )
       }
-      const joinKurs = azolik.biriktirilganKurslar.find((k) => k.id === xona.kursId)
+      const joinKurs = azolik.biriktirilganKurslar.find((k) => k.id === xona.kursId && k.manba !== 'kurs_azo')
       if (!azolik.adminmi && !joinKurs) {
         return NextResponse.json(
           { error: 'Bu duel siz a’zo bo‘lmagan kurs uchun ochilgan.' },
           { status: 403, headers: ILOVA_ROBOTS_SARLAVHA },
         )
       }
-      if (!azolik.adminmi && !(await sinovDuelXonasiRuxsatlimi(xona.savollar, joinKurs?.sinovDarsChegarasi))) {
+      if (
+        !azolik.adminmi &&
+        !(await ikkinchiOyinchiSavolRuxsatlimi({
+          savollar: xona.savollar,
+          kurs: joinKurs,
+          userId,
+          sinovDarsChegarasi: joinKurs?.sinovDarsChegarasi ?? null,
+          adminmi: false,
+        }))
+      ) {
         return NextResponse.json(
-          { error: `Bu dueldagi savollar 3 kunlik sinov chegarasidan (1–${joinKurs?.sinovDarsChegarasi}-dars) tashqarida.` },
+          { error: 'Bu dueldagi savollar hali sizda ochilmagan dars yoki videosi ko‘rilmagan testga tegishli.' },
           { status: 403, headers: ILOVA_ROBOTS_SARLAVHA },
         )
       }
@@ -662,6 +881,14 @@ export async function POST(request) {
       }
 
       const toliq = await duelVaqtniSiljit(xona.id)
+      fonBajar(() =>
+        duelRaqibKirdiBildir({
+          duelId: xona.id,
+          kod: xona.kod,
+          birinchiUserId: xona.birinchiUserId,
+          raqibUser: toliq?.ikkinchiUser || session.user,
+        }),
+      )
       return NextResponse.json(
         { success: true, duel: mijozDuelHolati(toliq, userId) },
         { headers: ILOVA_ROBOTS_SARLAVHA },
@@ -711,9 +938,14 @@ export async function POST(request) {
           }
 
           const boshMs = d0.savolBoshlandiAt ? new Date(d0.savolBoshlandiAt).getTime() : Date.now()
+          const ruxsatSoniya = d0.harSavolSoniya || DUEL_SAVOL_SONIYA
+          if (Date.now() > boshMs + ruxsatSoniya * 1000 + 2000) {
+            xatoJavob = { error: 'Bu savol uchun ajratilgan vaqt tugagan.', status: 409 }
+            return
+          }
           const soniya =
             Math.round(
-              Math.min(d0.harSavolSoniya, Math.max(0.2, (Date.now() - boshMs) / 1000)) * 10,
+              Math.min(ruxsatSoniya, Math.max(0.2, (Date.now() - boshMs) / 1000)) * 10,
             ) / 10
           const togri = varId === joriySavol.togriId
 
@@ -764,8 +996,9 @@ export async function POST(request) {
       }
 
       const yakunHolat = await duelVaqtniSiljit(duelId)
+      const ochiqKalitlar = await foydalanuvchiDuelKalitOchiqlari(userId, yakunHolat, azolik.adminmi)
       return NextResponse.json(
-        { success: true, duel: mijozDuelHolati(yakunHolat, userId) },
+        { success: true, duel: mijozDuelHolati(yakunHolat, userId, ochiqKalitlar) },
         { headers: ILOVA_ROBOTS_SARLAVHA },
       )
     }
@@ -777,15 +1010,20 @@ export async function POST(request) {
         return NextResponse.json({ error: 'Topilmadi' }, { status: 404, headers: ILOVA_ROBOTS_SARLAVHA })
       }
       if (d.holat === 'kutmoqda' && d.birinchiUserId === userId) {
-        await prisma.kursDuel.update({ where: { id: d.id }, data: { holat: 'bekor' } })
+        await prisma.kursDuel.updateMany({
+          where: { id: d.id, holat: 'kutmoqda', birinchiUserId: userId },
+          data: { holat: 'bekor' },
+        })
         return NextResponse.json({ success: true }, { headers: ILOVA_ROBOTS_SARLAVHA })
       }
       if (d.holat === 'jarayonda' && (d.birinchiUserId === userId || d.ikkinchiUserId === userId)) {
         const raqibId = d.birinchiUserId === userId ? d.ikkinchiUserId : d.birinchiUserId
-        await duelniYakunlaAtomik(d.id, raqibId)
+        // Taslim bo'lishda XP berilmaydi (sinov akkauntlari bilan XP farm qilishning oldini olish)
+        await duelniYakunlaAtomik(d.id, raqibId, { xpBerilmasin: true })
         const yangi = await duelVaqtniSiljit(d.id)
+        const ochiqKalitlar = await foydalanuvchiDuelKalitOchiqlari(userId, yangi, azolik.adminmi)
         return NextResponse.json(
-          { success: true, duel: mijozDuelHolati(yangi, userId) },
+          { success: true, duel: mijozDuelHolati(yangi, userId, ochiqKalitlar) },
           { headers: ILOVA_ROBOTS_SARLAVHA },
         )
       }

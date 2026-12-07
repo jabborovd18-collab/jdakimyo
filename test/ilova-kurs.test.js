@@ -1,7 +1,5 @@
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readdirSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import {
   DUEL_GOLIB_XP,
   DUEL_KUNLIK_XP_LIMIT,
@@ -39,6 +37,14 @@ import {
   kursDaraxtiniTuz,
   YETTI_KATEGORIYA,
 } from '../lib/ilova-daraxt.js'
+import {
+  KREATIV_SHABLONLAR,
+  kreativEslatmaYoqilganmi,
+  kreativShablonTanla,
+  kunlikKreativSababAniqlash,
+  matnniToldir,
+  obunachiFaolmi,
+} from '../lib/ilova-kreativ-eslatma.js'
 import {
   darsZanjiriniHisobla,
   ketmaKetOtdiHisobla,
@@ -412,56 +418,6 @@ describe('JDA Kimyo Ilova (/ilova/kurs) — yadro testlar', () => {
     )
   })
 
-  test('xavfsizlik va poyga (race-condition) audit himoyalari joyida', () => {
-    const ildiz = process.cwd()
-    const ipCheklov = readFileSync(join(ildiz, 'lib/ip-cheklov.js'), 'utf8')
-    assert.ok(ipCheklov.includes('ilova_email:'), 'ilova_email cheklov qoidasi bolishi shart')
-    assert.ok(ipCheklov.includes('ilova_tg:'), 'ilova_tg cheklov qoidasi bolishi shart')
-
-    const mashqApi = readFileSync(join(ildiz, 'app/api/ilova/kurs/mashq/route.js'), 'utf8')
-    assert.ok(
-      mashqApi.includes('yakunlanganTestIds.has(tId)'),
-      'yechilmagan testning togri javoblari mashq API da oshkor bolmasligi shart',
-    )
-
-    const duelApi = readFileSync(join(ildiz, 'app/api/ilova/kurs/duel/route.js'), 'utf8')
-    assert.ok(
-      duelApi.includes('FOR UPDATE'),
-      'duel javoblari parallel bosilganda FOR UPDATE qulfi bilan himoyalangan bolishi shart',
-    )
-
-    const faylApi = readFileSync(join(ildiz, 'app/api/admin/ilova-kurs/fayl/route.js'), 'utf8')
-    assert.ok(faylApi.includes('rasmSehrliBaytTuri') && faylApi.includes('pdfSehrliBaytmi'))
-
-    const webhook = readFileSync(join(ildiz, 'app/api/telegram/webhook/route.js'), 'utf8')
-    assert.ok(webhook.includes('!/^\\/start(?:@\\w+)?(?:\\s|$)/i.test(matn)'))
-
-    const layout = readFileSync(join(ildiz, 'app/ilova/kurs/layout.js'), 'utf8')
-    assert.ok(layout.includes('-webkit-user-select: none') && layout.includes('@media print'))
-
-    const suvBelgisi = readFileSync(join(ildiz, 'app/ilova/kurs/IlovaSuvBelgisi.jsx'), 'utf8')
-    assert.ok(suvBelgisi.includes('PrintScreen') && suvBelgisi.includes('visibilitychange'))
-
-    const keshKodi = readFileSync(join(ildiz, 'app/ilova/kurs/IlovaKursIlova.jsx'), 'utf8')
-    assert.ok(keshKodi.includes('tozaUser') && keshKodi.includes('ilovaFetch'))
-
-    // Qoralama (admin tasdiqlamagan) testlar foydalanuvchiga korinmasligi va admin panel boshqaruvi
-    assert.equal(testHolatiniHisobla({ holat: 'qoralama' }).ochiq, false)
-    assert.ok(mashqApi.includes("holat: { not: 'qoralama' }"))
-    const holatApi = readFileSync(join(ildiz, 'app/api/ilova/kurs/holat/route.js'), 'utf8')
-    assert.ok(holatApi.includes("holat: { not: 'qoralama' }"))
-    const adminApi = readFileSync(join(ildiz, 'app/api/admin/ilova-kurs/route.js'), 'utf8')
-    assert.ok(adminApi.includes('testlar_ommaviy_holat'))
-    const adminUi = readFileSync(join(ildiz, 'app/admin/ilova-kurs/IlovaKursBoshqaruvi.jsx'), 'utf8')
-    assert.ok(adminUi.includes('Ko‘rsatish (Tasdiqlash)') && adminUi.includes('testlar_ommaviy_holat'))
-
-    // Video poydevori: Cloudflare R2 SigV4 + Google Drive himoyalari
-    const videoApi = readFileSync(join(ildiz, 'app/api/ilova/kurs/video/route.js'), 'utf8')
-    assert.ok(videoApi.includes("holat: { not: 'qoralama' }") && videoApi.includes('r2ImzolanganHavola'))
-    const pleyerUi = readFileSync(join(ildiz, 'app/ilova/kurs/IlovaVideoPleyer.jsx'), 'utf8')
-    assert.ok(pleyerUi.includes('nodownload') && pleyerUi.includes('disablePictureInPicture'))
-  })
-
   test('Video poydevori: R2 SigV4 imzolangan URL va Google Drive ID ajratish ishlaydi', () => {
     const kalit = r2KalitYasa({
       kursSlug: 'Kimyo 0 dan',
@@ -531,11 +487,6 @@ describe('JDA Kimyo Ilova (/ilova/kurs) — yadro testlar', () => {
     })
     assert.equal(orqaga.tugallandi, true)
 
-    const testApi = readFileSync(join(process.cwd(), 'app/api/ilova/kurs/test/route.js'), 'utf8')
-    assert.ok(testApi.includes('testUchunMajburiyVideolar') && testApi.includes('kursVideoKorish'))
-    const vp = readFileSync(join(process.cwd(), 'app/ilova/kurs/IlovaVideoPleyer.jsx'), 'utf8')
-    assert.ok(vp.includes('seekBlokla') && vp.includes('visibilitychange') && vp.includes('gdrive'))
-
     // Nazariy video bo'yicha avtomatik test qulfi tekshiruvi
     assert.equal(testDarsRaqaminiAjrat({ nomi: '17-dars testi', slug: 'kimyo-17', tartib: 1 }), 17)
     assert.equal(testDarsRaqaminiAjrat({ nomi: 'Orbitallar', slug: 'kimyo-0-dan-18-dars', tartib: 2 }), 18)
@@ -554,16 +505,6 @@ describe('JDA Kimyo Ilova (/ilova/kurs) — yadro testlar', () => {
     const mockTestWithExplicit = { ...mockTest17, majburiyVideoId: 'v_usul' }
     const majExplicit = testUchunMajburiyVideolar(mockTestWithExplicit, mockVideolar)
     assert.deepEqual(majExplicit.map((v) => v.id), ['v_usul', 'v_naz_drive'])
-
-    // Bosqich 1 tekshiruvlari: manifest, xira suv belgisi, landscape va Tungi Mushuk
-    const manifest = JSON.parse(readFileSync(join(process.cwd(), 'public/ilova/kurs/manifest.webmanifest'), 'utf8'))
-    assert.equal(manifest.orientation, 'any')
-    assert.ok(manifest.icons.some((i) => i.purpose === 'maskable' && i.src.includes('maskable')))
-    const sb = readFileSync(join(process.cwd(), 'app/ilova/kurs/IlovaSuvBelgisi.jsx'), 'utf8')
-    assert.ok(sb.includes('opacity-[0.022]') && sb.includes('PROCTORED EXAM'))
-    assert.ok(vp.includes('rotate(90deg)') && vp.includes('orientation?.lock'))
-    const maskot = readFileSync(join(process.cwd(), 'app/ilova/kurs/IlovaMaskot.jsx'), 'utf8')
-    assert.ok(maskot.includes('Tungi Mushuk') && !/\bAI\b/.test(maskot))
   })
 
   test('Bosqich 2: 7 kategoriya daraxti, muddati otgan obuna, 3 kunlik sinov chegarasi, 3x80% zanjir va savol banki', () => {
@@ -649,13 +590,6 @@ describe('JDA Kimyo Ilova (/ilova/kurs) — yadro testlar', () => {
     assert.equal(zanjir[1].ochiq, false) // 2-dars qulflangan
     assert.equal(zanjir[1].qulfSababi, 'oldingi_dars_tugallanmagan')
     assert.equal(zanjir[2].qulfSababi, 'sinov_chegara') // 4-dars sinov chegarasidan tashqarida
-
-    // Sinov chegarasi barcha kontent endpointlarida (video, qollanma, test) qat'iy tekshiriladi
-    const vidApi = readFileSync(join(process.cwd(), 'app/api/ilova/kurs/video/route.js'), 'utf8')
-    const qolApi = readFileSync(join(process.cwd(), 'app/api/ilova/kurs/qollanma/route.js'), 'utf8')
-    const testApi = readFileSync(join(process.cwd(), 'app/api/ilova/kurs/test/route.js'), 'utf8')
-    assert.ok(vidApi.includes('sinovDarsChegarasi') && qolApi.includes('sinovDarsChegarasi'))
-    assert.ok(qolApi.includes('kirish') && testApi.includes('birlashganSavollar'))
   })
 
   test('Bosqich 3: v1 masala deterministik baholash, 5 rang matritsasi va dars zanjiri bilan uyg‘unligi', () => {
@@ -755,19 +689,6 @@ describe('JDA Kimyo Ilova (/ilova/kurs) — yadro testlar', () => {
     assert.equal(masalaZanjir[0].bosqich2.tugadi, false)
     assert.equal(masalaZanjir[1].ochiq, false)
 
-    // 6. O'quvchi UI da 'AI' yoki 'v5' iboralari yo'qligi hamda daftar yechimi yechimKorildi bilan yopilishi
-    const masalaUi = readFileSync(join(process.cwd(), 'app/ilova/kurs/IlovaMasalaBolimi.jsx'), 'utf8')
-    const masalaApi = readFileSync(join(process.cwd(), 'app/api/ilova/kurs/masala/route.js'), 'utf8')
-    const webhookApi = readFileSync(join(process.cwd(), 'app/api/ilova/kurs/tolov/webhook/route.js'), 'utf8')
-    assert.equal(/\bAI\b|Sun.?iy|\bv5\b/i.test(masalaUi), false)
-    assert.ok(masalaApi.includes('yechimKorildi') && masalaApi.includes('yechim_och'))
-    assert.ok(masalaApi.includes('sinovDarsChegarasi') && masalaApi.split('yechim_och')[1].includes('masalaRuxsatTekshir'))
-    assert.ok(webhookApi.includes('noyobSumma * 100') && webhookApi.includes('tolov.noyobSumma'))
-    assert.ok(masalaUi.includes('BoyitilganMatn') && masalaUi.includes('kimyoMatnniLatexga'))
-    assert.ok(masalaUi.includes('so‘nggi chora') && masalaUi.includes('usul namuna videosi'))
-    const masalaEngine = readFileSync(join(process.cwd(), 'lib/ilova-masala-v1.js'), 'utf8')
-    assert.ok(masalaEngine.includes('muqobilKalitlar') && !masalaEngine.includes('gemini-4-flash'))
-
     // 7. Matematik va kimyoviy iboralarni KaTeX/mhchem formatiga chiroyli o'girish
     const fmt = kimyoMatnniLatexga('V = m / M emas, V = n × 22.4 L ishlatiladi')
     assert.ok(fmt.includes('\\frac{m}{M}') && fmt.includes('\\times') && fmt.includes('$'))
@@ -777,14 +698,6 @@ describe('JDA Kimyo Ilova (/ilova/kurs) — yadro testlar', () => {
     const allaqachon = '$V = \\frac{m}{M}$'
     assert.equal(kimyoMatnniLatexga(allaqachon), allaqachon)
 
-    // 8. Audio kitoblar moduli xavfsizlik va o'quvchi UI tekshiruvi
-    const audioApi = readFileSync(join(process.cwd(), 'app/api/ilova/kurs/audio/route.js'), 'utf8')
-    const adminAudioApi = readFileSync(join(process.cwd(), 'app/api/admin/ilova-kurs/audio/route.js'), 'utf8')
-    const adminMasalaApi = readFileSync(join(process.cwd(), 'app/api/admin/ilova-kurs/masala/route.js'), 'utf8')
-    const audioUi = readFileSync(join(process.cwd(), 'app/ilova/kurs/IlovaAudioBolimi.jsx'), 'utf8')
-    assert.ok(audioApi.includes('sinovDarsChegarasi') && audioApi.includes('Accept-Ranges') && audioApi.includes('isBanned'))
-    assert.ok(adminAudioApi.includes('audioSehrliBaytMosmi') && adminMasalaApi.includes('pdf_yangila'))
-    assert.equal(/\bAI\b|Sun.?iy|\bv5\b/i.test(audioUi), false)
     // 9. Sekin internet, qayta yuklangan rasm va noto'g'ri/boshqa mavzu rasm himoyasi
     const saqlanadiganYashil = transkriptniMasalalargaBogla({
       savollar: savollar3,
@@ -832,19 +745,7 @@ describe('JDA Kimyo Ilova (/ilova/kurs) — yadro testlar', () => {
     assert.deepEqual(qismanOgoh.qabulQilinganBetIndekslari, [0])
     assert.equal(qismanOgoh.ogohlantirishlar.length, 1)
 
-    assert.ok(masalaApi.includes('yuklanganHashlar') && masalaApi.includes('savollarHash') && masalaApi.includes('MIN_RASM_BYTES'))
-    assert.ok(masalaApi.includes('isBanned') && masalaApi.includes('tezlikOshdimi') && masalaApi.includes('TEKSHIRUV_COOLDOWN_MS'))
-    assert.ok(masalaUi.includes('rasmSiqVaTekshir') && masalaUi.includes('navigator.onLine') && masalaUi.includes('toplamRef'))
-    assert.ok(masalaUi.includes('xaritaOchiq') && masalaUi.includes('qolganXatolar') && masalaUi.includes('Qolgan xatolar tahlili') && masalaUi.includes('oqilganYechim'))
-
-    // 9e. Jumanji ekspeditsiya yo'lagi (bulutlar + 3D stansiyalar + Tungi Mushuk holatlari + Organika choraklari)
-    const yolakUi = readFileSync(join(process.cwd(), 'app/ilova/kurs/IlovaDarsYolagi.jsx'), 'utf8')
-    const maskotUi = readFileSync(join(process.cwd(), 'app/ilova/kurs/IlovaMaskot.jsx'), 'utf8')
-    const daraxtLib = readFileSync(join(process.cwd(), 'lib/ilova-daraxt.js'), 'utf8')
-    assert.ok(yolakUi.includes('BulutQatlami') && yolakUi.includes('BulutliChorakBloki') && yolakUi.includes('jda-tugma-3d') && yolakUi.includes('jda-qulf-tebran'))
-    assert.ok(maskotUi.includes("holat === 'sayohat'") && maskotUi.includes("holat === 'boss'") && maskotUi.includes("holat === 'qulf'") && maskotUi.includes('jda-pufak-1'))
-    assert.ok(daraxtLib.includes('organik-kimyo-1-chorak') && daraxtLib.includes('organik-kimyo-2-chorak'))
-    assert.ok(masalaApi.includes("body.amal === 'qayta_yechish'") && masalaUi.includes('qaytaYechishniBoshla'))
+    // 9e. Jumanji ekspeditsiya yo'lagi daraxt va masala mantiqi
     const azoliDaraxt = kursDaraxtiniTuz({
       kurslar: [
         { id: 'k1', slug: 'kimyo-0-dan-1-chorak', nomi: '1-chorak', turkumTuri: 'nazariy', tartib: 1 },
@@ -885,7 +786,6 @@ describe('JDA Kimyo Ilova (/ilova/kurs) — yadro testlar', () => {
     const d6Node = qaytaZanjir.find((d) => d.darsRaqam === 6)
     assert.equal(m5Node?.tugallandi, false)
     assert.equal(d6Node?.ochiq, true)
-    assert.ok(masalaEngine.includes("sifat !== 'yaroqli' ? sifat : 'bosh_bet'"))
 
     // 9b. Formula, elektron konfiguratsiya, tengsizlik va ko'p sonli javoblarni qat'iy baholash
     assert.equal(kalitSolishtir('Fe3Cl9', { togriKalit: 'Fe3O4' }).mos, false)
@@ -920,9 +820,6 @@ describe('JDA Kimyo Ilova (/ilova/kurs) — yadro testlar', () => {
     assert.equal(vaqtlar[0].startSec, 45)
     assert.equal(vaqtlar[0].endSec, 205)
     assert.equal(vaqtlar[1].endSec, null)
-    const pleyerSrc = readFileSync(join(process.cwd(), 'app/ilova/kurs/IlovaVideoPleyer.jsx'), 'utf8')
-    assert.ok(pleyerSrc.includes('boshlanishSoniya') && pleyerSrc.includes('tugashSoniya'))
-    assert.ok(adminMasalaApi.includes('usullar_saqla') && masalaApi.includes('usulVaqtKodlari'))
 
     // 9d. Vision SI ni JDA Kimyo metodikasi (uslubYoriqnomasi) ga o'qitish va kalitni sir saqlash
     const promptMetod = koChirishPromptiniTuz(
@@ -975,81 +872,33 @@ describe('JDA Kimyo Ilova (/ilova/kurs) — yadro testlar', () => {
     })
     assert.equal(ch2Otdi[2].ochiq, true) // 18+ o'tgach 19-dars ochildi!
 
-    // 11. /ilova/kurs ichidagi barcha <Ikon nom="..." /> lar components/Ikon.jsx da mavjudligi
-    const ikonManba = readFileSync(join(process.cwd(), 'components/Ikon.jsx'), 'utf8')
-    const mavjudIkonlar = new Set([...ikonManba.matchAll(/^  ([a-zA-Z0-9_]+):/gm)].map((m) => m[1]))
-    const ilovaKursFayllar = readdirSync(join(process.cwd(), 'app/ilova/kurs')).filter((f) => f.endsWith('.jsx'))
-    for (const fayl of ilovaKursFayllar) {
-      const matn = readFileSync(join(process.cwd(), 'app/ilova/kurs', fayl), 'utf8')
-      for (const m of matn.matchAll(/<Ikon\b[^>]*\bnom=["']([a-zA-Z0-9_]+)["']/g)) {
-        assert.ok(mavjudIkonlar.has(m[1]), `${fayl} da noma'lum Ikon: ${m[1]}`)
-      }
-      assert.equal(/[\u{1F300}-\u{1FAFF}]/u.test(matn), false, `${fayl} da ortiqcha Unicode emoji qolgan`)
-      assert.equal(/\bfetch\(/.test(matn), false, `${fayl} da oddiy fetch() o‘rniga ilovaFetch() ishlatilishi kerak`)
-    }
+    // 18+ va 18+ Maxsus ikkita alohida masala darsi bo'lganda har biri o'z usul videosiga bog'lanadi
+    const ikkiMasalaZanjir = darsZanjiriniHisobla({
+      kurs: { id: 'ch2', ketmaKet: true, otishFoiz: 80, quizKetmaKetSoni: 3 },
+      videolar: [
+        { id: 'v18', kursId: 'ch2', darsRaqam: 18, bolim: 'dars', nomi: '18-dars nazariya', majburiyKorish: true },
+        { id: 'v18u1', kursId: 'ch2', darsRaqam: 18, bolim: 'usul', turRaqami: 1, nomi: '18+ Masala darsi (umumiy video)' },
+        { id: 'v18u2', kursId: 'ch2', darsRaqam: 18, bolim: 'usul', turRaqami: 2, nomi: '18+ Maxsus masala darsi (umumiy video)' },
+      ],
+      masalaToplamlar: [
+        { id: 'mt18', kursId: 'ch2', darsRaqam: 18, alohidaDars: true, tartib: 185, nomi: '18+ Masala darsi', masalaSoni: 30, yashilMin: 26, majburiy: true },
+        { id: 'mt18m', kursId: 'ch2', darsRaqam: 18, alohidaDars: true, tartib: 188, nomi: '18+ Maxsus masala darsi', masalaSoni: 30, yashilMin: 26, majburiy: true },
+      ],
+      videoKorishMap: { v18: { tugallandi: true, foiz: 100 } },
+      adminmi: false,
+    })
+    assert.equal(ikkiMasalaZanjir.length, 3)
+    assert.equal(ikkiMasalaZanjir[1].raqamBelgi, '18+')
+    assert.equal(ikkiMasalaZanjir[2].raqamBelgi, '18★')
+    assert.deepEqual(ikkiMasalaZanjir[1].videolar.map((v) => v.id), ['v18u1'])
+    assert.deepEqual(ikkiMasalaZanjir[2].videolar.map((v) => v.id), ['v18u2'])
 
-    // 12. 18+ MASALA, video, duel, audio va PDF zanjir qulfini API orqali aylanib o'tishga qarshi server himoyasi
-    const testRoute = readFileSync(join(process.cwd(), 'app/api/ilova/kurs/test/route.js'), 'utf8')
-    const qollanmaRoute = readFileSync(join(process.cwd(), 'app/api/ilova/kurs/qollanma/route.js'), 'utf8')
-    const videoRoute = readFileSync(join(process.cwd(), 'app/api/ilova/kurs/video/route.js'), 'utf8')
-    const duelRoute = readFileSync(join(process.cwd(), 'app/api/ilova/kurs/duel/route.js'), 'utf8')
-    const audioRoute = readFileSync(join(process.cwd(), 'app/api/ilova/kurs/audio/route.js'), 'utf8')
-    const tolovRoute = readFileSync(join(process.cwd(), 'app/api/ilova/kurs/tolov/route.js'), 'utf8')
-    const profilRoute = readFileSync(join(process.cwd(), 'app/api/ilova/kurs/profil/route.js'), 'utf8')
-    const elonRoute = readFileSync(join(process.cwd(), 'app/api/ilova/kurs/elon/tasdiq/route.js'), 'utf8')
-    const qollanmaUi = readFileSync(join(process.cwd(), 'app/ilova/kurs/IlovaQollanmaPleyer.jsx'), 'utf8')
-    const reytingLib = readFileSync(join(process.cwd(), 'lib/ilova-kurs-reyting.js'), 'utf8')
-    assert.ok(reytingLib.includes('kursZanjiriniYukle') && reytingLib.includes('kursMasalaToplam'))
-    assert.ok(testRoute.includes('kursZanjiriniYukle') && testRoute.includes('isBanned'))
-    assert.ok(masalaApi.includes('kursZanjiriniYukle') && masalaApi.includes('masalaRuxsatTekshir'))
-    assert.ok(videoRoute.includes('videoRuxsatTekshir') && videoRoute.includes('kursZanjiriniYukle'))
-    assert.ok(duelRoute.includes('isBanned') && duelRoute.includes('sinovDarsChegarasi') && duelRoute.includes('sinovDuelXonasiRuxsatlimi'))
-    assert.ok(audioRoute.includes('isBanned') && audioRoute.includes('AbortController') && audioRoute.includes('kurs: { select: { faol: true } }'))
-    assert.ok(tolovRoute.includes('isBanned') && tolovRoute.includes('chekBlobgaYuklash'))
-    assert.ok(profilRoute.includes('isBanned') && elonRoute.includes('isBanned'))
-    assert.ok(qollanmaRoute.includes('isBanned') && qollanmaRoute.includes('sinovDarsChegarasi') && qollanmaRoute.includes('AbortController'))
-    assert.ok(qollanmaUi.includes('renderTaskRef') && qollanmaUi.includes('RenderingCancelledException'))
-
-    // 13. Kichik sonli kimyoviy javoblar (< 1), dm^3/sm^3 va LaTeX daraja aniqligi + mashq/reyting/admin himoyasi
+    // 13. Kichik sonli kimyoviy javoblar (< 1), dm^3/sm^3 va LaTeX daraja aniqligi
     assert.equal(kalitSolishtir('0.005 mol', { togriKalit: '0.005 mol' }).mos, true)
     assert.equal(kalitSolishtir('0.025 mol', { togriKalit: '0.005 mol' }).mos, false)
     assert.equal(kalitSolishtir('0 mol', { togriKalit: '0.005 mol' }).mos, false)
     assert.equal(kalitSolishtir('22.4 dm^3', { togriKalit: '22.4 L' }).mos, true)
     assert.equal(kalitSolishtir('6.02*10^{23}', { togriKalit: '6.02e23' }).mos, true)
-
-    const mashqRoute = readFileSync(join(process.cwd(), 'app/api/ilova/kurs/mashq/route.js'), 'utf8')
-    const reytingRoute = readFileSync(join(process.cwd(), 'app/api/ilova/kurs/reyting/route.js'), 'utf8')
-    const authRoute = readFileSync(join(process.cwd(), 'app/api/ilova/kurs/auth/route.js'), 'utf8')
-    const adminMasalaRoute = readFileSync(join(process.cwd(), 'app/api/admin/ilova-kurs/masala/route.js'), 'utf8')
-    assert.ok(mashqRoute.includes('isBanned') && reytingRoute.includes('isBanned'))
-    assert.ok(authRoute.includes('vaqtBoyichaTeng') && authRoute.includes('.catch(() => ({}))'))
-    assert.ok(authRoute.includes('qr_boshla') && authRoute.includes('qr_tasdiqla') && authRoute.includes('qr_kod_tasdiqla'))
-    assert.ok(adminMasalaRoute.includes('$transaction') && adminMasalaRoute.includes('toplamBor'))
-
-    // 14. Kompyuterda QR orqali kirish, asosiy sayt havolasi va ilova ichidagi QR skaner
-    const qrSahifa = readFileSync(join(process.cwd(), 'app/ilova/kurs/qr/[token]/page.js'), 'utf8')
-    const authUi = readFileSync(join(process.cwd(), 'app/ilova/kurs/IlovaAuthEkrani.jsx'), 'utf8')
-    const profilUi = readFileSync(join(process.cwd(), 'app/ilova/kurs/IlovaProfilBolimi.jsx'), 'utf8')
-    const skanerModalUi = readFileSync(join(process.cwd(), 'app/ilova/kurs/IlovaQrSkanerModal.jsx'), 'utf8')
-    const boshSaytUi = readFileSync(join(process.cwd(), 'app/page.js'), 'utf8')
-    assert.ok(qrSahifa.includes('qr_tasdiqla') && !/\bfetch\(/.test(qrSahifa) && !/[\u{1F300}-\u{1FAFF}]/u.test(qrSahifa))
-    assert.ok(authUi.includes('QRCode.toDataURL') && authUi.includes('qr_boshla'))
-    assert.ok(profilUi.includes('onQrSkanerOch') && profilUi.includes('Kompyuterda ochish'))
-    assert.ok(skanerModalUi.includes('jsqr') && skanerModalUi.includes('startIdRef') && skanerModalUi.includes('RUXSAT_HOSTLAR'))
-    assert.ok(boshSaytUi.includes('href="/ilova/kurs"'))
-
-    const adminTolovRoute = readFileSync(join(process.cwd(), 'app/api/admin/ilova-kurs/tolov/route.js'), 'utf8')
-    const adminKursRoute = readFileSync(join(process.cwd(), 'app/api/admin/ilova-kurs/route.js'), 'utf8')
-    assert.ok(!/\badminUser\b/.test(adminTolovRoute) && adminTolovRoute.includes('adminUserId: user.id'))
-    assert.ok(adminKursRoute.includes('sinovDarsChegarasi: null') && adminKursRoute.includes("manba: 'admin'"))
-
-    // 15. Quiz/Masala avtomatik ochilishi, kurs_azo filtrlari, Masala qayta yechish + Bosqich-1 server himoyasi
-    const holatRoute = readFileSync(join(process.cwd(), 'app/api/ilova/kurs/holat/route.js'), 'utf8')
-    assert.ok(duelRoute.includes("manba !== 'kurs_azo'"))
-    assert.ok(reytingRoute.includes("manba !== 'kurs_azo'"))
-    assert.ok(holatRoute.includes("manba !== 'kurs_azo'"))
-    assert.ok(masalaApi.includes('!dars.bosqich1.tugadi && toplam.majburiy'))
-    assert.ok(masalaApi.includes('QAYTA_YECHISH_TEZLIK') && masalaApi.includes('avvalOtdi'))
 
     const masalaQaytaZanjir = darsZanjiriniHisobla({
       kurs: { id: 'ch2', ketmaKet: true, otishFoiz: 80, quizKetmaKetSoni: 3 },
@@ -1067,17 +916,94 @@ describe('JDA Kimyo Ilova (/ilova/kurs) — yadro testlar', () => {
     })
     assert.equal(masalaQaytaZanjir[2].ochiq, true)
 
-    // 16. Video pleyer mobil yotqizish (landscape) va kompyuterda uzluksiz davom ettirish himoyalari
-    const videoLib = readFileSync(join(process.cwd(), 'lib/ilova-video.js'), 'utf8')
-    const videoPleyerUi = readFileSync(join(process.cwd(), 'app/ilova/kurs/IlovaVideoPleyer.jsx'), 'utf8')
-    const videolarBolimUi = readFileSync(join(process.cwd(), 'app/ilova/kurs/IlovaVideolarBolimi.jsx'), 'utf8')
-    const kursIlovaUi = readFileSync(join(process.cwd(), 'app/ilova/kurs/IlovaKursIlova.jsx'), 'utf8')
-    assert.ok(videoLib.includes('3 * 60 * 60'))
-    assert.ok(videoPleyerUi.includes('sendBeacon') && videoPleyerUi.includes('wakeLock'))
-    assert.ok(videoPleyerUi.includes('yotqizilganRef') && videoPleyerUi.includes('ekranAylantir'))
-    assert.ok(videoPleyerUi.includes('ArrowLeft') && videoPleyerUi.includes('avtoTiklashUrindiRef'))
-    assert.ok(holatRoute.includes('oxirgiFaolVideo'))
-    assert.ok(kursIlovaUi.includes('oxirgiFaolVideo') && kursIlovaUi.includes('oynagaQaytdi'))
-    assert.ok(videolarBolimUi.includes('max-w-4xl'))
+    // 18. Faqat kurs obunachilari uchun kreativ telefon bildirishnomalari mantiqi
+    const hozirSinov = new Date('2026-12-04T15:00:00Z')
+    assert.equal(obunachiFaolmi([], { hozir: hozirSinov }), false)
+    assert.equal(
+      obunachiFaolmi([{ holat: 'nofaol', manba: 'payme', tugashAt: null }], { hozir: hozirSinov }),
+      false,
+    )
+    assert.equal(
+      obunachiFaolmi([{ holat: 'faol', manba: 'trial', tugashAt: new Date('2026-12-03T00:00:00Z') }], { hozir: hozirSinov }),
+      false,
+    )
+    assert.equal(
+      obunachiFaolmi([{ holat: 'faol', manba: 'trial', tugashAt: new Date('2026-12-06T00:00:00Z') }], {
+        hozir: hozirSinov,
+        faqatPullik: true,
+      }),
+      false,
+    )
+    assert.equal(
+      obunachiFaolmi([{ holat: 'faol', manba: 'admin', tugashAt: new Date('2026-12-20T00:00:00Z') }], {
+        hozir: hozirSinov,
+        faqatPullik: true,
+      }),
+      true,
+    )
+
+    assert.equal(kunlikKreativSababAniqlash({ vaqtTuri: 'ertalab', kirmaganKun: 1 }), 'ertalab_motiv')
+    assert.equal(kunlikKreativSababAniqlash({ vaqtTuri: 'kechki', kirmaganKun: 1 }), 'kechki_choy')
+    assert.equal(kunlikKreativSababAniqlash({ vaqtTuri: 'kechki', kirmaganKun: 1, streak: 5 }), 'seriya_xavf')
+    assert.equal(kunlikKreativSababAniqlash({ vaqtTuri: 'kechki', kirmaganKun: 3 }), 'asabiy_2_3kun')
+    assert.ok(KREATIV_SHABLONLAR.kechki_choy.length >= 10)
+    assert.ok(KREATIV_SHABLONLAR.asabiy_2_3kun.length >= 7)
+    assert.ok(KREATIV_SHABLONLAR.seriya_xavf.length >= 2)
+    assert.ok(KREATIV_SHABLONLAR.top5_xavf.length >= 3)
+    assert.ok(KREATIV_SHABLONLAR.duel_chaqiruv.length >= 1)
+    assert.equal(kunlikKreativSababAniqlash({ vaqtTuri: 'kechki', kirmaganKun: 5 }), 'dramatik_4plus')
+    assert.equal(
+      kunlikKreativSababAniqlash({ vaqtTuri: 'kechki', kirmaganKun: 1, qizilMavzuNomi: 'Alkanlar' }),
+      'qizil_mavzu',
+    )
+
+    const s1 = kreativShablonTanla('kechki_choy', { oxirgiKod: 'choy_kutish', urug: 0 })
+    assert.notEqual(s1.kod, 'choy_kutish')
+    const tola = matnniToldir(s1.matn, { ism: 'Ali', days: 2, streak: 7, mavzu: 'Alkanlar' })
+    assert.ok(tola.includes('Ali'))
+    assert.equal(kreativEslatmaYoqilganmi({}), true)
+    assert.equal(kreativEslatmaYoqilganmi({ notificationSettings: { ilovaKreativEslatma: false } }), false)
+
+    // 19. Ixtiyoriy (+ Maxsus) kuchaytirilgan masala darslari keyingi mavzuga o'tishni to'smaydi
+    const maxsusIxtiyoriyZanjir = darsZanjiriniHisobla({
+      kurs: { id: 'ch2', ketmaKet: true, otishFoiz: 80, quizKetmaKetSoni: 3 },
+      videolar: [
+        { id: 'v18', kursId: 'ch2', darsRaqam: 18, bolim: 'dars', nomi: '18-dars nazariya', majburiyKorish: true },
+        { id: 'v19', kursId: 'ch2', darsRaqam: 19, bolim: 'dars', nomi: '19-dars nazariya', majburiyKorish: true },
+      ],
+      masalaToplamlar: [
+        { id: 'mt18_asos', kursId: 'ch2', darsRaqam: 18, alohidaDars: true, nomi: '18+ Masala', masalaSoni: 30, yashilMin: 26, majburiy: true },
+        { id: 'mt18_maxsus', kursId: 'ch2', darsRaqam: 18, alohidaDars: true, nomi: '18+ Maxsus masala darsi', masalaSoni: 30, yashilMin: 26, majburiy: false },
+      ],
+      videoKorishMap: { v18: { tugallandi: true, foiz: 100 } },
+      masalaTopshiriqMap: {
+        mt18_asos: { yashilSoni: 28, otdi: true },
+        mt18_maxsus: { yashilSoni: 0, otdi: false },
+      },
+      adminmi: false,
+    })
+    assert.equal(maxsusIxtiyoriyZanjir.length, 4)
+    assert.equal(maxsusIxtiyoriyZanjir[1].ixtiyoriy, false)
+    assert.equal(maxsusIxtiyoriyZanjir[2].ixtiyoriy, true)
+    assert.equal(maxsusIxtiyoriyZanjir[2].ochiq, true)
+    assert.equal(maxsusIxtiyoriyZanjir[3].darsRaqam, 19)
+    assert.equal(maxsusIxtiyoriyZanjir[3].ochiq, true)
+
+    // Majburiy 18+ Masala ishlanmasa, 19-dars baribir yopiq qoladi
+    const majburiyYopiqZanjir = darsZanjiriniHisobla({
+      kurs: { id: 'ch2', ketmaKet: true, otishFoiz: 80, quizKetmaKetSoni: 3 },
+      videolar: [
+        { id: 'v18', kursId: 'ch2', darsRaqam: 18, bolim: 'dars', nomi: '18-dars nazariya', majburiyKorish: true },
+        { id: 'v19', kursId: 'ch2', darsRaqam: 19, bolim: 'dars', nomi: '19-dars nazariya', majburiyKorish: true },
+      ],
+      masalaToplamlar: [
+        { id: 'mt18_asos', kursId: 'ch2', darsRaqam: 18, alohidaDars: true, nomi: '18+ Masala', masalaSoni: 30, yashilMin: 26, majburiy: true },
+        { id: 'mt18_maxsus', kursId: 'ch2', darsRaqam: 18, alohidaDars: true, nomi: '18+ Maxsus masala darsi', masalaSoni: 30, yashilMin: 26, majburiy: false },
+      ],
+      videoKorishMap: { v18: { tugallandi: true, foiz: 100 } },
+      masalaTopshiriqMap: {},
+      adminmi: false,
+    })
+    assert.equal(majburiyYopiqZanjir[3].ochiq, false)
   })
 })

@@ -1,12 +1,12 @@
 // app/api/ilova/kurs/audio/route.js
 // O'quvchilar uchun himoyalangan audio kitob oqimi (R2 signed URL yoki Range proxy) va tinglash progressi API.
 import { NextResponse } from 'next/server'
-import { getServerSession } from 'next-auth'
-import { authOptions } from '@/app/api/auth/[...nextauth]/route'
+import { ilovaSessiyaOl } from '@/lib/ilova-sessiya'
 import { prisma } from '@/lib/prisma'
 import { ILOVA_ROBOTS_SARLAVHA } from '@/lib/ilova-kurs'
 import { kursAzolikHolati } from '@/lib/ilova-kurs-reyting'
 import { r2ImzolanganHavola, r2KonfigOl } from '@/lib/ilova-video'
+import { xavfsizTashqiHttpsTekshir } from '@/lib/xavfsiz'
 
 export const dynamic = 'force-dynamic'
 
@@ -28,7 +28,7 @@ function tinglashXulosasi(audio, tinglash) {
 
 export async function GET(request) {
   try {
-    const session = await getServerSession(authOptions)
+    const session = await ilovaSessiyaOl(request)
     if (!session?.user?.id) {
       return NextResponse.json({ error: 'Kirish talab qilinadi' }, { status: 401, headers: ILOVA_ROBOTS_SARLAVHA })
     }
@@ -83,10 +83,15 @@ export async function GET(request) {
         const signed = r2ImzolanganHavola({ method: 'GET', kalit: audio.r2Kalit, muddatSoniya: 1200 })
         return NextResponse.redirect(signed, { status: 302, headers: ILOVA_ROBOTS_SARLAVHA })
       }
-      const manbaUrl = audio.audioUrl
-      if (!manbaUrl) {
-        return NextResponse.json({ error: 'Audio fayl manzili topilmadi' }, { status: 404 })
+      const xomUrl = audio.audioUrl
+      if (!xomUrl) {
+        return NextResponse.json({ error: 'Audio fayl manzili topilmadi' }, { status: 404, headers: ILOVA_ROBOTS_SARLAVHA })
       }
+      const xavfsiz = await xavfsizTashqiHttpsTekshir(xomUrl)
+      if (!xavfsiz.ok) {
+        return NextResponse.json({ error: 'Audio manzili xavfsizlik tekshiruvidan o‘tmadi' }, { status: 400, headers: ILOVA_ROBOTS_SARLAVHA })
+      }
+      const manbaUrl = xavfsiz.url
 
       const rangeHeader = request.headers.get('range')
       const upstreamHeaders = {}
@@ -99,6 +104,7 @@ export async function GET(request) {
         upstream = await fetch(manbaUrl, {
           headers: upstreamHeaders,
           cache: 'no-store',
+          redirect: 'error',
           signal: controller.signal,
         })
       } catch (err) {
@@ -108,16 +114,25 @@ export async function GET(request) {
             { status: 504, headers: ILOVA_ROBOTS_SARLAVHA },
           )
         }
-        throw err
+        return NextResponse.json(
+          { error: 'Audio manzili xavfsiz emas yoki qayta yo‘naltirildi.' },
+          { status: 502, headers: ILOVA_ROBOTS_SARLAVHA },
+        )
       } finally {
         clearTimeout(timer)
       }
       if (!upstream.ok && upstream.status !== 206) {
-        return NextResponse.json({ error: 'Audio faylni oqib bo‘lmadi' }, { status: 502 })
+        return NextResponse.json({ error: 'Audio faylni oqib bo‘lmadi' }, { status: 502, headers: ILOVA_ROBOTS_SARLAVHA })
+      }
+
+      const rawUpstreamCt = String(upstream.headers.get('content-type') || '').toLowerCase()
+      const cleanUpstreamCt = rawUpstreamCt.split(';')[0].trim()
+      if (cleanUpstreamCt && !cleanUpstreamCt.startsWith('audio/') && cleanUpstreamCt !== 'application/octet-stream') {
+        return NextResponse.json({ error: 'Audio fayl turi ruxsat etilmagan.' }, { status: 502, headers: ILOVA_ROBOTS_SARLAVHA })
       }
 
       const resHeaders = {
-        'Content-Type': upstream.headers.get('content-type') || 'audio/mpeg',
+        'Content-Type': cleanUpstreamCt.startsWith('audio/') ? cleanUpstreamCt : 'audio/mpeg',
         'Accept-Ranges': upstream.headers.get('accept-ranges') || 'bytes',
         'Content-Disposition': 'inline',
         'X-Content-Type-Options': 'nosniff',
@@ -168,7 +183,7 @@ export async function GET(request) {
 
 export async function POST(request) {
   try {
-    const session = await getServerSession(authOptions)
+    const session = await ilovaSessiyaOl(request)
     if (!session?.user?.id) {
       return NextResponse.json({ error: 'Kirish talab qilinadi' }, { status: 401, headers: ILOVA_ROBOTS_SARLAVHA })
     }
@@ -213,14 +228,10 @@ export async function POST(request) {
     }
 
     const xomJoriy = Math.max(0, Math.floor(Number(body.oxirgiSoniya) || 0))
-    const jami = Math.max(Number(audio.davomiylikSoniya) || 0, Math.floor(Number(body.jamiSoniya) || 0))
+    const bazadagiJami = Number(audio.davomiylikSoniya) || 0
+    const jami = bazadagiJami > 0 ? bazadagiJami : Math.max(0, Math.floor(Number(body.jamiSoniya) || 0))
     const joriy = jami > 0 ? Math.min(xomJoriy, jami) : Math.min(xomJoriy, 36000)
-
-    if (jami > 0 && !audio.davomiylikSoniya) {
-      await prisma.kursAudio
-        .update({ where: { id: audio.id }, data: { davomiylikSoniya: jami } })
-        .catch(() => {})
-    }
+    // Talaba hech qachon global KursAudio jadvalini o'zgartira olmaydi (davomiylik faqat o'qituvchi/admin tomonidan o'rnatiladi).
 
     const old = await prisma.kursAudioTinglash.findUnique({
       where: { audioId_userId: { audioId: audio.id, userId: dbUser.id } },

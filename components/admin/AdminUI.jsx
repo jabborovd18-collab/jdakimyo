@@ -1,6 +1,7 @@
 // components/admin/AdminUI.jsx
 "use client"
 
+import { useEffect } from 'react'
 import Ikon from '@/components/Ikon'
 
 /** Statik holat ranglari — dinamik Tailwind klass interpolatsiyasisiz */
@@ -173,10 +174,27 @@ export function AdminModal({
   maxWidth = 'max-w-lg',
   children,
 }) {
+  useEffect(() => {
+    if (!open || typeof document === 'undefined') return undefined
+    const oldOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    const onKey = (e) => {
+      if (e.key === 'Escape' && onClose) onClose()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => {
+      document.body.style.overflow = oldOverflow
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [open, onClose])
+
   if (!open) return null
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+      role="dialog"
+      aria-modal="true"
+      aria-label={title || 'Oyna'}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget && onClose) onClose()
       }}

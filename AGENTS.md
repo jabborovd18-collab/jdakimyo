@@ -296,8 +296,11 @@ Next.js 16 (App Router) · Prisma 5 + PostgreSQL (Neon) · sof Three.js
 (`@react-three/fiber` YO'Q, sahna imperativ yoziladi) · TypeScript yo'q.
 
 Asosiy bo'limlar: `/maktabkimyo`, `/oliykimyo`, `/testlar`, `/milliy-sertifikat`,
-`/masala`, `/doska`, `/dolzarb`, `/ustoz`, `/admin`. `/oquv` va `/ilmiy` v4 da
-butunlay olib tashlangan, eski manzillar `next.config.mjs` da yo'naltiriladi.
+`/masala`, `/doska`, `/dolzarb`, `/ustoz`, `/admin`, `/ilova/kurs`. `/ilova/kurs`
+arxitekturasi va 2-temali PWA hujjati: `docs/ILOVA-KURS-ARXITEKTURA.md`,
+dizayn muhandisi uchun brifing: `docs/DIZAYN-BRIFING.md`,
+C++ NDK Android APK brifingi: `docs/APK-CPP-BRIFING.md`.
+`/oquv` va `/ilmiy` v4 da butunlay olib tashlangan, eski manzillar `next.config.mjs` da yo'naltiriladi.
 Tanga va gems saytda ko'rsatilmaydi, lekin bazada qoladi: Python bot
 `/api/bot/tanga` orqali ularni ishlatadi. Mobil API'lar keyingi tuzatish uchun saqlangan.
 

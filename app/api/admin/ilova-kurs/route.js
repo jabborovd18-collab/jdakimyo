@@ -14,15 +14,12 @@ import {
 import { top5MukofotlarniHisobla } from '@/lib/ilova-kurs-reyting'
 import { yettiKategoriyaTaminla } from '@/lib/ilova-daraxt'
 import { toshkentSanaParsla } from '@/lib/sana'
+import { adminCsrfTekshir, xavfsizPublicHavola } from '@/lib/xavfsiz'
 
 export const dynamic = 'force-dynamic'
 
 function xavfsizHavola(qiymat, maxLen = 1000) {
-  if (typeof qiymat !== 'string') return null
-  const s = qiymat.trim().slice(0, maxLen)
-  if (!s) return null
-  if (s.startsWith('/') || /^https?:\/\//i.test(s)) return s
-  return null
+  return xavfsizPublicHavola(qiymat, { maxLen, ruxsatHttp: false })
 }
 
 function tuzilmaBirXilmi(eskiSavollar, yangiSavollar) {
@@ -51,9 +48,12 @@ export async function GET(request) {
     await yettiKategoriyaTaminla()
     const url = new URL(request.url)
 
-    // Foydalanuvchi qidirish (kursga qo'shish uchun)
+    // Foydalanuvchi qidirish (faqat foydalanuvchilar huquqi bilan — moderatorga yopiq)
     const qidir = (url.searchParams.get('qidir') || '').trim()
     if (qidir.length >= 2) {
+      if (!huquq.foydalanuvchilar) {
+        return NextResponse.json({ error: 'Foydalanuvchilar ro‘yxatiga ruxsat yo‘q' }, { status: 403 })
+      }
       const foydalanuvchilar = await prisma.user.findMany({
         where: {
           isBanned: false,
@@ -81,9 +81,12 @@ export async function GET(request) {
       return NextResponse.json({ success: true, foydalanuvchilar })
     }
 
-    // Bitta e'lonni kimlar "Tanishdim" bosganini ko'rish
+    // Bitta e'lonni kimlar "Tanishdim" bosganini ko'rish (studentlar ro'yxati bo'lgani uchun foydalanuvchilar huquqi shart)
     const elonId = (url.searchParams.get('elonId') || '').trim()
     if (elonId) {
+      if (!huquq.foydalanuvchilar) {
+        return NextResponse.json({ error: "Ruxsat yo'q" }, { status: 403 })
+      }
       const elon = await prisma.kursElon.findUnique({
         where: { id: elonId },
         include: {
@@ -128,91 +131,152 @@ export async function GET(request) {
       })
     }
 
-    await top5MukofotlarniHisobla()
+    const hozir = new Date()
+    const azoPage = Math.max(1, Number.parseInt(url.searchParams.get('page') || '1', 10) || 1)
+    const azoLimit = Math.min(200, Math.max(10, Number.parseInt(url.searchParams.get('limit') || '50', 10) || 50))
+    const azoQidir = (url.searchParams.get('azoQidir') || '').trim()
+    const azoKursId = (url.searchParams.get('azoKursId') || '').trim()
+    const azoWhere = {
+      ...(azoKursId ? { kursId: azoKursId } : {}),
+      ...(azoQidir
+        ? {
+            OR: [
+              { user: { fullName: { contains: azoQidir, mode: 'insensitive' } } },
+              { user: { username: { contains: azoQidir, mode: 'insensitive' } } },
+              { user: { email: { contains: azoQidir, mode: 'insensitive' } } },
+              { kurs: { nomi: { contains: azoQidir, mode: 'insensitive' } } },
+            ],
+          }
+        : {}),
+    }
 
-    const [sozlamaDb, kurslar, azoliklar, testlar, elonlar, yakunlanganSum, topMukofotSum, duelSum] =
-      await Promise.all([
-        prisma.ilovaSozlama.findUnique({ where: { id: 'asosiy' } }),
-        prisma.kurs.findMany({
-          orderBy: [{ tartib: 'asc' }, { createdAt: 'asc' }],
-          include: {
-            _count: {
-              select: {
-                azoliklar: { where: { holat: 'faol' } },
-                testlar: true,
-                elonlar: true,
-              },
+    const [
+      sozlamaDb,
+      kurslar,
+      azoliklar,
+      azolikJamiSoni,
+      faolAzolarCountList,
+      birinchiUrinishCount,
+      testlar,
+      elonlar,
+      yakunlanganSum,
+      topMukofotSum,
+      duelSum,
+      kutilayotganTolovlarSoni,
+      yangiShikoyatlarSoni,
+    ] = await Promise.all([
+      prisma.ilovaSozlama.findUnique({ where: { id: 'asosiy' } }),
+      prisma.kurs.findMany({
+        orderBy: [{ tartib: 'asc' }, { createdAt: 'asc' }],
+        include: {
+          _count: {
+            select: {
+              azoliklar: { where: { holat: 'faol' } },
+              testlar: true,
+              elonlar: true,
             },
           },
-        }),
-        prisma.kursAzolik.findMany({
-          orderBy: { createdAt: 'desc' },
-          take: 300,
-          include: {
-            kurs: { select: { id: true, nomi: true, slug: true, rang: true } },
-            user: {
-              select: {
-                id: true,
-                username: true,
-                fullName: true,
-                email: true,
-                avatar: true,
-                totalPoints: true,
-                telegramUlanish: { select: { username: true } },
+        },
+      }),
+      huquq.foydalanuvchilar
+        ? prisma.kursAzolik.findMany({
+            where: azoWhere,
+            orderBy: { createdAt: 'desc' },
+            skip: (azoPage - 1) * azoLimit,
+            take: azoLimit,
+            include: {
+              kurs: { select: { id: true, nomi: true, slug: true, rang: true } },
+              user: {
+                select: {
+                  id: true,
+                  username: true,
+                  fullName: true,
+                  email: true,
+                  avatar: true,
+                  totalPoints: true,
+                  telegramUlanish: { select: { username: true } },
+                },
               },
             },
-          },
-        }),
-        prisma.kursMavzuTest.findMany({
-          orderBy: [{ tartib: 'asc' }, { createdAt: 'desc' }],
-          include: {
-            kurs: { select: { id: true, nomi: true, slug: true } },
-            majburiyVideo: { select: { id: true, nomi: true, holat: true, manbaTuri: true } },
-            _count: {
-              select: {
-                urinishlar: { where: { holat: 'yakunlandi', urinishRaqami: 1 } },
-                topMukofotlar: true,
-              },
+          })
+        : Promise.resolve([]),
+      huquq.foydalanuvchilar ? prisma.kursAzolik.count({ where: azoWhere }) : Promise.resolve(0),
+      prisma.kursAzolik.findMany({
+        where: {
+          holat: 'faol',
+          OR: [{ tugashAt: null }, { tugashAt: { gt: hozir } }],
+        },
+        select: {
+          kursId: true,
+          userId: true,
+          user: { select: { telegramUlanish: { select: { chatId: true } } } },
+        },
+      }),
+      prisma.kursMavzuUrinish.count({
+        where: {
+          holat: 'yakunlandi',
+          urinishRaqami: 1,
+          user: { role: { notIn: ['admin', 'superadmin'] }, isBanned: false },
+        },
+      }),
+      prisma.kursMavzuTest.findMany({
+        orderBy: [{ tartib: 'asc' }, { createdAt: 'desc' }],
+        include: {
+          kurs: { select: { id: true, nomi: true, slug: true } },
+          majburiyVideo: { select: { id: true, nomi: true, holat: true, manbaTuri: true } },
+          _count: {
+            select: {
+              urinishlar: { where: { holat: 'yakunlandi', urinishRaqami: 1 } },
+              topMukofotlar: true,
             },
           },
-        }),
-        prisma.kursElon.findMany({
-          orderBy: [{ pin: 'desc' }, { createdAt: 'desc' }],
-          take: 100,
-          include: {
-            kurs: { select: { id: true, nomi: true } },
-            _count: { select: { tasdiqlar: true } },
-          },
-        }),
-        prisma.kursMavzuUrinish.aggregate({
-          where: { holat: 'yakunlandi' },
-          _sum: { yakunlandiXP: true },
-        }),
-        prisma.kursTopMukofot.aggregate({
-          _sum: { xp: true },
-          _count: { id: true },
-        }),
-        prisma.kursDuel.aggregate({
-          where: { holat: 'yakunlandi' },
-          _sum: { berilganXp: true },
-        }),
-      ])
+        },
+      }),
+      prisma.kursElon.findMany({
+        orderBy: [{ pin: 'desc' }, { createdAt: 'desc' }],
+        take: 100,
+        include: {
+          kurs: { select: { id: true, nomi: true } },
+          _count: { select: { tasdiqlar: true } },
+        },
+      }),
+      prisma.kursMavzuUrinish.aggregate({
+        where: { holat: 'yakunlandi' },
+        _sum: { yakunlandiXP: true },
+      }),
+      prisma.kursTopMukofot.aggregate({
+        _sum: { xp: true },
+        _count: { id: true },
+      }),
+      prisma.kursDuel.aggregate({
+        where: { holat: 'yakunlandi' },
+        _sum: { berilganXp: true },
+      }),
+      huquq.pul ? prisma.tolov.count({ where: { holat: 'kutilmoqda' } }) : Promise.resolve(0),
+      prisma.ilovaSavolShikoyat?.count
+        ? prisma.ilovaSavolShikoyat.count({ where: { holat: 'yangi' } })
+        : Promise.resolve(0),
+    ])
 
     // Ketma-ket 3+ marta 80% dan past olgan (hali >=80% ga chiqmagan) o'quvchilar ro'yxati
-    const barchaTugaganUrinishlar = await prisma.kursMavzuUrinish.findMany({
-      where: {
-        holat: 'yakunlandi',
-        user: { role: { notIn: ['admin', 'superadmin'] }, isBanned: false },
-      },
-      select: {
-        testId: true,
-        userId: true,
-        urinishRaqami: true,
-        holat: true,
-        foiz: true,
-        user: { select: { id: true, username: true, fullName: true } },
-      },
-    })
+    const barchaTugaganUrinishlar = huquq.foydalanuvchilar
+      ? await prisma.kursMavzuUrinish.findMany({
+          where: {
+            holat: 'yakunlandi',
+            user: { role: { notIn: ['admin', 'superadmin'] }, isBanned: false },
+          },
+          orderBy: { yakunlanganVaqt: 'desc' },
+          take: 2500,
+          select: {
+            testId: true,
+            userId: true,
+            urinishRaqami: true,
+            holat: true,
+            foiz: true,
+            user: { select: { id: true, username: true, fullName: true } },
+          },
+        })
+      : []
 
     const juftlikMap = new Map()
     for (const u of barchaTugaganUrinishlar) {
@@ -221,14 +285,19 @@ export async function GET(request) {
       juftlikMap.get(k).list.push(u)
     }
 
-    const faolAzolar = azoliklar.filter((a) => a.holat === 'faol')
-    const faolAzolikJuft = new Set(faolAzolar.map((a) => `${a.kursId}:${a.userId}`))
+    const faolAzolikJuft = new Set(faolAzolarCountList.map((a) => `${a.kursId}:${a.userId}`))
+    const kursLookup = new Map(kurslar.map((k) => [k.id, k]))
     const testLookup = new Map(testlar.map((t) => [t.id, t]))
     const qizilOgohlantirishlar = []
     for (const item of juftlikMap.values()) {
-      const hol = testOzlashtirishHolati(item.list)
+      const t = testLookup.get(item.testId)
+      const kObj = t ? kursLookup.get(t.kursId) : null
+      const hol = testOzlashtirishHolati(item.list, {
+        ketmaKet: Boolean(kObj?.ketmaKet),
+        otishFoiz: Number(kObj?.otishFoiz) || 80,
+        kerakliSoni: Number(kObj?.quizKetmaKetSoni) || 3,
+      })
       if (hol.qizil) {
-        const t = testLookup.get(item.testId)
         if (t && faolAzolikJuft.has(`${t.kursId}:${item.user?.id}`)) {
           qizilOgohlantirishlar.push({
             userId: item.user?.id,
@@ -248,17 +317,25 @@ export async function GET(request) {
     }
     qizilOgohlantirishlar.sort((a, b) => b.urinishSoni - a.urinishSoni)
 
-    const birinchiSoni = barchaTugaganUrinishlar.filter((u) => u.urinishRaqami === 1).length
-    const unikalTalabaIds = new Set(faolAzolar.map((a) => a.userId))
+    const unikalTalabaIds = new Set(faolAzolarCountList.map((a) => a.userId))
     const tgUlanganIds = new Set(
-      faolAzolar.filter((a) => a.user?.telegramUlanish).map((a) => a.userId),
+      faolAzolarCountList.filter((a) => a.user?.telegramUlanish?.chatId).map((a) => a.userId),
     )
+
+    const xavfsizSozlama = sozlamaDb || { id: 'asosiy', ...SUKUT_REKLAMA, tgAloqaUrl: '' }
+    if (!huquq.pul) {
+      xavfsizSozlama.tolovKartaRaqam = null
+      xavfsizSozlama.tolovKartaEgasi = null
+      xavfsizSozlama.tolovIzoh = null
+    }
 
     return NextResponse.json({
       success: true,
-      sozlama: sozlamaDb || { id: 'asosiy', ...SUKUT_REKLAMA, tgAloqaUrl: '' },
+      adminHuquq: huquq,
+      sozlama: xavfsizSozlama,
       kurslar,
       azoliklar,
+      azolikSahifa: { page: azoPage, limit: azoLimit, jami: azolikJamiSoni },
       testlar: testlar.map((t) => ({
         ...t,
         haqiqiyHolat: testHolatiniHisobla(t),
@@ -269,9 +346,11 @@ export async function GET(request) {
         faolKurslarSoni: kurslar.filter((k) => k.faol).length,
         jamiTalabalarSoni: unikalTalabaIds.size,
         tgUlanganSoni: tgUlanganIds.size,
-        yechilganTestSoni: birinchiSoni,
+        yechilganTestSoni: birinchiUrinishCount,
         qizilSoni: qizilOgohlantirishlar.length,
         topMukofotSoni: topMukofotSum._count.id || 0,
+        kutilayotganTolovlarSoni,
+        yangiShikoyatlarSoni,
         tarqatilganXp:
           (yakunlanganSum._sum.yakunlandiXP || 0) +
           (topMukofotSum._sum.xp || 0) +
@@ -286,8 +365,11 @@ export async function GET(request) {
 
 export async function POST(request) {
   try {
+    if (!adminCsrfTekshir(request)) {
+      return NextResponse.json({ error: 'Noto‘g‘ri Origin sarlavhasi' }, { status: 403 })
+    }
     const { isAdmin, huquq, user } = await checkAdminAuth('kontent')
-    if (!isAdmin || !huquq) {
+    if (!isAdmin || !huquq || !user) {
       return NextResponse.json({ error: "Ruxsat yo'q" }, { status: 403 })
     }
 
@@ -295,18 +377,31 @@ export async function POST(request) {
     const turi = tana?.turi
 
     if (turi === 'sozlama_saqla') {
+      if (!huquq.sozlamalar && !huquq.pul) {
+        return NextResponse.json({ error: 'Sozlamalarni o‘zgartirishga ruxsatingiz yo‘q.' }, { status: 403 })
+      }
       const reklamaSarlavha = String(tana.reklamaSarlavha || '').trim().slice(0, 140) || SUKUT_REKLAMA.reklamaSarlavha
       const reklamaMatn = String(tana.reklamaMatn || '').trim().slice(0, 3000) || null
       const tgAloqaUrl = xavfsizHavola(tana.tgAloqaUrl, 500)
       const tgAloqaMatn = String(tana.tgAloqaMatn || '').trim().slice(0, 80) || SUKUT_REKLAMA.tgAloqaMatn
-      const tolovKartaRaqam = String(tana.tolovKartaRaqam || '').trim().slice(0, 40) || null
-      const tolovKartaEgasi = String(tana.tolovKartaEgasi || '').trim().slice(0, 120) || null
-      const tolovIzoh = String(tana.tolovIzoh || '').trim().slice(0, 1000) || null
       const sinovKun = Math.max(1, Math.min(30, parseInt(String(tana.sinovKun ?? 3), 10) || 3))
       const sinovDarsSoni = Math.max(1, Math.min(20, parseInt(String(tana.sinovDarsSoni ?? 3), 10) || 3))
       const afzalliklar = Array.isArray(tana.afzalliklar)
         ? tana.afzalliklar.map((x) => String(x || '').trim()).filter(Boolean).slice(0, 8)
         : SUKUT_REKLAMA.afzalliklar
+
+      const kartaOzgarishBormi =
+        tana.tolovKartaRaqam !== undefined || tana.tolovKartaEgasi !== undefined || tana.tolovIzoh !== undefined
+      if (kartaOzgarishBormi && !huquq.pul) {
+        return NextResponse.json({ error: 'Karta ma’lumotlarini faqat moliya huquqli admin o‘zgartira oladi.' }, { status: 403 })
+      }
+      const pulMaydonlari = huquq.pul
+        ? {
+            tolovKartaRaqam: String(tana.tolovKartaRaqam || '').trim().slice(0, 40) || null,
+            tolovKartaEgasi: String(tana.tolovKartaEgasi || '').trim().slice(0, 120) || null,
+            tolovIzoh: String(tana.tolovIzoh || '').trim().slice(0, 1000) || null,
+          }
+        : {}
 
       const sozlama = await prisma.ilovaSozlama.upsert({
         where: { id: 'asosiy' },
@@ -317,9 +412,7 @@ export async function POST(request) {
           afzalliklar,
           tgAloqaUrl,
           tgAloqaMatn,
-          tolovKartaRaqam,
-          tolovKartaEgasi,
-          tolovIzoh,
+          ...pulMaydonlari,
           sinovKun,
           sinovDarsSoni,
         },
@@ -329,13 +422,22 @@ export async function POST(request) {
           afzalliklar,
           tgAloqaUrl,
           tgAloqaMatn,
-          tolovKartaRaqam,
-          tolovKartaEgasi,
-          tolovIzoh,
+          ...pulMaydonlari,
           sinovKun,
           sinovDarsSoni,
         },
       })
+      await prisma.auditLog
+        .create({
+          data: {
+            adminId: user.id,
+            action: 'ILOVA_SOZLAMA_YANGILANDI',
+            targetType: 'IlovaSozlama',
+            targetId: 'asosiy',
+            details: JSON.stringify({ kartaOzgarish: Boolean(huquq.pul && kartaOzgarishBormi) }),
+          },
+        })
+        .catch(() => {})
       return NextResponse.json({ success: true, sozlama })
     }
 
@@ -362,6 +464,22 @@ export async function POST(request) {
       const tartib = Number.isFinite(Number(tana.tartib)) ? Number(tana.tartib) : 0
 
       if (tana.id) {
+        const eskiKurs = await prisma.kurs.findUnique({
+          where: { id: String(tana.id) },
+          select: { id: true, narxSom: true, obunaKun: true },
+        })
+        if (!eskiKurs) {
+          return NextResponse.json({ error: 'Kurs topilmadi' }, { status: 404 })
+        }
+        const moliyaOzgardi =
+          (tana.narxSom !== undefined && narxSom !== eskiKurs.narxSom) ||
+          (tana.obunaKun !== undefined && obunaKun !== eskiKurs.obunaKun)
+        if (moliyaOzgardi && !huquq.pul) {
+          return NextResponse.json(
+            { error: 'Kurs narxi va obuna muddatini faqat moliya huquqli admin o‘zgartira oladi.' },
+            { status: 403 },
+          )
+        }
         const kurs = await prisma.kurs.update({
           where: { id: String(tana.id) },
           data: {
@@ -376,13 +494,19 @@ export async function POST(request) {
             ketmaKet,
             otishFoiz,
             quizKetmaKetSoni,
-            narxSom,
-            obunaKun,
+            ...(huquq.pul ? { narxSom, obunaKun } : {}),
             faol,
             tartib,
           },
         })
         return NextResponse.json({ success: true, kurs })
+      }
+
+      if (!huquq.pul && (narxSom > 0 || (tana.obunaKun !== undefined && obunaKun !== 30))) {
+        return NextResponse.json(
+          { error: 'Pullik kurs narxini faqat moliya huquqli admin belgilay oladi.' },
+          { status: 403 },
+        )
       }
 
       let slug = slugYasa(tana.slug || nomi, 'kurs')
@@ -403,8 +527,8 @@ export async function POST(request) {
           ketmaKet,
           otishFoiz,
           quizKetmaKetSoni,
-          narxSom,
-          obunaKun,
+          narxSom: huquq.pul ? narxSom : 0,
+          obunaKun: huquq.pul ? obunaKun : 30,
           faol,
           tartib,
         },
@@ -413,12 +537,32 @@ export async function POST(request) {
     }
 
     if (turi === 'kurs_ochir') {
+      if (!huquq.pul) {
+        return NextResponse.json(
+          { error: 'Kursni o‘chirish faqat moliya huquqli (superadmin) admin uchun ruxsat etiladi.' },
+          { status: 403 },
+        )
+      }
       if (!tana.id) return NextResponse.json({ error: 'Kurs ID kerak' }, { status: 400 })
-      await prisma.kurs.delete({ where: { id: String(tana.id) } })
+      const delId = String(tana.id)
+      await prisma.kurs.delete({ where: { id: delId } })
+      await prisma.auditLog
+        .create({
+          data: {
+            adminId: user.id,
+            action: 'KURS_OCHIRILDI',
+            targetType: 'Kurs',
+            targetId: delId,
+          },
+        })
+        .catch(() => {})
       return NextResponse.json({ success: true })
     }
 
     if (turi === 'azo_qosh') {
+      if (!huquq.foydalanuvchilar) {
+        return NextResponse.json({ error: 'A’zolik berishga ruxsatingiz yo‘q.' }, { status: 403 })
+      }
       const kursId = String(tana.kursId || '').trim()
       const userId = String(tana.userId || '').trim()
       if (!kursId || !userId) {
@@ -455,10 +599,24 @@ export async function POST(request) {
           ...(izoh !== null ? { izoh } : {}),
         },
       })
+      await prisma.auditLog
+        .create({
+          data: {
+            adminId: user.id,
+            action: 'AZOLIK_QOSHILDI',
+            targetType: 'KursAzolik',
+            targetId: azolik.id,
+            details: JSON.stringify({ kursId, userId, kun }),
+          },
+        })
+        .catch(() => {})
       return NextResponse.json({ success: true, azolik })
     }
 
     if (turi === 'azo_holat') {
+      if (!huquq.foydalanuvchilar) {
+        return NextResponse.json({ error: 'A’zolik holatini o‘zgartirishga ruxsatingiz yo‘q.' }, { status: 403 })
+      }
       const id = String(tana.id || '').trim()
       if (!id) return NextResponse.json({ error: 'A’zolik ID kerak' }, { status: 400 })
       if (tana.amal === 'ochir') {
@@ -467,6 +625,16 @@ export async function POST(request) {
         const holat = tana.holat === 'nofaol' ? 'nofaol' : 'faol'
         await prisma.kursAzolik.update({ where: { id }, data: { holat } })
       }
+      await prisma.auditLog
+        .create({
+          data: {
+            adminId: user.id,
+            action: tana.amal === 'ochir' ? 'AZOLIK_OCHIRILDI' : 'AZOLIK_HOLAT',
+            targetType: 'KursAzolik',
+            targetId: id,
+          },
+        })
+        .catch(() => {})
       return NextResponse.json({ success: true })
     }
 
@@ -501,6 +669,7 @@ export async function POST(request) {
       const tavsif = String(tana.tavsif || '').trim().slice(0, 1500) || null
       const aralashtir = tana.aralashtir !== false
       const izohKorsat = tana.izohKorsat !== false
+      const darsRaqam = Math.max(0, Math.min(999, Number.parseInt(String(tana.darsRaqam ?? 0), 10) || 0))
       const tartib = Number.isFinite(Number(tana.tartib)) ? Number(tana.tartib) : 0
       let majburiyVideoId = tana.majburiyVideoId ? String(tana.majburiyVideoId).trim() : null
       if (majburiyVideoId) {
@@ -522,11 +691,16 @@ export async function POST(request) {
           return NextResponse.json({ error: 'Test topilmadi' }, { status: 404 })
         }
         const qulflangan = mavjud.qulfSavollar || mavjud._count.urinishlar > 0
-        if (qulflangan && !tuzilmaBirXilmi(mavjud.savollar, norm.savollar)) {
+        if (
+          qulflangan &&
+          (!tuzilmaBirXilmi(mavjud.savollar, norm.savollar) ||
+            mavjud.kursId !== kursId ||
+            Number(mavjud.savolBankDanSoni || 0) !== savolBankDanSoni)
+        ) {
           return NextResponse.json(
             {
               error:
-                "Bu testni o'quvchilar yechishni boshlagan: savollar soni, ID lari yoki to'g'ri javob kalitini o'zgartirib bo'lmaydi (faqat matn/izoh imlosini tuzatish mumkin).",
+                "Bu testni o'quvchilar yechishni boshlagan: kurs, savol banki soni, savollar soni, ID lari yoki to'g'ri javob kalitini o'zgartirib bo'lmaydi (faqat matn/izoh imlosini tuzatish mumkin).",
             },
             { status: 409 },
           )
@@ -536,6 +710,7 @@ export async function POST(request) {
           where: { id: mavjud.id },
           data: {
             kursId,
+            darsRaqam,
             nomi,
             mavzuNomi,
             tavsif,
@@ -562,6 +737,7 @@ export async function POST(request) {
       const test = await prisma.kursMavzuTest.create({
         data: {
           kursId,
+          darsRaqam,
           slug,
           nomi,
           mavzuNomi,
@@ -605,6 +781,17 @@ export async function POST(request) {
         where: kursId ? { kursId } : {},
         data: { holat },
       })
+      await prisma.auditLog
+        .create({
+          data: {
+            adminId: user.id,
+            action: 'TESTLAR_OMMAVIY_HOLAT',
+            targetType: 'KursMavzuTest',
+            targetId: kursId || 'barchasi',
+            details: JSON.stringify({ holat, soni: res.count }),
+          },
+        })
+        .catch(() => {})
       return NextResponse.json({ success: true, yangilandiSoni: res.count, holat })
     }
 
@@ -619,6 +806,16 @@ export async function POST(request) {
         )
       }
       await prisma.kursMavzuTest.delete({ where: { id } })
+      await prisma.auditLog
+        .create({
+          data: {
+            adminId: user.id,
+            action: 'TEST_OCHIRILDI',
+            targetType: 'KursMavzuTest',
+            targetId: id,
+          },
+        })
+        .catch(() => {})
       return NextResponse.json({ success: true })
     }
 
@@ -658,6 +855,16 @@ export async function POST(request) {
       const id = String(tana.id || '').trim()
       if (!id) return NextResponse.json({ error: "E'lon ID kerak" }, { status: 400 })
       await prisma.kursElon.delete({ where: { id } })
+      await prisma.auditLog
+        .create({
+          data: {
+            adminId: user.id,
+            action: 'ELON_OCHIRILDI',
+            targetType: 'KursElon',
+            targetId: id,
+          },
+        })
+        .catch(() => {})
       return NextResponse.json({ success: true })
     }
 

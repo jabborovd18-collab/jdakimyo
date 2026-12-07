@@ -1,0 +1,34 @@
+.sahifa {
+  width: min(100%, 490px); margin: 0 auto; padding: 16px 16px max(32px,env(safe-area-inset-bottom));
+  display: grid; gap: 16px; align-items: start; color: var(--ilova-text);
+}
+.sarlavha, .brend, .mavzu { display: flex; align-items: center; }
+.sarlavha { justify-content: space-between; gap: 10px; }
+.brend { gap: 9px; font-weight: 800; }
+.brend img { border-radius: 9px; }
+.mavzu { gap: 2px; border-bottom: 1px solid var(--ilova-border); }
+.mavzu button { min-height: 44px; padding: 2px 9px; font-size: .78rem; color: var(--ilova-muted); border-bottom: 2px solid transparent; }
+.mavzu button[aria-pressed="true"] { border-color: var(--ilova-accent); color: var(--ilova-text); font-weight: 750; }
+.taklif, .shakl { min-width: 0; border: 1px solid var(--ilova-border); border-radius: 22px; }
+.taklif {
+  position: relative; isolation: isolate; overflow: hidden; padding: 18px;
+  background: radial-gradient(ellipse at 88% 50%, #08b78d38, transparent 40%),
+    linear-gradient(135deg,var(--ilova-surface-soft),var(--ilova-bg) 65%,var(--ilova-surface));
+  box-shadow: inset 0 1px 0 #b2ffe788, inset 0 -3px 7px #0aab8526, var(--ilova-shadow);
+}
+.sahna { display: grid; grid-template-columns: minmax(0,1fr) 34%; align-items: center; gap: 5px; margin-bottom: 13px; }
+.sahna h1 { font-size: clamp(1.9rem,7vw,2.8rem); line-height: 1.02; font-weight: 800; letter-spacing: -.045em; text-wrap: balance; }
+.sahna p { margin-top: 10px; font-size: .84rem; color: var(--ilova-muted); line-height: 1.45; }
+.sahna img { width: 100%; height: 146px; object-fit: contain; transform: rotate(6deg); filter: drop-shadow(0 8px 12px #10bf8c38); }
+.izoh { margin: 9px auto 0; text-align: center; font-size: .74rem; line-height: 1.4; color: var(--ilova-muted); }
+.shakl { padding: 16px; background: var(--ilova-surface); box-shadow: inset 0 1px 0 #e7fffb22; }
+.usullar { font-size: 1rem; font-weight: 750; margin-bottom: 12px; }
+.maydonlar { display: grid; gap: 12px; padding-top: 16px; }
+@media (min-width: 800px) {
+  .sahifa { width: min(100%,1024px); grid-template-columns: 1.08fr 1fr; gap: 24px; padding: 32px 24px; }
+  .sarlavha { grid-column: 1 / -1; }
+  .taklif, .shakl { padding: 24px; }
+  .sahna { min-height: 220px; grid-template-columns: minmax(0,1fr) 36%; }
+  .sahna img { height: 200px; }
+}
+

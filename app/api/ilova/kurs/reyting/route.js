@@ -1,8 +1,7 @@
 // app/api/ilova/kurs/reyting/route.js
 // /ilova/kurs ichidagi filtrlanadigan TOP-5 mavzu reytingi va umumiy kurs XP reytingi.
 import { NextResponse } from 'next/server'
-import { getServerSession } from 'next-auth'
-import { authOptions } from '@/app/api/auth/[...nextauth]/route'
+import { ilovaSessiyaOl } from '@/lib/ilova-sessiya'
 import { prisma } from '@/lib/prisma'
 import { ILOVA_ROBOTS_SARLAVHA } from '@/lib/ilova-kurs'
 import {
@@ -15,19 +14,17 @@ export const dynamic = 'force-dynamic'
 
 export async function GET(request) {
   try {
-    const session = await getServerSession(authOptions)
+    const session = await ilovaSessiyaOl(request)
     if (!session?.user?.id) {
       return NextResponse.json({ error: 'Avval tizimga kiring' }, { status: 401, headers: ILOVA_ROBOTS_SARLAVHA })
     }
 
     const userId = session.user.id
-    const [dbUser, azolik] = await Promise.all([
-      prisma.user.findUnique({ where: { id: userId }, select: { isBanned: true } }),
-      kursAzolikHolati(userId, session.user.role),
-    ])
+    const dbUser = await prisma.user.findUnique({ where: { id: userId }, select: { role: true, isBanned: true } })
     if (!dbUser || dbUser.isBanned) {
       return NextResponse.json({ error: 'Kirish cheklangan' }, { status: 403, headers: ILOVA_ROBOTS_SARLAVHA })
     }
+    const azolik = await kursAzolikHolati(userId, dbUser.role || session.user.role)
     if (!azolik.kirishRuxsati) {
       return NextResponse.json({ error: 'Kurs a’zoligi yo‘q' }, { status: 403, headers: ILOVA_ROBOTS_SARLAVHA })
     }

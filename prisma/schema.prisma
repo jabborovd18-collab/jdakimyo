@@ -187,13 +187,14 @@ model User {
 
   // JDA KIMYO ILOVA (/ilova/kurs)
   ilovaSinovBoshlandiAt DateTime?
-  ilovaSinovTgChatId    String?
+  ilovaSinovTgChatId    String?   @unique
   kursAzoliklar         KursAzolik[]
   kursUrinishlar        KursMavzuUrinish[]
   kursTopMukofotlar     KursTopMukofot[]
   kursElonTasdiqlar     KursElonTasdiq[]
   ilovaKirishKodlar     IlovaKirishKod[]
   ilovaSavolBelgilar    IlovaSavolBelgi[]
+  ilovaSavolShikoyatlar IlovaSavolShikoyat[]
   duellarBirinchi       KursDuel[]          @relation("DuelBirinchi")
   duellarIkkinchi       KursDuel[]          @relation("DuelIkkinchi")
   videoKorishlar        KursVideoKorish[]
@@ -201,6 +202,8 @@ model User {
   qollanmaOqishlar      KursQollanmaOqish[]
   masalaTopshiriqlar    KursMasalaTopshiriq[]
   audioTinglashlar      KursAudioTinglash[]
+  ilovaPushObunalar     IlovaPushObuna[]
+  ilovaEslatmaLoglar    IlovaEslatmaLog[]
 
   // ─── Shaxsiy chat ───
   // Ogohlantirish soni va yozish taqiqi — laboratoriya xarid taqiqi bilan
@@ -242,6 +245,9 @@ model User {
 
   // MAVSUMIY HAMKORLIK SINOVLARI
   partnershipAttempts   PartnershipAttempt[]
+
+  @@index([role])
+  @@index([isBanned])
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -2442,6 +2448,7 @@ model KursMavzuTest {
   urinishXp       Int       @default(20)
   qulfSavollar    Boolean   @default(false)
   majburiyVideoId String?
+  darsRaqam       Int?
   tartib          Int       @default(0)
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
@@ -2449,8 +2456,9 @@ model KursMavzuTest {
   kurs          Kurs               @relation(fields: [kursId], references: [id], onDelete: Cascade)
   majburiyVideo KursVideo?         @relation("TestMajburiyVideo", fields: [majburiyVideoId], references: [id], onDelete: SetNull)
   urinishlar    KursMavzuUrinish[]
-  topMukofotlar KursTopMukofot[]
-  savolBelgilar IlovaSavolBelgi[]
+  topMukofotlar   KursTopMukofot[]
+  savolBelgilar   IlovaSavolBelgi[]
+  savolShikoyatlar IlovaSavolShikoyat[]
 
   @@index([kursId, holat, tartib])
   @@index([boshlanishVaqti, tugashVaqti])
@@ -2481,6 +2489,7 @@ model KursMavzuUrinish {
   @@unique([testId, userId, urinishRaqami])
   @@index([testId, holat, urinishRaqami, ball, sarflanganSoniya])
   @@index([userId, holat, yakunlanganVaqt])
+  @@index([userId, boshlanganVaqt])
   @@index([holat, urinishRaqami, mukofotTekshirildi, yakunlanganVaqt])
 }
 
@@ -2498,8 +2507,8 @@ model KursTopMukofot {
   user User          @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([testId, userId])
+  @@unique([testId, orin])
   @@index([userId, olinganVaqt])
-  @@index([testId, orin])
 }
 
 model KursElon {
@@ -2559,6 +2568,7 @@ model IlovaKirishKod {
   @@index([turi, email, holat])
   @@index([turi, holat, tugashVaqti])
   @@index([chatId, holat])
+  @@index([userId, holat])
 }
 
 model IlovaSavolBelgi {
@@ -2574,6 +2584,30 @@ model IlovaSavolBelgi {
 
   @@unique([userId, testId, savolId, turi])
   @@index([userId, turi, createdAt])
+}
+
+model IlovaSavolShikoyat {
+  id           String    @id @default(cuid())
+  userId       String
+  testId       String
+  urinishId    String?
+  savolId      String
+  sabab        String    // matn | javob_yoq | bir_nechta | rasm | formula
+  izoh         String?   @db.Text
+  savolMatn    String?   @db.Text
+  holat        String    @default("yangi") // yangi | tuzatildi | rad_etildi
+  adminIzoh    String?   @db.Text
+  korilganById String?
+  korilganAt   DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  user User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  test KursMavzuTest @relation(fields: [testId], references: [id], onDelete: Cascade)
+
+  @@index([holat, createdAt])
+  @@index([testId, savolId])
+  @@index([userId, testId, savolId, holat])
 }
 
 model KursDuel {
@@ -2603,10 +2637,11 @@ model KursDuel {
   updatedAt        DateTime  @updatedAt
 
   kurs         Kurs  @relation(fields: [kursId], references: [id], onDelete: Cascade)
-  birinchiUser User  @relation("DuelBirinchi", fields: [birinchiUserId], references: [id], onDelete: Cascade)
+  birinchiUser User  @relation("DuelBirinchi", fields: [birinchiUserId], references: [id], onDelete: Restrict)
   ikkinchiUser User? @relation("DuelIkkinchi", fields: [ikkinchiUserId], references: [id], onDelete: SetNull)
 
   @@index([kursId, holat, turi, createdAt])
+  @@index([holat, boshlanganAt])
   @@index([birinchiUserId, yakunlanganAt])
   @@index([ikkinchiUserId, yakunlanganAt])
   @@index([golibUserId, yakunlanganAt])
@@ -2625,7 +2660,7 @@ model KursVideo {
   driveFileId      String?
   posterUrl        String?
   davomiylikSoniya Int?
-  hajmBayt         Int?
+  hajmBayt         BigInt?
   holat            String   @default("qoralama") // qoralama | faol | yopiq
   majburiyKorish   Boolean  @default(false) // true bo'lsa R2 pleyer oldinga surishni taqiqlaydi
   tartib           Int      @default(0)
@@ -2656,31 +2691,44 @@ model KursVideoKorish {
 
   @@unique([videoId, userId])
   @@index([userId, tugallandi])
+  @@index([videoId, tugallandi])
+  @@index([userId, oxirgiHeartbeatAt])
 }
 
 model Tolov {
-  id                 String    @id @default(cuid())
-  userId             String
-  kursId             String
-  summa              Int
-  noyobSumma         Int
-  tranzaksiyaId      String    @unique
-  chekRasmUrl        String?
-  holat              String    @default("kutilmoqda") // kutilmoqda | tasdiqlandi | rad_etildi | bekor
-  manba              String    @default("karta_chek") // karta_chek | payme | click
-  aiTahlil           Json?
-  tasdiqlaganAdminId String?
-  adminIzoh          String?
-  tasdiqlanganAt     DateTime?
-  createdAt          DateTime  @default(now())
-  updatedAt          DateTime  @updatedAt
+  id                  String    @id @default(cuid())
+  clickPrepareId      Int       @unique @default(autoincrement())
+  userId              String
+  kursId              String
+  summa               Int
+  noyobSumma          Int
+  tranzaksiyaId       String    @unique
+  tashqiTranzaksiyaId String?   @unique
+  tashqiHolat         Int?
+  yaratilganMs        BigInt?
+  bajarilganMs        BigInt?
+  bekorMs             BigInt?
+  bekorSabab          Int?
+  chekRasmUrl         String?
+  chekHash            String?
+  holat               String    @default("kutilmoqda") // kutilmoqda | tasdiqlandi | rad_etildi | bekor
+  manba               String    @default("karta_chek") // karta_chek | payme | click
+  aiTahlil            Json?
+  tasdiqlaganAdminId  String?
+  adminIzoh           String?
+  tasdiqlanganAt      DateTime?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-  kurs Kurs @relation(fields: [kursId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+  kurs Kurs @relation(fields: [kursId], references: [id], onDelete: Restrict)
 
   @@index([userId, createdAt])
   @@index([kursId, holat])
   @@index([holat, noyobSumma, createdAt])
+  @@index([holat, summa, createdAt])
+  @@index([chekHash])
+  @@index([tashqiHolat, manba])
 }
 
 model KursQollanma {
@@ -2807,9 +2855,11 @@ model KursMasalaTopshiriq {
   qizilSoni    Int      @default(0)
   otdi         Boolean  @default(false)
   holat        String   @default("kutilmoqda") // kutilmoqda | tekshirildi
-  providerMeta Json?
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  avvalOtdi           Boolean   @default(false)
+  tekshiruvBoshlandiAt DateTime?
+  providerMeta        Json?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
 
   toplam     KursMasalaToplam  @relation(fields: [toplamId], references: [id], onDelete: Cascade)
   user       User              @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -2817,6 +2867,7 @@ model KursMasalaTopshiriq {
 
   @@unique([toplamId, userId])
   @@index([userId, otdi])
+  @@index([userId, updatedAt])
 }
 
 model KursMasalaNatija {
@@ -2851,7 +2902,7 @@ model KursAudio {
   r2Kalit          String?
   audioUrl         String?
   davomiylikSoniya Int?
-  hajmBayt         Int?
+  hajmBayt         BigInt?
   holat            String   @default("faol") // qoralama | faol | yopiq
   tartib           Int      @default(0)
   createdAt        DateTime @default(now())
@@ -2877,4 +2928,45 @@ model KursAudioTinglash {
 
   @@unique([audioId, userId])
   @@index([userId, tinglandi])
+  @@index([audioId, tinglandi])
+  @@index([userId, oxirgiTinglanganAt])
+}
+
+model IlovaPushObuna {
+  id                 String    @id @default(cuid())
+  userId             String
+  endpoint           String    @unique
+  p256dh             String
+  auth               String
+  userAgent          String?
+  faol               Boolean   @default(true)
+  xatoSoni           Int       @default(0)
+  oxirgiYuborilganAt DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, faol])
+}
+
+model IlovaEslatmaLog {
+  id            String   @id @default(cuid())
+  userId        String
+  kunKaliti     String   // Toshkent sanasi: YYYY-MM-DD
+  sabab         String   // ertalab | kechki_choy | asabiy_2_3kun | dramatik_4plus | qizil_mavzu | top5_xavf | duel | admin_kreativ
+  unikalKalit   String?  @unique // masalan: userId:2026-12-04:kunlik (avto spamsizlik kafolati)
+  shablonKod    String
+  sarlavha      String
+  matn          String   @db.Text
+  kanallar      String   // push,telegram
+  pushYuborildi Int      @default(0)
+  tgYuborildi   Boolean  @default(false)
+  createdAt     DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, kunKaliti])
+  @@index([kunKaliti, sabab])
+  @@index([userId, createdAt])
 }

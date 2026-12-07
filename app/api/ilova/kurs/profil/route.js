@@ -2,14 +2,13 @@
 // /ilova/kurs ichidan kurs o'quvchisining qisqa profil ma'lumotlarini tahrirlash
 // (ism-familiya, o'qish joyi/maktab va kurs maqsadi).
 import { NextResponse } from 'next/server'
-import { getServerSession } from 'next-auth'
-import { authOptions } from '@/app/api/auth/[...nextauth]/route'
+import { ilovaSessiyaOl } from '@/lib/ilova-sessiya'
 import { prisma } from '@/lib/prisma'
 import { ILOVA_ROBOTS_SARLAVHA } from '@/lib/ilova-kurs'
 
 export async function POST(request) {
   try {
-    const session = await getServerSession(authOptions)
+    const session = await ilovaSessiyaOl(request)
     if (!session?.user?.id) {
       return NextResponse.json(
         { error: 'Avval tizimga kiring' },

@@ -15,6 +15,7 @@ import {
 } from '@/lib/cron-ishlar'
 import { iqtibosniTarqat } from '@/lib/iqtibos-yubor'
 import { top5MukofotlarniHisobla } from '@/lib/ilova-kurs-reyting'
+import { kursObunachilarigaKreativTarqat } from '@/lib/ilova-bildirishnoma'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
@@ -57,6 +58,15 @@ export async function GET(request) {
     natija.ilovaTop5 = await top5MukofotlarniHisobla()
   } catch (e) {
     natija.ilovaTop5 = { xato: e.message }
+  }
+
+  try {
+    natija.ilovaErtalabPush = await kursObunachilarigaKreativTarqat({
+      vaqtTuri: 'ertalab',
+      maqsad: 'bugun_kirmagan',
+    })
+  } catch (e) {
+    natija.ilovaErtalabPush = { xato: e.message }
   }
 
   return NextResponse.json({ success: true, ...natija })

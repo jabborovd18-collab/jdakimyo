@@ -4,6 +4,7 @@ import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { checkAdminAuth } from '@/lib/admin-auth'
 import { savollarniNormallashtir } from '@/lib/ilova-kurs'
+import { adminCsrfTekshir } from '@/lib/xavfsiz'
 
 export const dynamic = 'force-dynamic'
 
@@ -19,6 +20,7 @@ export async function GET(request) {
 
     const savollar = await prisma.kursSavolBank.findMany({
       where: {
+        faol: true,
         ...(kursId ? { kursId } : {}),
         ...(darsRaqam !== null && darsRaqam !== '' ? { darsRaqam: parseInt(darsRaqam, 10) || 0 } : {}),
       },
@@ -34,8 +36,11 @@ export async function GET(request) {
 
 export async function POST(request) {
   try {
-    const { isAdmin, huquq } = await checkAdminAuth('kontent')
-    if (!isAdmin || !huquq) {
+    if (!adminCsrfTekshir(request)) {
+      return NextResponse.json({ error: 'Noto‘g‘ri Origin sarlavhasi' }, { status: 403 })
+    }
+    const { isAdmin, huquq, user } = await checkAdminAuth('kontent')
+    if (!isAdmin || !huquq || !user) {
       return NextResponse.json({ error: "Ruxsat yo'q" }, { status: 403 })
     }
 
@@ -69,8 +74,49 @@ export async function POST(request) {
       return NextResponse.json({ success: true, qoshildi: res.count })
     }
 
+    if (amal === 'tahrir' && body.id) {
+      const id = String(body.id).trim()
+      const tek = savollarniNormallashtir([body.savol || body])
+      if (!tek.ok) {
+        return NextResponse.json({ error: tek.xato }, { status: 400 })
+      }
+      const s = tek.savollar[0]
+      const qiyinlik = ['oson', 'orta', 'qiyin'].includes(body.qiyinlik) ? body.qiyinlik : undefined
+      const darsRaqam =
+        body.darsRaqam !== undefined && body.darsRaqam !== null && String(body.darsRaqam).trim() !== ''
+          ? Math.max(0, Math.min(999, parseInt(body.darsRaqam, 10) || 0))
+          : undefined
+      const yangi = await prisma.kursSavolBank.update({
+        where: { id },
+        data: {
+          matn: s.matn,
+          rasmUrl: s.rasmUrl || null,
+          variantlar: s.variantlar,
+          togriId: s.togriId,
+          izoh: s.izoh || null,
+          ...(qiyinlik ? { qiyinlik } : {}),
+          ...(darsRaqam !== undefined ? { darsRaqam } : {}),
+        },
+      })
+      return NextResponse.json({ success: true, savol: yangi })
+    }
+
     if (amal === 'ochir' && body.id) {
-      await prisma.kursSavolBank.delete({ where: { id: String(body.id) } })
+      const id = String(body.id)
+      await prisma.kursSavolBank.update({
+        where: { id },
+        data: { faol: false },
+      })
+      await prisma.auditLog
+        .create({
+          data: {
+            adminId: user.id,
+            action: 'SAVOL_BANK_OCHIRILDI',
+            targetType: 'KursSavolBank',
+            targetId: id,
+          },
+        })
+        .catch(() => {})
       return NextResponse.json({ success: true })
     }
 

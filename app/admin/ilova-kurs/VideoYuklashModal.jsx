@@ -4,6 +4,7 @@ import { useState } from 'react'
 import toast from 'react-hot-toast'
 import { AdminModal, AdminBadge } from '@/components/admin/AdminUI'
 import Ikon from '@/components/Ikon'
+import VideoDriveRoyxatBloki from './VideoDriveRoyxatBloki'
 
 export default function VideoYuklashModal({
   open,
@@ -15,8 +16,9 @@ export default function VideoYuklashModal({
 }) {
   const [kursId, setKursId] = useState(tahrirVideo?.kursId || kurslar[0]?.id || '')
   const [bolim, setBolim] = useState(tahrirVideo?.bolim || 'usul')
-  const [darsRaqam, setDarsRaqam] = useState(tahrirVideo?.darsRaqam ?? 18)
+  const [darsRaqam, setDarsRaqam] = useState(tahrirVideo?.darsRaqam ?? 1)
   const [turRaqami, setTurRaqami] = useState(tahrirVideo?.turRaqami ?? 1)
+  const [posterUrl, setPosterUrl] = useState(tahrirVideo?.posterUrl || '')
   const [nomi, setNomi] = useState(tahrirVideo?.nomi || '')
   const [tavsif, setTavsif] = useState(tahrirVideo?.tavsif || '')
   const [holat, setHolat] = useState(tahrirVideo?.holat || 'qoralama')
@@ -195,6 +197,7 @@ export default function VideoYuklashModal({
           manbaTuri,
           r2Kalit: r2Kalit || null,
           driveHavola: driveHavola || null,
+          posterUrl: posterUrl?.trim() || null,
           hajmBayt,
           davomiylikSoniya,
           holat,
@@ -324,6 +327,17 @@ export default function VideoYuklashModal({
           />
         </div>
 
+        <div>
+          <label className="block text-xs font-semibold text-[var(--v3-xira)] mb-1">Muqova rasmi (posterUrl, ixtiyoriy)</label>
+          <input
+            type="url"
+            value={posterUrl}
+            onChange={(e) => setPosterUrl(e.target.value)}
+            placeholder="https://.../poster.jpg"
+            className="v3-kirish w-full text-xs font-mono"
+          />
+        </div>
+
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
           <label className="inline-flex items-center gap-2 text-xs text-[var(--v3-xira)] cursor-pointer">
             <input
@@ -413,7 +427,7 @@ export default function VideoYuklashModal({
               {yuklanmoqda && yuklashFoiz > 0 && (
                 <div className="h-2 w-full rounded-full bg-white/10 overflow-hidden">
                   <div
-                    className="h-full bg-gradient-to-r from-cyan-400 to-fuchsia-400 transition-all"
+                    className="h-full bg-cyan-400 transition-all"
                     style={{ width: `${yuklashFoiz}%` }}
                   />
                 </div>
@@ -425,78 +439,21 @@ export default function VideoYuklashModal({
             </div>
           )}
 
-          {/* 5 TB Google Drive arxiv / import bo'limi */}
-          <div className="space-y-2 pt-2 border-t border-white/10">
-            <label className="block text-[11px] font-semibold text-[var(--v3-xira)]">
-              5 TB Google Drive havolasi yoki File ID {manbaTuri === 'r2' ? '(ixtiyoriy arxiv / R2 ga tortish)' : '(majburiy)'}
-            </label>
-            <div className="flex flex-wrap items-center gap-2">
-              <input
-                value={driveHavola}
-                onChange={(e) => setDriveHavola(e.target.value)}
-                placeholder="https://drive.google.com/file/d/.../view yoki File ID"
-                className="v3-kirish flex-1 min-w-[200px] text-xs font-mono"
-              />
-              {konfig?.driveTayyor && (
-                <button
-                  type="button"
-                  onClick={drivePapkaOlish}
-                  disabled={driveQidirmoqda}
-                  className="v3-tugma text-xs py-1.5 px-3"
-                >
-                  {driveQidirmoqda ? 'Olinmoqda...' : 'Drive papkani ko‘rish'}
-                </button>
-              )}
-              {manbaTuri === 'r2' && konfig?.r2Tayyor && konfig?.driveTayyor && (
-                <button
-                  type="button"
-                  disabled={yuklanmoqda}
-                  onClick={() => driveDanR2ga()}
-                  className="v3-tugma text-xs py-1.5 px-3 border-cyan-500/40 text-cyan-200"
-                >
-                  Drive → R2 ga ko‘chirish
-                </button>
-              )}
-            </div>
-
-            {driveRoyxat.length > 0 && (
-              <div className="max-h-40 overflow-y-auto rounded-lg border border-white/10 bg-[#070b1a] divide-y divide-white/5">
-                {driveRoyxat.map((f) => (
-                  <div key={f.id} className="px-2.5 py-1.5 flex items-center justify-between gap-2 text-xs">
-                    <div className="min-w-0">
-                      <div className="truncate text-[var(--v3-matn)] font-medium">{f.nomi}</div>
-                      <div className="text-[10px] text-[var(--v3-xira)]">
-                        {(f.hajmBayt / 1024 / 1024).toFixed(1)} MB
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setDriveHavola(f.id)
-                          if (!nomi.trim()) setNomi(f.nomi.replace(/\.[^.]+$/, ''))
-                          if (f.davomiylikSoniya) setDavomiylikSoniya(f.davomiylikSoniya)
-                          setHajmBayt(f.hajmBayt)
-                        }}
-                        className="v3-tugma text-[11px] py-1 px-2"
-                      >
-                        Tanlash
-                      </button>
-                      {konfig?.r2Tayyor && (
-                        <button
-                          type="button"
-                          onClick={() => driveDanR2ga(f.id)}
-                          className="v3-tugma text-[11px] py-1 px-2 text-cyan-200"
-                        >
-                          R2 ga
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
+          <VideoDriveRoyxatBloki
+            manbaTuri={manbaTuri}
+            konfig={konfig}
+            driveHavola={driveHavola}
+            setDriveHavola={setDriveHavola}
+            drivePapkaOlish={drivePapkaOlish}
+            driveQidirmoqda={driveQidirmoqda}
+            yuklanmoqda={yuklanmoqda}
+            driveDanR2ga={driveDanR2ga}
+            driveRoyxat={driveRoyxat}
+            nomi={nomi}
+            setNomi={setNomi}
+            setDavomiylikSoniya={setDavomiylikSoniya}
+            setHajmBayt={setHajmBayt}
+          />
         </div>
 
         <div className="flex justify-end gap-2 pt-2">

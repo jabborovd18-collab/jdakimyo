@@ -17,6 +17,7 @@ export default function IlovaQrTasdiqSahifa() {
 
   const [qrHolat, setQrHolat] = useState('yuklanmoqda') // yuklanmoqda | kutilmoqda | tasdiqlangan | xato
   const [xatoMatn, setXatoMatn] = useState('')
+  const [qurilmaMatn, setQurilmaMatn] = useState('')
   const [tasdiqlanmoqda, setTasdiqlanmoqda] = useState(false)
 
   const tekshir = useCallback(async () => {
@@ -39,6 +40,7 @@ export default function IlovaQrTasdiqSahifa() {
       }
       if (data.holat === 'kutilmoqda') {
         setQrHolat('kutilmoqda')
+        if (data.qurilma) setQurilmaMatn(data.qurilma)
       } else if (data.holat === 'tasdiqlangan' || data.holat === 'ishlatilgan') {
         setQrHolat('tasdiqlangan')
       } else {
@@ -82,7 +84,7 @@ export default function IlovaQrTasdiqSahifa() {
 
   return (
     <div className="mx-auto max-w-md min-h-[100dvh] flex flex-col justify-center px-4 py-8">
-      <div className="rounded-3xl border border-cyan-400/25 bg-[#0e1633]/95 p-6 shadow-2xl space-y-5 text-center">
+      <div className="rounded-3xl border border-cyan-400/25 bg-[var(--ilova-surface)] p-6 shadow-2xl space-y-5 text-center">
         <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-cyan-400/30 bg-cyan-500/15 text-cyan-300">
           <Ikon nom={qrHolat === 'tasdiqlangan' ? 'tasdiq' : 'doska'} olcham={28} />
         </div>
@@ -103,7 +105,7 @@ export default function IlovaQrTasdiqSahifa() {
             <button
               type="button"
               onClick={() => router.push('/ilova/kurs')}
-              className="jda-bosish w-full rounded-xl bg-gradient-to-r from-cyan-500 to-fuchsia-500 py-3 text-sm font-bold text-white"
+              className="jda-bosish w-full rounded-xl bg-[var(--ilova-accent)] py-3 text-sm font-bold text-slate-950"
             >
               Ilovaga qaytish
             </button>
@@ -114,13 +116,25 @@ export default function IlovaQrTasdiqSahifa() {
               <h1 className="text-lg font-extrabold text-white">QR kod eskirgan</h1>
               <p className="text-xs text-rose-200 mt-1">{xatoMatn}</p>
             </div>
-            <button
-              type="button"
-              onClick={() => router.push('/ilova/kurs')}
-              className="jda-bosish w-full rounded-xl border border-white/15 bg-white/10 py-3 text-sm font-bold text-white"
-            >
-              Ilovani ochish
-            </button>
+            <div className="flex flex-col gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setQrHolat('yuklanmoqda')
+                  tekshir()
+                }}
+                className="jda-bosish min-h-[44px] w-full rounded-xl bg-[var(--ilova-accent)] py-3 text-sm font-bold text-slate-950"
+              >
+                Qayta tekshirish
+              </button>
+              <button
+                type="button"
+                onClick={() => router.push('/ilova/kurs')}
+                className="jda-bosish min-h-[44px] w-full rounded-xl border border-[var(--ilova-border)] bg-white/10 py-3 text-sm font-bold text-white"
+              >
+                Ilovani ochish
+              </button>
+            </div>
           </div>
         ) : session?.user ? (
           <div className="space-y-4">
@@ -132,7 +146,12 @@ export default function IlovaQrTasdiqSahifa() {
                   @{session.user.username || session.user.email}
                 </span>
               </p>
-              <p className="text-[11px] text-slate-400 mt-2">
+              {qurilmaMatn && (
+                <div className="mt-2.5 inline-block rounded-xl border border-cyan-400/25 bg-cyan-500/10 px-3 py-1.5 text-xs text-cyan-200">
+                  So‘rov qurilmasi: <strong>{qurilmaMatn}</strong>
+                </div>
+              )}
+              <p className="text-xs text-slate-400 mt-2">
                 Ushbu kompyuterda JDA Kimyo darslarini ko‘rishga ruxsat berasizmi?
               </p>
             </div>
@@ -140,14 +159,14 @@ export default function IlovaQrTasdiqSahifa() {
               type="button"
               disabled={tasdiqlanmoqda}
               onClick={ruxsatBer}
-              className="jda-bosish w-full rounded-xl bg-gradient-to-r from-cyan-500 to-emerald-500 py-3.5 text-sm font-extrabold text-slate-950 shadow-lg disabled:opacity-50"
+              className="jda-bosish min-h-[44px] w-full rounded-xl bg-[var(--ilova-accent)] py-3.5 text-sm font-extrabold text-slate-950 shadow-lg disabled:opacity-50"
             >
               {tasdiqlanmoqda ? 'Tasdiqlanmoqda...' : 'Ha, kompyuterga ruxsat berish'}
             </button>
             <button
               type="button"
               onClick={() => router.push('/ilova/kurs')}
-              className="w-full rounded-xl border border-white/10 bg-white/5 py-2.5 text-xs font-bold text-slate-300"
+              className="min-h-[44px] w-full rounded-xl border border-[var(--ilova-border)] bg-white/5 py-2.5 text-xs font-bold text-slate-300"
             >
               Bekor qilish
             </button>
@@ -156,7 +175,7 @@ export default function IlovaQrTasdiqSahifa() {
           <div className="space-y-3 text-left">
             <div className="text-center space-y-1">
               <h1 className="text-base font-extrabold text-white">Avval telefonda kiring</h1>
-              <p className="text-[11px] text-slate-300">
+              <p className="text-xs text-slate-300">
                 Hisobingizga kirishingiz bilan kompyuterga 1 bosishda ruxsat berishingiz mumkin. Agar ilovaga allaqachon kirgan bo‘lsangiz, ilovadagi <strong className="text-cyan-300">Profil → Kompyuterda ochish</strong> ga 6 xonali kodni kiriting.
               </p>
             </div>

@@ -1,7 +1,7 @@
 // components/BoyitilganMatn.jsx
 //
 // JDA KIMYO — MIXED MARKDOWN & KATEX FORMULALAR RENDERERI
-// Matn ichidagi $...$ va $$...$$ KaTeX formulalari hamda **qalin** so'zlarni chiroyli render qiladi.
+// Matn ichidagi $...$ va $$...$$ hamda avtomatik kimyo formulalarini xavfsiz render qiladi.
 
 "use client";
 
@@ -10,13 +10,22 @@ import katex from "katex";
 import "katex/contrib/mhchem";
 import "katex/dist/katex.min.css";
 import LatexBoyMatn from "@/components/LatexBoyMatn.jsx";
+import { kimyoMatnniLatexga } from "@/lib/kimyo-matn-format.js";
 
-export default function BoyitilganMatn({ matn = "", className = "" }) {
+const KATEX_XAVFSIZ_OPS = {
+  throwOnError: false,
+  output: "htmlAndMathml",
+  trust: false,
+  maxExpand: 200,
+  maxSize: 50,
+};
+
+export default function BoyitilganMatn({ matn = "", className = "", autoKimyo = true }) {
   const renderedElements = useMemo(() => {
     if (!matn || typeof matn !== "string") return null;
+    const tayyorMatn = autoKimyo ? kimyoMatnniLatexga(matn) : matn;
 
-    // 1. Qatorlarga ajratish
-    const qatorlar = matn.split("\n");
+    const qatorlar = tayyorMatn.split("\n");
 
     return qatorlar.map((qator, qIdx) => {
       const qatorTrimmed = qator.trim();
@@ -25,23 +34,21 @@ export default function BoyitilganMatn({ matn = "", className = "" }) {
         return <div key={qIdx} className="h-2" />;
       }
 
-      // Display Math: Butun qator $$...$$ bo'lsa
       if (qatorTrimmed.startsWith("$$") && qatorTrimmed.endsWith("$$")) {
         const raw = qatorTrimmed.slice(2, -2).trim();
         try {
           const html = katex.renderToString(raw, {
+            ...KATEX_XAVFSIZ_OPS,
             displayMode: true,
-            throwOnError: false,
-            output: "htmlAndMathml",
           });
           return (
             <div
               key={qIdx}
-              className="my-2 p-2.5 rounded-xl bg-[var(--v3-fon)] border border-[var(--v3-chiziq)] overflow-x-auto text-center font-mono font-bold text-[var(--v3-urgu)] shadow-2xs"
+              className="my-2 p-3 rounded-xl bg-[var(--ilova-surface-soft,var(--v3-fon,rgba(15,23,42,0.55)))] border border-[var(--ilova-border,var(--v3-chiziq,rgba(148,163,184,0.22)))] max-w-full overflow-x-auto text-center font-semibold text-slate-100"
               dangerouslySetInnerHTML={{ __html: html }}
             />
           );
-        } catch (e) {
+        } catch {
           return (
             <div key={qIdx} className="my-1.5 p-2 font-mono text-xs overflow-x-auto">
               {raw}
@@ -50,77 +57,68 @@ export default function BoyitilganMatn({ matn = "", className = "" }) {
         }
       }
 
-      // Inline formulalarni ($...$ va $$...$$) ajratish
-      const qismlar = qator.split(/(\$\$[\s\S]*?\$\$|\$[^$\n]+?\$)/g);
-
       return (
-        <p key={qIdx} className="leading-relaxed">
-          {qismlar.map((qism, pIdx) => {
-            if (!qism) return null;
-
-            // Display math fragment
-            if (qism.startsWith("$$") && qism.endsWith("$$")) {
-              const raw = qism.slice(2, -2).trim();
-              try {
-                const html = katex.renderToString(raw, {
-                  displayMode: true,
-                  throwOnError: false,
-                  output: "htmlAndMathml",
-                });
-                return (
-                  <span
-                    key={pIdx}
-                    className="block my-2 p-2 rounded-xl bg-[var(--v3-fon)] border border-[var(--v3-chiziq)] overflow-x-auto text-center font-mono font-bold text-[var(--v3-urgu)]"
-                    dangerouslySetInnerHTML={{ __html: html }}
-                  />
-                );
-              } catch (e) {
-                return <code key={pIdx} className="font-mono">{raw}</code>;
-              }
-            }
-
-            // Inline math fragment: $...$
-            if (qism.startsWith("$") && qism.endsWith("$")) {
-              const raw = qism.slice(1, -1).trim();
-              try {
-                const html = katex.renderToString(raw, {
-                  displayMode: false,
-                  throwOnError: false,
-                  output: "htmlAndMathml",
-                });
-                return (
-                  <span
-                    key={pIdx}
-                    className="inline-block px-0.5 font-mono font-bold text-[var(--v3-urgu)]"
-                    dangerouslySetInnerHTML={{ __html: html }}
-                  />
-                );
-              } catch (e) {
-                return <span key={pIdx} className="font-mono">{raw}</span>;
-              }
-            }
-
-            // Oddiy matn ichidagi **qalin** qismlar
-            return <span key={pIdx}>{renderMarkdownQalin(qism)}</span>;
-          })}
+        <p key={qIdx} className="leading-relaxed break-words">
+          <InlineBoySegments matn={qator} />
         </p>
       );
     });
-  }, [matn]);
+  }, [matn, autoKimyo]);
 
   return <div className={`boyitilgan-matn space-y-1 ${className}`}>{renderedElements}</div>;
 }
 
-function renderMarkdownQalin(text) {
-  const parts = text.split(/(\*\*.*?\*\*)/g);
-  return parts.map((p, i) => {
-    if (p.startsWith("**") && p.endsWith("**")) {
+function InlineBoySegments({ matn = "" }) {
+  const qismlar = String(matn).split(/(\*\*[^*\n]+\*\*|\$\$[\s\S]*?\$\$|\$[^$\n]+?\$)/g);
+  return qismlar.map((qism, pIdx) => {
+    if (!qism) return null;
+
+    if (qism.startsWith("**") && qism.endsWith("**") && qism.length > 4) {
       return (
-        <strong key={i} className="font-bold text-[var(--v3-matn)]">
-          <LatexBoyMatn matn={p.slice(2, -2)} />
+        <strong key={pIdx} className="font-bold text-[var(--ilova-text,var(--v3-matn,#f1f5f9))]">
+          <InlineBoySegments matn={qism.slice(2, -2)} />
         </strong>
       );
     }
-    return <LatexBoyMatn key={i} matn={p} />;
+
+    if (qism.startsWith("$$") && qism.endsWith("$$")) {
+      const raw = qism.slice(2, -2).trim();
+      try {
+        const html = katex.renderToString(raw, {
+          ...KATEX_XAVFSIZ_OPS,
+          displayMode: true,
+        });
+        return (
+          <span
+            key={pIdx}
+            className="block my-2 p-2.5 rounded-xl bg-[var(--ilova-surface-soft,var(--v3-fon,rgba(15,23,42,0.55)))] border border-[var(--ilova-border,var(--v3-chiziq,rgba(148,163,184,0.22)))] max-w-full overflow-x-auto text-center font-semibold text-slate-100"
+            dangerouslySetInnerHTML={{ __html: html }}
+          />
+        );
+      } catch {
+        return <code key={pIdx} className="font-mono">{raw}</code>;
+      }
+    }
+
+    if (qism.startsWith("$") && qism.endsWith("$")) {
+      const raw = qism.slice(1, -1).trim();
+      try {
+        const html = katex.renderToString(raw, {
+          ...KATEX_XAVFSIZ_OPS,
+          displayMode: false,
+        });
+        return (
+          <span
+            key={pIdx}
+            className="inline-block max-w-full overflow-x-auto align-baseline px-0.5 text-inherit"
+            dangerouslySetInnerHTML={{ __html: html }}
+          />
+        );
+      } catch {
+        return <span key={pIdx}>{raw}</span>;
+      }
+    }
+
+    return <LatexBoyMatn key={pIdx} matn={qism} />;
   });
 }

@@ -3,7 +3,7 @@
 import { NextResponse } from 'next/server'
 import { put } from '@vercel/blob'
 import { checkAdminAuth } from '@/lib/admin-auth'
-import { rasmSehrliBaytTuri } from '@/lib/xavfsiz'
+import { adminCsrfTekshir, rasmSehrliBaytTuri } from '@/lib/xavfsiz'
 
 const MAX_RASM_BYTES = 5 * 1024 * 1024
 const MAX_PDF_BYTES = 15 * 1024 * 1024
@@ -29,6 +29,9 @@ function pdfSehrliBaytmi(buf) {
 
 export async function POST(request) {
   try {
+    if (!adminCsrfTekshir(request)) {
+      return NextResponse.json({ error: 'Noto‘g‘ri Origin sarlavhasi' }, { status: 403 })
+    }
     const { isAdmin, huquq } = await checkAdminAuth('kontent')
     if (!isAdmin || !huquq) {
       return NextResponse.json({ error: "Ruxsat yo'q" }, { status: 403 })

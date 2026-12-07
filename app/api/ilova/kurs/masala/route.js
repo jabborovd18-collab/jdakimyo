@@ -4,14 +4,15 @@
 // ogohlantirishdan keyin aynan o'sha masalaning daftar yechimini ochish API.
 import crypto from 'node:crypto'
 import { NextResponse } from 'next/server'
-import { getServerSession } from 'next-auth'
 import { put } from '@vercel/blob'
-import { authOptions } from '@/app/api/auth/[...nextauth]/route'
+import { ilovaSessiyaOl } from '@/lib/ilova-sessiya'
 import { prisma } from '@/lib/prisma'
 import { ILOVA_ROBOTS_SARLAVHA } from '@/lib/ilova-kurs'
 import { kursAzolikHolati, kursZanjiriniYukle } from '@/lib/ilova-kurs-reyting'
 import { rasmSehrliBaytTuri } from '@/lib/xavfsiz'
-import { tezlikOshdimi } from '@/lib/tezlik-cheklov'
+import { tezlikOshdimiDb } from '@/lib/tezlik-cheklov'
+import { r2ImzolanganHavola, r2KonfigOl } from '@/lib/ilova-video'
+import { xavfsizTashqiHttpsTekshir } from '@/lib/xavfsiz'
 import {
   daftarRasmlariniTekshir,
   MASALA_RANG,
@@ -52,6 +53,27 @@ function savollarKalitXeshi(masalalar = []) {
 }
 
 async function blobgaYuklash({ kalit, buffer, mime }) {
+  const r2 = r2KonfigOl()
+  if (r2.tayyor) {
+    const putUrl = r2ImzolanganHavola({
+      method: 'PUT',
+      kalit,
+      muddatSoniya: 300,
+      konfig: r2,
+      contentType: mime,
+      contentLength: buffer.length,
+    })
+    const res = await fetch(putUrl, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': mime,
+        'Content-Length': String(buffer.length),
+      },
+      body: buffer,
+      signal: AbortSignal.timeout(20000),
+    })
+    if (res.ok) return `r2://${kalit}`
+  }
   for (let urinish = 0; urinish < 2; urinish += 1) {
     try {
       const blob = await put(kalit, buffer, {
@@ -71,7 +93,7 @@ async function blobgaYuklash({ kalit, buffer, mime }) {
   throw new Error('Blob yuklashda xatolik')
 }
 
-async function namunaVideoXaritasiOl(kursId, darsRaqam, usulVaqtKodlari = []) {
+async function namunaVideoXaritasiOl(kursId, darsRaqam, usulVaqtKodlari = [], toplamNomi = '') {
   const videolar = await prisma.kursVideo.findMany({
     where: {
       kursId,
@@ -82,13 +104,17 @@ async function namunaVideoXaritasiOl(kursId, darsRaqam, usulVaqtKodlari = []) {
     orderBy: [{ darsRaqam: 'desc' }, { turRaqami: 'asc' }, { tartib: 'asc' }],
   })
   const darsVideolari = videolar.filter((v) => Number(v.darsRaqam) === Number(darsRaqam))
+  const isMaxsus = /maxsus/i.test(toplamNomi || '')
+  const mosMaxsusmi = (v) => /maxsus/i.test(v.nomi || '') || Number(v.turRaqami) === 2
+  const mosDarsVideolari = darsVideolari.filter((v) => mosMaxsusmi(v) === isMaxsus)
+  const tanlovVideolar = mosDarsVideolari.length > 0 ? mosDarsVideolari : darsVideolari
   // Bitta uzun masala videosi yuklanganda (turRaqami = 0 yoki darsda yagona usul videosi) barcha 1..10 usullar shu videoga bog'lanadi
   const umumiyDarsVideo =
-    darsVideolari.find((v) => v.turRaqami === 0) ||
-    (darsVideolari.length === 1 ? darsVideolari[0] : darsVideolari.find((v) => v.turRaqami === 1) || null)
+    tanlovVideolar.find((v) => v.turRaqami === 0) ||
+    (tanlovVideolar.length === 1 ? tanlovVideolar[0] : tanlovVideolar.find((v) => v.turRaqami === 1) || tanlovVideolar[0] || null)
 
   const turVideoMap = new Map()
-  for (const v of darsVideolari) {
+  for (const v of tanlovVideolar) {
     if (v.turRaqami > 0 && !turVideoMap.has(v.turRaqami)) {
       turVideoMap.set(v.turRaqami, v)
     }
@@ -106,7 +132,7 @@ async function namunaVideoXaritasiOl(kursId, darsRaqam, usulVaqtKodlari = []) {
   return {
     olish(usulRaqami) {
       const raq = Number(usulRaqami) || 1
-      const aniqDarsKlipsi = darsVideolari.find((v) => Number(v.turRaqami) === raq)
+      const aniqDarsKlipsi = tanlovVideolar.length > 1 ? tanlovVideolar.find((v) => Number(v.turRaqami) === raq) : null
       const video = aniqDarsKlipsi || umumiyDarsVideo || turVideoMap.get(raq) || null
       if (!video) return null
       const vaqt = vaqtMap.get(raq) || null
@@ -170,7 +196,7 @@ async function masalaRuxsatTekshir({ toplam, azolik, userId }) {
 
 export async function GET(request) {
   try {
-    const session = await getServerSession(authOptions)
+    const session = await ilovaSessiyaOl(request)
     if (!session?.user?.id) {
       return NextResponse.json({ error: 'Kirish talab qilinadi' }, { status: 401, headers: ILOVA_ROBOTS_SARLAVHA })
     }
@@ -182,32 +208,42 @@ export async function GET(request) {
       return NextResponse.json({ error: 'To‘plam ID ko‘rsatilmagan' }, { status: 400, headers: ILOVA_ROBOTS_SARLAVHA })
     }
 
-    const [dbUser, toplam, azolik] = await Promise.all([
-      prisma.user.findUnique({ where: { id: session.user.id }, select: { id: true, isBanned: true } }),
+    const [dbUser, toplam] = await Promise.all([
+      prisma.user.findUnique({ where: { id: session.user.id }, select: { id: true, role: true, isBanned: true } }),
       prisma.kursMasalaToplam.findUnique({
         where: { id: toplamId },
         include: {
           masalalar: { orderBy: { raqam: 'asc' } },
         },
       }),
-      kursAzolikHolati(session.user.id, session.user.role),
     ])
 
     if (!dbUser || dbUser.isBanned) {
       return NextResponse.json({ error: 'Hisobingiz bloklangan' }, { status: 403, headers: ILOVA_ROBOTS_SARLAVHA })
     }
+    const azolik = await kursAzolikHolati(dbUser.id, dbUser.role || session.user.role)
 
-    const ruxsatXato = await masalaRuxsatTekshir({ toplam, azolik, userId: session.user.id })
+    const ruxsatXato = await masalaRuxsatTekshir({ toplam, azolik, userId: dbUser.id })
     if (ruxsatXato) return ruxsatXato
 
     if (stream) {
       if (!toplam.pdfUrl) {
         return NextResponse.json({ error: 'PDF fayl yuklanmagan' }, { status: 404, headers: ILOVA_ROBOTS_SARLAVHA })
       }
+      let manbaUrl = toplam.pdfUrl
+      if (manbaUrl.startsWith('r2://') && r2KonfigOl().tayyor) {
+        manbaUrl = r2ImzolanganHavola({ method: 'GET', kalit: manbaUrl.slice(5), muddatSoniya: 300 })
+      } else {
+        const tek = await xavfsizTashqiHttpsTekshir(manbaUrl)
+        if (!tek.ok) {
+          return NextResponse.json({ error: 'PDF fayl manzili xavfsiz emas' }, { status: 400, headers: ILOVA_ROBOTS_SARLAVHA })
+        }
+        manbaUrl = tek.url
+      }
       const pdfCtrl = new AbortController()
       const pdfTimer = setTimeout(() => pdfCtrl.abort(), 25000)
       try {
-        const pdfRes = await fetch(toplam.pdfUrl, { cache: 'no-store', signal: pdfCtrl.signal })
+        const pdfRes = await fetch(manbaUrl, { cache: 'no-store', redirect: 'error', signal: pdfCtrl.signal })
         if (!pdfRes.ok) {
           return NextResponse.json({ error: 'PDF faylni yuklab bo‘lmadi' }, { status: 502, headers: ILOVA_ROBOTS_SARLAVHA })
         }
@@ -236,7 +272,7 @@ export async function GET(request) {
         where: { toplamId_userId: { toplamId: toplam.id, userId: session.user.id } },
         include: { natijalar: { orderBy: { raqam: 'asc' } } },
       }),
-      namunaVideoXaritasiOl(toplam.kursId, toplam.darsRaqam, toplam.usulVaqtKodlari),
+      namunaVideoXaritasiOl(toplam.kursId, toplam.darsRaqam, toplam.usulVaqtKodlari, toplam.nomi),
     ])
 
     const natijaByRaqam = new Map((topshiriq?.natijalar || []).map((n) => [n.raqam, n]))
@@ -309,19 +345,17 @@ export async function GET(request) {
 
 export async function POST(request) {
   try {
-    const session = await getServerSession(authOptions)
+    const session = await ilovaSessiyaOl(request)
     if (!session?.user?.id) {
       return NextResponse.json({ error: 'Kirish talab qilinadi' }, { status: 401, headers: ILOVA_ROBOTS_SARLAVHA })
     }
 
     const userId = session.user.id
-    const [dbUser, azolik] = await Promise.all([
-      prisma.user.findUnique({ where: { id: userId }, select: { id: true, isBanned: true } }),
-      kursAzolikHolati(userId, session.user.role),
-    ])
+    const dbUser = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, role: true, isBanned: true } })
     if (!dbUser || dbUser.isBanned) {
       return NextResponse.json({ error: 'Hisobingiz bloklangan' }, { status: 403, headers: ILOVA_ROBOTS_SARLAVHA })
     }
+    const azolik = await kursAzolikHolati(userId, dbUser.role || session.user.role)
     const ct = request.headers.get('content-type') || ''
 
     // 1. Ogohlantirish tasdiqlangach aynan bitta masalaning daftar yechimini ochish
@@ -334,15 +368,42 @@ export async function POST(request) {
           return NextResponse.json({ error: 'To‘plam va masala raqami kerak' }, { status: 400, headers: ILOVA_ROBOTS_SARLAVHA })
         }
 
-        const [toplam, savol] = await Promise.all([
+        const [toplam, savol, mavjudTopshiriq] = await Promise.all([
           prisma.kursMasalaToplam.findUnique({ where: { id: toplamId } }),
           prisma.kursMasalaSavol.findUnique({ where: { toplamId_raqam: { toplamId, raqam } } }),
+          prisma.kursMasalaTopshiriq.findUnique({
+            where: { toplamId_userId: { toplamId, userId } },
+            select: {
+              id: true,
+              holat: true,
+              natijalar: { where: { raqam }, select: { rang: true, yechimKorildi: true } },
+            },
+          }),
         ])
         if (!savol) {
           return NextResponse.json({ error: 'Masala topilmadi' }, { status: 404, headers: ILOVA_ROBOTS_SARLAVHA })
         }
         const ruxsatXato = await masalaRuxsatTekshir({ toplam, azolik, userId })
         if (ruxsatXato) return ruxsatXato
+
+        if (!azolik.adminmi) {
+          if (!mavjudTopshiriq || mavjudTopshiriq.holat !== 'tekshirildi') {
+            return NextResponse.json(
+              { error: 'Avval daftaringizdagi yechim rasmini yuklab tekshirtiring — tayyor yechim shundan keyin ochiladi.' },
+              { status: 403, headers: ILOVA_ROBOTS_SARLAVHA },
+            )
+          }
+          const avvalgiNatija = mavjudTopshiriq.natijalar?.[0] || null
+          const urinibKorganmi =
+            avvalgiNatija &&
+            [MASALA_RANG.SARIQ, MASALA_RANG.KULRANG, MASALA_RANG.BINAFSHA, MASALA_RANG.YASHIL].includes(avvalgiNatija.rang)
+          if (!urinibKorganmi && !avvalgiNatija?.yechimKorildi) {
+            return NextResponse.json(
+              { error: 'Bu masalani daftarga urinib yuklaganingizdan keyingina yechimni ochishingiz mumkin.' },
+              { status: 403, headers: ILOVA_ROBOTS_SARLAVHA },
+            )
+          }
+        }
 
         const topshiriq = await prisma.kursMasalaTopshiriq.upsert({
           where: { toplamId_userId: { toplamId, userId } },
@@ -380,9 +441,9 @@ export async function POST(request) {
       // 1b. Masala darsini 0 dan qayta yechish (yangi urinish shu mavzu natijasini yangilaydi)
       if (body.amal === 'qayta_yechish') {
         if (!azolik.adminmi) {
-          const chek = tezlikOshdimi(`masala-qayta:${userId}`, QAYTA_YECHISH_TEZLIK)
-          if (chek.bloklandi) {
-            return NextResponse.json({ error: chek.xabar }, { status: 429, headers: ILOVA_ROBOTS_SARLAVHA })
+          const chekXato = await tezlikOshdimiDb(`masala-qayta:${userId}`, QAYTA_YECHISH_TEZLIK, prisma)
+          if (chekXato) {
+            return NextResponse.json({ error: chekXato }, { status: 429, headers: ILOVA_ROBOTS_SARLAVHA })
           }
         }
         const toplamId = String(body.toplamId || '').trim()
@@ -399,6 +460,15 @@ export async function POST(request) {
         const mavjud = await prisma.kursMasalaTopshiriq.findUnique({
           where: { toplamId_userId: { toplamId, userId } },
         })
+        if (
+          mavjud?.tekshiruvBoshlandiAt &&
+          Date.now() - new Date(mavjud.tekshiruvBoshlandiAt).getTime() < 45_000
+        ) {
+          return NextResponse.json(
+            { error: 'Daftaringiz hozir tekshirilmoqda — yakunlanishini kuting.' },
+            { status: 409, headers: ILOVA_ROBOTS_SARLAVHA },
+          )
+        }
         const jamiMasala = Math.max(1, toplam._count?.masalalar || toplam.masalaSoni || 30)
         const tozalashKerak =
           mavjud &&
@@ -410,7 +480,20 @@ export async function POST(request) {
           const eskiMeta =
             mavjud.providerMeta && typeof mavjud.providerMeta === 'object' ? mavjud.providerMeta : {}
           await prisma.$transaction([
-            prisma.kursMasalaNatija.deleteMany({ where: { topshiriqId: mavjud.id } }),
+            prisma.kursMasalaNatija.deleteMany({
+              where: { topshiriqId: mavjud.id, yechimKorildi: false },
+            }),
+            prisma.kursMasalaNatija.updateMany({
+              where: { topshiriqId: mavjud.id, yechimKorildi: true },
+              data: {
+                rang: MASALA_RANG.QIZIL,
+                oqilganYechim: null,
+                oqilganKalit: null,
+                raqamAlmashgan: false,
+                maydaXato: null,
+                tavsif: null,
+              },
+            }),
             prisma.kursMasalaTopshiriq.update({
               where: { id: mavjud.id },
               data: {
@@ -421,6 +504,7 @@ export async function POST(request) {
                 sariqSoni: 0,
                 qizilSoni: jamiMasala,
                 otdi: false,
+                ...(mavjud.otdi || mavjud.avvalOtdi || eskiMeta.avvalOtdi ? { avvalOtdi: true } : {}),
                 holat: 'kutilmoqda',
                 providerMeta: {
                   ...eskiMeta,
@@ -533,7 +617,7 @@ export async function POST(request) {
     }
 
     if (!azolik.adminmi) {
-      const cheklovXabar = tezlikOshdimi(`masala:${userId}`, MASALA_TEZLIK_QOIDASI)
+      const cheklovXabar = await tezlikOshdimiDb(`masala:${userId}`, MASALA_TEZLIK_QOIDASI, prisma)
       if (cheklovXabar) {
         return NextResponse.json({ error: cheklovXabar }, { status: 429, headers: ILOVA_ROBOTS_SARLAVHA })
       }
@@ -546,117 +630,180 @@ export async function POST(request) {
       }
     }
 
-    const natija = await daftarRasmlariniTekshir({
-      rasmlar: tekshirilganRasmlar.map((r) => ({ buffer: r.buffer, mimeType: r.mimeType })),
-      savollar: toplam.masalalar,
-      toplam,
-      oldingiNatijalar: oldingiTopshiriq?.natijalar || [],
-    })
-
-    if (!natija.ok) {
-      const status = natija.xatoTuri === 'tarmoq' ? 503 : 422
-      return NextResponse.json({ error: natija.xato, xatoTuri: natija.xatoTuri || null }, { status, headers: ILOVA_ROBOTS_SARLAVHA })
-    }
-
-    // Faqat Haiku/dvigatel haqiqiy kimyo sahifasi deb qabul qilgan rasmlarnigina Blob ga yuklaymiz
-    const qabulIndekslar = new Set(
-      Array.isArray(natija.qabulQilinganBetIndekslari) && natija.qabulQilinganBetIndekslari.length > 0
-        ? natija.qabulQilinganBetIndekslari
-        : tekshirilganRasmlar.map((_, i) => i),
-    )
-    const saqlanadiganRasmlar = tekshirilganRasmlar.filter((_, idx) => qabulIndekslar.has(idx))
-    const hozirMs = Date.now()
-    const yuklanganUrllar = await Promise.all(
-      saqlanadiganRasmlar.map((r, i) =>
-        blobgaYuklash({
-          kalit: `ilova-kurs/daftarlar/${userId}_${hozirMs}_${i}.${r.ext}`,
-          buffer: r.buffer,
-          mime: r.mimeType,
-        }),
-      ),
-    )
-
-    const ogohlantirishlar = [...(Array.isArray(natija.ogohlantirishlar) ? natija.ogohlantirishlar : [])]
-    if (ichkiDublikatSoni > 0) {
-      ogohlantirishlar.push(`${ichkiDublikatSoni} ta bir xil rasm avtomatik chetlab o‘tildi.`)
-    }
-    if (avvalYuklanganSoni > 0) {
-      ogohlantirishlar.push(`${avvalYuklanganSoni} ta avval yuklangan rasm qayta tekshirilmadi.`)
-    }
-
-    const yangiHashlar = [
-      ...(Array.isArray(oldingiMeta.yuklanganHashlar) ? oldingiMeta.yuklanganHashlar : []),
-      ...saqlanadiganRasmlar.map((r) => r.hash),
-    ]
-    const unikalHashlar = Array.from(new Set(yangiHashlar)).slice(-40)
-    const saqlashMeta = {
-      ...natija.providerMeta,
-      avvalOtdi: Boolean(oldingiTopshiriq?.otdi || oldingiMeta.avvalOtdi || natija.jami?.otdi),
-      qaytaUrinishSoni: Number(oldingiMeta.qaytaUrinishSoni) || 0,
-      savollarHash,
-      yuklanganHashlar: unikalHashlar,
-    }
-
-    const eskiRasmlar = Array.isArray(oldingiTopshiriq?.rasmUrllar) ? oldingiTopshiriq.rasmUrllar : []
-    const birlashganRasmlar = [...eskiRasmlar, ...yuklanganUrllar].slice(-20)
-
-    const saqlangan = await prisma.$transaction(async (tx) => {
-      const top = await tx.kursMasalaTopshiriq.upsert({
-        where: { toplamId_userId: { toplamId: toplam.id, userId } },
-        create: {
-          toplamId: toplam.id,
-          userId,
-          rasmUrllar: birlashganRasmlar,
-          ...natija.jami,
-          holat: 'tekshirildi',
-          providerMeta: saqlashMeta,
+    // Parallel / ikki marta bosishni to'xtatish uchun tekshiruv locki (45s TTL)
+    const lockCutoff = new Date(Date.now() - 45_000)
+    const hozirLock = new Date()
+    if (oldingiTopshiriq) {
+      const lock = await prisma.kursMasalaTopshiriq.updateMany({
+        where: {
+          id: oldingiTopshiriq.id,
+          OR: [{ tekshiruvBoshlandiAt: null }, { tekshiruvBoshlandiAt: { lt: lockCutoff } }],
         },
-        update: {
-          rasmUrllar: birlashganRasmlar,
-          ...natija.jami,
-          holat: 'tekshirildi',
-          providerMeta: saqlashMeta,
-        },
+        data: { tekshiruvBoshlandiAt: hozirLock },
       })
-
-      for (const item of natija.natijalar) {
-        await tx.kursMasalaNatija.upsert({
-          where: { topshiriqId_raqam: { topshiriqId: top.id, raqam: item.raqam } },
-          create: {
-            topshiriqId: top.id,
-            raqam: item.raqam,
-            haqiqiyRaqam: item.haqiqiyRaqam,
-            rang: item.rang,
-            oqilganYechim: item.oqilganYechim,
-            oqilganKalit: item.oqilganKalit,
-            raqamAlmashgan: item.raqamAlmashgan,
-            maydaXato: item.maydaXato,
-            tavsif: item.tavsif,
-          },
-          update: {
-            haqiqiyRaqam: item.haqiqiyRaqam,
-            rang: item.rang,
-            oqilganYechim: item.oqilganYechim,
-            oqilganKalit: item.oqilganKalit,
-            raqamAlmashgan: item.raqamAlmashgan,
-            maydaXato: item.maydaXato,
-            tavsif: item.tavsif,
+      if (lock.count !== 1) {
+        return NextResponse.json(
+          { error: 'Daftaringiz hozir tekshirilmoqda — bir necha soniya kuting.' },
+          { status: 409, headers: ILOVA_ROBOTS_SARLAVHA },
+        )
+      }
+    } else {
+      try {
+        await prisma.kursMasalaTopshiriq.create({
+          data: {
+            toplamId: toplam.id,
+            userId,
+            rasmUrllar: [],
+            qizilSoni: toplam.masalalar.length,
+            holat: 'kutilmoqda',
+            tekshiruvBoshlandiAt: hozirLock,
           },
         })
+      } catch (e) {
+        if (e?.code === 'P2002') {
+          return NextResponse.json(
+            { error: 'Daftaringiz hozir tekshirilmoqda — bir necha soniya kuting.' },
+            { status: 409, headers: ILOVA_ROBOTS_SARLAVHA },
+          )
+        }
+        throw e
+      }
+    }
+
+    try {
+      const natija = await daftarRasmlariniTekshir({
+        rasmlar: tekshirilganRasmlar.map((r) => ({ buffer: r.buffer, mimeType: r.mimeType })),
+        savollar: toplam.masalalar,
+        toplam,
+        oldingiNatijalar: oldingiTopshiriq?.natijalar || [],
+      })
+
+      if (!natija.ok) {
+        const status = natija.xatoTuri === 'tarmoq' ? 503 : 422
+        return NextResponse.json({ error: natija.xato, xatoTuri: natija.xatoTuri || null }, { status, headers: ILOVA_ROBOTS_SARLAVHA })
       }
 
-      return top
-    })
+      // Faqat Haiku/dvigatel haqiqiy kimyo sahifasi deb qabul qilgan rasmlarnigina saqlaymiz
+      const qabulIndekslar = new Set(
+        Array.isArray(natija.qabulQilinganBetIndekslari) && natija.qabulQilinganBetIndekslari.length > 0
+          ? natija.qabulQilinganBetIndekslari
+          : tekshirilganRasmlar.map((_, i) => i),
+      )
+      const saqlanadiganRasmlar = tekshirilganRasmlar.filter((_, idx) => qabulIndekslar.has(idx))
+      const hozirMs = Date.now()
+      const yuklanganUrllar = await Promise.all(
+        saqlanadiganRasmlar.map((r, i) =>
+          blobgaYuklash({
+            kalit: `ilova-kurs/daftarlar/${userId}_${hozirMs}_${i}.${r.ext}`,
+            buffer: r.buffer,
+            mime: r.mimeType,
+          }),
+        ),
+      )
 
-    return NextResponse.json(
-      {
-        success: true,
-        topshiriqId: saqlangan.id,
-        jami: natija.jami,
-        ogohlantirishlar,
-      },
-      { headers: ILOVA_ROBOTS_SARLAVHA },
-    )
+      const ogohlantirishlar = [...(Array.isArray(natija.ogohlantirishlar) ? natija.ogohlantirishlar : [])]
+      if (ichkiDublikatSoni > 0) {
+        ogohlantirishlar.push(`${ichkiDublikatSoni} ta bir xil rasm avtomatik chetlab o‘tildi.`)
+      }
+      if (avvalYuklanganSoni > 0) {
+        ogohlantirishlar.push(`${avvalYuklanganSoni} ta avval yuklangan rasm qayta tekshirilmadi.`)
+      }
+
+      const yangiHashlar = [
+        ...(Array.isArray(oldingiMeta.yuklanganHashlar) ? oldingiMeta.yuklanganHashlar : []),
+        ...saqlanadiganRasmlar.map((r) => r.hash),
+      ]
+      const unikalHashlar = Array.from(new Set(yangiHashlar)).slice(-40)
+      const avvalOtdiQiymat = Boolean(
+        oldingiTopshiriq?.otdi || oldingiTopshiriq?.avvalOtdi || oldingiMeta.avvalOtdi || natija.jami?.otdi,
+      )
+      const saqlashMeta = {
+        ...natija.providerMeta,
+        avvalOtdi: avvalOtdiQiymat,
+        qaytaUrinishSoni: Number(oldingiMeta.qaytaUrinishSoni) || 0,
+        savollarHash,
+        yuklanganHashlar: unikalHashlar,
+      }
+
+      const eskiRasmlar = Array.isArray(oldingiTopshiriq?.rasmUrllar) ? oldingiTopshiriq.rasmUrllar : []
+      const birlashganRasmlar = [...eskiRasmlar, ...yuklanganUrllar].slice(-20)
+
+      const saqlangan = await prisma.$transaction(
+        async (tx) => {
+          const top = await tx.kursMasalaTopshiriq.upsert({
+            where: { toplamId_userId: { toplamId: toplam.id, userId } },
+            create: {
+              toplamId: toplam.id,
+              userId,
+              rasmUrllar: birlashganRasmlar,
+              ...natija.jami,
+              avvalOtdi: avvalOtdiQiymat,
+              holat: 'tekshirildi',
+              tekshiruvBoshlandiAt: null,
+              providerMeta: saqlashMeta,
+            },
+            update: {
+              rasmUrllar: birlashganRasmlar,
+              ...natija.jami,
+              ...(avvalOtdiQiymat ? { avvalOtdi: true } : {}),
+              holat: 'tekshirildi',
+              tekshiruvBoshlandiAt: null,
+              providerMeta: saqlashMeta,
+            },
+          })
+
+          // Batch saqlash (yechimKorildi bayrog'ini saqlab qolgan holda)
+          const oldKorilgan = await tx.kursMasalaNatija.findMany({
+            where: { topshiriqId: top.id, yechimKorildi: true },
+            select: { raqam: true, yechimKorilganAt: true },
+          })
+          const korilganVaqtMap = new Map(oldKorilgan.map((x) => [x.raqam, x.yechimKorilganAt]))
+
+          await tx.kursMasalaNatija.deleteMany({ where: { topshiriqId: top.id } })
+          if (natija.natijalar.length > 0) {
+            await tx.kursMasalaNatija.createMany({
+              data: natija.natijalar.map((item) => {
+                const korildi = Boolean(item.yechimKorildi || korilganVaqtMap.has(item.raqam))
+                return {
+                  topshiriqId: top.id,
+                  raqam: item.raqam,
+                  haqiqiyRaqam: item.haqiqiyRaqam,
+                  rang: item.rang,
+                  oqilganYechim: item.oqilganYechim,
+                  oqilganKalit: item.oqilganKalit,
+                  raqamAlmashgan: item.raqamAlmashgan,
+                  maydaXato: item.maydaXato,
+                  tavsif: item.tavsif,
+                  yechimKorildi: korildi,
+                  yechimKorilganAt: korilganVaqtMap.get(item.raqam) || (korildi ? new Date() : null),
+                }
+              }),
+            })
+          }
+
+          return top
+        },
+        { maxWait: 10000, timeout: 20000 },
+      )
+
+      return NextResponse.json(
+        {
+          success: true,
+          topshiriq: saqlangan,
+          natijalar: natija.natijalar,
+          jami: natija.jami,
+          ogohlantirishlar,
+        },
+        { headers: ILOVA_ROBOTS_SARLAVHA },
+      )
+    } finally {
+      await prisma.kursMasalaTopshiriq
+        .updateMany({
+          where: { toplamId: toplam.id, userId, tekshiruvBoshlandiAt: { not: null } },
+          data: { tekshiruvBoshlandiAt: null },
+        })
+        .catch(() => {})
+    }
   } catch (e) {
     console.error('[ilova masala POST]', e)
     return NextResponse.json({ error: 'Daftarni tekshirishda xatolik yuz berdi' }, { status: 500, headers: ILOVA_ROBOTS_SARLAVHA })

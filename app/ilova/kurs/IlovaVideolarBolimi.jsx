@@ -1,8 +1,20 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
+import dynamic from 'next/dynamic'
 import Ikon from '@/components/Ikon'
-import IlovaVideoPleyer, { davomiylikFormat } from './IlovaVideoPleyer'
+
+const IlovaVideoPleyer = dynamic(() => import('./IlovaVideoPleyer'), { ssr: false })
+
+function davomiylikFormat(soniya) {
+  const s = Math.max(0, Math.floor(Number(soniya) || 0))
+  if (!s) return ''
+  const soat = Math.floor(s / 3600)
+  const min = Math.floor((s % 3600) / 60)
+  const qolgan = s % 60
+  if (soat > 0) return `${soat}:${String(min).padStart(2, '0')}:${String(qolgan).padStart(2, '0')}`
+  return `${min}:${String(qolgan).padStart(2, '0')}`
+}
 
 export default function IlovaVideolarBolimi({
   videolar = [],
@@ -45,9 +57,7 @@ export default function IlovaVideolarBolimi({
 
   const videoniTanla = (vidId) => {
     setOchiqVideoId(vidId)
-    if (typeof window !== 'undefined') {
-      window.scrollTo({ top: 0, behavior: 'smooth' })
-    }
+    if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
   return (
@@ -56,23 +66,22 @@ export default function IlovaVideolarBolimi({
         <button
           type="button"
           onClick={onOrqaga}
-          className="jda-bosish inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-bold text-slate-200"
+          className="jda-bosish min-h-[40px] inline-flex items-center gap-1.5 rounded-xl border border-[var(--ilova-border)] bg-white/5 px-3.5 py-2 text-xs font-bold text-slate-200"
         >
           <Ikon nom="chap" olcham={14} />
           Markazga
         </button>
         <div className="text-right">
           <h2 className="text-sm font-extrabold text-white">Video Kutubxona</h2>
-          <p className="text-[11px] text-slate-400">{filtrlangan.length} ta video</p>
+          <p className="text-xs text-[var(--ilova-muted)]">{filtrlangan.length} ta video</p>
         </div>
       </div>
 
-      {/* Yuqorida keng kinozal (theater) pleyer — kompyuter va telefonda birinchi bo'lib ko'rinadi */}
       {aktivVideo && (
-        <div className="rounded-3xl border border-cyan-400/35 bg-[#0b122b] p-3 sm:p-4 space-y-3 shadow-[0_14px_40px_rgba(6,182,212,0.12)]">
+        <div className="rounded-3xl border border-[var(--ilova-border)] bg-[var(--ilova-surface)] p-3 sm:p-4 space-y-3 shadow-xl">
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-1.5 text-[10.5px] font-bold">
+              <div className="flex flex-wrap items-center gap-1.5 text-xs font-bold">
                 <span className="text-cyan-300">{aktivVideo.kursNomi}</span>
                 {aktivVideo.darsRaqam > 0 && (
                   <span className="rounded-full bg-white/10 px-2 py-0.5 text-slate-200">
@@ -80,13 +89,13 @@ export default function IlovaVideolarBolimi({
                   </span>
                 )}
                 {aktivVideo.turRaqami > 0 && (
-                  <span className="rounded-full bg-fuchsia-500/20 px-2 py-0.5 text-fuchsia-200">
+                  <span className="rounded-full bg-indigo-500/25 px-2 py-0.5 text-indigo-200">
                     {aktivVideo.turRaqami}-usul
                   </span>
                 )}
                 {aktivVideo.korish?.tugallandi ? (
                   <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-emerald-300">
-                    Ko‘rildi ✓
+                    ✓ Ko‘rildi
                   </span>
                 ) : aktivVideo.majburiyKorish || aktivVideo.bolim === 'dars' ? (
                   <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-amber-200">
@@ -100,9 +109,9 @@ export default function IlovaVideolarBolimi({
               type="button"
               onClick={() => setOchiqVideoId(null)}
               aria-label="Videoni yopish"
-              className="jda-bosish shrink-0 rounded-xl border border-white/15 bg-white/5 px-2.5 py-1.5 text-xs font-bold text-slate-300 hover:text-white"
+              className="jda-bosish flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--ilova-border)] bg-white/5 text-slate-300 hover:text-white"
             >
-              <Ikon nom="yopish" olcham={14} />
+              <Ikon nom="yopish" olcham={15} />
             </button>
           </div>
 
@@ -118,17 +127,14 @@ export default function IlovaVideolarBolimi({
             onTugallandi={onTugallandi}
           />
 
-          {aktivVideo.tavsif && (
-            <p className="text-xs text-slate-300 leading-relaxed">{aktivVideo.tavsif}</p>
-          )}
-          <div className="hidden lg:flex items-center justify-between text-[10.5px] text-slate-400 pt-0.5">
+          {aktivVideo.tavsif && <p className="text-xs text-slate-300 leading-relaxed">{aktivVideo.tavsif}</p>}
+          <div className="hidden lg:flex items-center justify-between text-xs text-[var(--ilova-muted)] pt-0.5">
             <span>Klaviatura: Space — pauza · ← / → — 10s · F — katta ekran · M — ovoz</span>
             <span>Progress telefon va kompyuterda avtomatik saqlanadi</span>
           </div>
         </div>
       )}
 
-      {/* Tur va dars filtrlari */}
       <div className="flex flex-wrap items-center gap-2">
         {[
           { id: 'barchasi', label: 'Barchasi' },
@@ -139,10 +145,10 @@ export default function IlovaVideolarBolimi({
             key={f.id}
             type="button"
             onClick={() => setBolimFiltr(f.id)}
-            className={`jda-bosish rounded-full px-3 py-1.5 text-xs font-bold ${
+            className={`jda-bosish min-h-[40px] rounded-full px-3.5 py-1.5 text-xs font-bold ${
               bolimFiltr === f.id
-                ? 'bg-cyan-500 text-slate-950'
-                : 'border border-white/10 bg-[#0d142c] text-slate-300'
+                ? 'bg-[var(--ilova-accent)] text-slate-950'
+                : 'border border-[var(--ilova-border)] bg-[var(--ilova-surface)] text-slate-300'
             }`}
           >
             {f.label}
@@ -153,7 +159,8 @@ export default function IlovaVideolarBolimi({
           <select
             value={darsFiltr}
             onChange={(e) => setDarsFiltr(e.target.value)}
-            className="ml-auto rounded-xl border border-white/15 bg-[#0d142c] px-2.5 py-1.5 text-xs text-slate-200 outline-none"
+            aria-label="Dars bo‘yicha filtrlash"
+            className="ml-auto min-h-[40px] rounded-xl border border-[var(--ilova-border)] bg-[var(--ilova-surface)] px-3 py-1.5 text-base sm:text-xs text-slate-200 outline-none"
           >
             <option value="barchasi">Barcha darslar</option>
             {darslarRoyxati.map((d) => (
@@ -166,9 +173,9 @@ export default function IlovaVideolarBolimi({
       </div>
 
       {filtrlangan.length === 0 ? (
-        <div className="rounded-2xl border border-white/10 bg-[#0d142c] py-10 px-4 text-center space-y-1.5">
+        <div className="rounded-2xl border border-[var(--ilova-border)] bg-[var(--ilova-surface)] py-10 px-4 text-center space-y-1.5">
           <div className="text-xs font-bold text-slate-300">Hozircha tasdiqlangan videolar yo‘q</div>
-          <p className="text-[11px] text-slate-500">
+          <p className="text-xs text-[var(--ilova-muted)]">
             Ustoz video yuklab tasdiqlagach shu yerda chiqadi.
           </p>
         </div>
@@ -183,13 +190,13 @@ export default function IlovaVideolarBolimi({
                 key={v.id}
                 className={`rounded-2xl border p-4 space-y-3 transition-colors ${
                   ochiq
-                    ? 'border-cyan-400/50 bg-[#101c3d]'
-                    : 'border-white/10 bg-[#0d142c]'
+                    ? 'border-cyan-400/50 bg-[var(--ilova-surface-2)]'
+                    : 'border-[var(--ilova-border)] bg-[var(--ilova-surface)]'
                 }`}
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-1.5 text-[10.5px] font-bold">
+                    <div className="flex flex-wrap items-center gap-1.5 text-xs font-bold">
                       <span className="text-cyan-300">{v.kursNomi}</span>
                       {v.darsRaqam > 0 && (
                         <span className="rounded-full bg-white/10 px-2 py-0.5 text-slate-200">
@@ -197,7 +204,7 @@ export default function IlovaVideolarBolimi({
                         </span>
                       )}
                       {v.turRaqami > 0 && (
-                        <span className="rounded-full bg-fuchsia-500/20 px-2 py-0.5 text-fuchsia-200">
+                        <span className="rounded-full bg-indigo-500/20 px-2 py-0.5 text-indigo-200">
                           {v.turRaqami}-usul
                         </span>
                       )}
@@ -206,10 +213,10 @@ export default function IlovaVideolarBolimi({
                           Nazariy dars
                         </span>
                       )}
-                      {vaqt && <span className="text-slate-400 font-mono">{vaqt}</span>}
+                      {vaqt && <span className="text-[var(--ilova-muted)] font-mono">{vaqt}</span>}
                       {v.korish?.tugallandi ? (
                         <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-emerald-300">
-                          Ko‘rildi ✓
+                          ✓ Ko‘rildi
                         </span>
                       ) : v.majburiyKorish || v.bolim === 'dars' ? (
                         <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-amber-200">
@@ -219,11 +226,11 @@ export default function IlovaVideolarBolimi({
                     </div>
                     <h3 className="text-sm font-extrabold text-white mt-1">{v.nomi}</h3>
                     {v.tavsif && (
-                      <p className="text-xs text-slate-400 mt-1 line-clamp-2 leading-relaxed">{v.tavsif}</p>
+                      <p className="text-xs text-[var(--ilova-muted)] mt-1 line-clamp-2 leading-relaxed">{v.tavsif}</p>
                     )}
                   </div>
                   {v.holat === 'qoralama' && (
-                    <span className="shrink-0 rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-bold text-amber-300">
+                    <span className="shrink-0 rounded-full bg-amber-500/20 px-2 py-0.5 text-xs font-bold text-amber-300">
                       Yashirin (Admin)
                     </span>
                   )}
@@ -232,7 +239,7 @@ export default function IlovaVideolarBolimi({
                 {qolganJoy && (
                   <div className="h-1.5 w-full rounded-full bg-white/10 overflow-hidden">
                     <div
-                      className="h-full rounded-full bg-gradient-to-r from-cyan-400 to-emerald-400"
+                      className="h-full rounded-full bg-emerald-400"
                       style={{ width: `${Math.max(4, v.korish.foiz || 0)}%` }}
                     />
                   </div>
@@ -241,9 +248,9 @@ export default function IlovaVideolarBolimi({
                 <button
                   type="button"
                   onClick={() => videoniTanla(v.id)}
-                  className={`jda-bosish w-full flex items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-extrabold ${
+                  className={`jda-bosish w-full min-h-[42px] flex items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-extrabold ${
                     ochiq
-                      ? 'bg-cyan-500 text-slate-950'
+                      ? 'bg-[var(--ilova-accent)] text-slate-950'
                       : 'border border-cyan-400/35 bg-cyan-500/15 text-cyan-200'
                   }`}
                 >

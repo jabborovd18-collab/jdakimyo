@@ -8,7 +8,7 @@ const OVOZ_PREF_KEY = 'jda_ilova_ovoz'
 
 const ZARRACHALAR = [
   { x: '14%', y: '72%', d: '0.1s', s: 6, c: 'bg-cyan-300' },
-  { x: '84%', y: '68%', d: '0.25s', s: 5, c: 'bg-fuchsia-400' },
+  { x: '84%', y: '68%', d: '0.25s', s: 5, c: 'bg-emerald-400' },
   { x: '24%', y: '28%', d: '0.4s', s: 4, c: 'bg-sky-300' },
   { x: '78%', y: '24%', d: '0.15s', s: 6, c: 'bg-amber-300' },
   { x: '18%', y: '50%', d: '0.55s', s: 5, c: 'bg-emerald-300' },
@@ -69,7 +69,7 @@ export default function IlovaKirishAnimatsiya({ onTugadi }) {
         setOvozHolat('ijro')
         if (foydalanuvchiBosdi) {
           setIjroSoni((c) => c + 1)
-          taymerniRejala(4500)
+          taymerniRejala(4900)
         }
       } else {
         setOvozHolat('kutmoqda')
@@ -79,13 +79,12 @@ export default function IlovaKirishAnimatsiya({ onTugadi }) {
   )
 
   useEffect(() => {
-    // Brauzer reduced-motion so'rasa qisqaroq ushlab turamiz
     const kamHarakat =
       typeof window !== 'undefined' &&
       window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
     ovozniIshgaTushir(false)
-    taymerniRejala(kamHarakat ? 1400 : 4900)
+    taymerniRejala(kamHarakat ? 900 : 4900)
 
     return () => {
       if (yakunTimerRef.current) clearTimeout(yakunTimerRef.current)
@@ -154,8 +153,8 @@ export default function IlovaKirishAnimatsiya({ onTugadi }) {
           to { transform: rotate(0deg); }
         }
         @keyframes jdaYadroOchilish {
-          0% { transform: scale(0.25); opacity: 0; filter: blur(8px); }
-          55% { transform: scale(1.1); opacity: 1; filter: blur(0px); }
+          0% { transform: scale(0.72); opacity: 0; }
+          65% { transform: scale(1.04); opacity: 1; }
           100% { transform: scale(1); opacity: 1; }
         }
         @keyframes jdaTolqin {
@@ -230,7 +229,7 @@ export default function IlovaKirishAnimatsiya({ onTugadi }) {
         <button
           type="button"
           onClick={ovozTugmasiniBosish}
-          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-bold transition-all ${
+          className={`min-h-[44px] inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-bold transition-all ${
             ovozHolat === 'kutmoqda'
               ? 'border-amber-400/70 bg-amber-500/20 text-amber-200 animate-pulse'
               : ovozYoqilgan
@@ -254,7 +253,7 @@ export default function IlovaKirishAnimatsiya({ onTugadi }) {
             e.stopPropagation()
             yakunla()
           }}
-          className="rounded-full border border-white/15 bg-white/10 px-3.5 py-1.5 text-[11px] font-bold text-slate-200 hover:bg-white/20"
+          className="min-h-[44px] rounded-full border border-white/15 bg-white/10 px-4 py-1.5 text-xs font-bold text-slate-200 hover:bg-white/20"
         >
           O‘tkazib yuborish →
         </button>
@@ -272,7 +271,7 @@ export default function IlovaKirishAnimatsiya({ onTugadi }) {
             style={{ animation: 'jdaTolqin 2.3s cubic-bezier(0.16, 1, 0.3, 1) 0.75s both' }}
           />
           <span
-            className="absolute inset-8 rounded-full border border-fuchsia-400/50"
+            className="absolute inset-8 rounded-full border border-sky-400/50"
             style={{ animation: 'jdaTolqin 2.5s cubic-bezier(0.16, 1, 0.3, 1) 1.35s both' }}
           />
 
@@ -395,12 +394,8 @@ export default function IlovaKirishAnimatsiya({ onTugadi }) {
           style={{ animation: 'jdaMatnKirish 1.05s cubic-bezier(0.16, 1, 0.3, 1) 1.15s both' }}
         >
           <div className="text-3xl font-black tracking-wider">
-            <span className="bg-gradient-to-r from-cyan-200 via-white to-cyan-300 bg-clip-text text-transparent">
-              JDA{' '}
-            </span>
-            <span className="bg-gradient-to-r from-fuchsia-300 via-pink-200 to-amber-200 bg-clip-text text-transparent">
-              KIMYO
-            </span>
+            <span className="text-white">JDA </span>
+            <span className="text-[var(--ilova-accent)]">KIMYO</span>
           </div>
         </div>
 
@@ -408,14 +403,14 @@ export default function IlovaKirishAnimatsiya({ onTugadi }) {
           className="mt-2 flex flex-col items-center gap-2.5"
           style={{ animation: 'jdaSubKirish 0.85s ease-out 1.75s both' }}
         >
-          <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-4 py-1.5 text-[11.5px] font-bold text-cyan-100 shadow-[0_0_20px_rgba(34,211,238,0.12)]">
+          <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-4 py-1.5 text-xs font-bold text-cyan-100 shadow-[0_0_20px_rgba(34,211,238,0.12)]">
             <Ikon nom="uchqun" olcham={13} className="text-amber-300" />
             <span>Sizdan mas’uliyat — bizdan natija</span>
           </div>
 
           <div
-            className="text-[11px] font-semibold text-slate-300/85 tracking-wide"
-            style={{ animation: 'jdaSubKirish 0.8s ease-out 2.25s both' }}
+            className="text-xs font-semibold text-slate-300/85 tracking-wide"
+            style={{ animation: 'jdaSubKirish 0.45s ease-out 0.2s both' }}
           >
             Video darslar · Sinov testlari · Masala daftari
           </div>
@@ -426,9 +421,7 @@ export default function IlovaKirishAnimatsiya({ onTugadi }) {
               <span
                 key={idx}
                 className={`w-1 rounded-full origin-bottom transition-opacity ${
-                  ovozYoqilgan && ovozHolat !== 'ochiq'
-                    ? 'bg-gradient-to-t from-cyan-400 to-fuchsia-400 opacity-90'
-                    : 'bg-slate-600 opacity-40'
+                  ovozYoqilgan && ovozHolat !== 'ochiq' ? 'bg-cyan-400 opacity-90' : 'bg-slate-600 opacity-40'
                 }`}
                 style={{
                   height: `${10 + ((idx * 5) % 10)}px`,
@@ -446,18 +439,18 @@ export default function IlovaKirishAnimatsiya({ onTugadi }) {
       {/* Pastki yuklanish chizig'i va eslatma */}
       <div className="relative z-10 w-full max-w-xs space-y-2 text-center">
         {ovozHolat === 'kutmoqda' && ovozYoqilgan && (
-          <div className="text-[11px] font-semibold text-amber-200 animate-pulse">
+          <div className="text-xs font-semibold text-amber-200 animate-pulse">
             Ovozni eshitish uchun ekranga bir marta bosing
           </div>
         )}
         <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
           <div
+            className="h-full w-full origin-left rounded-full bg-[var(--ilova-accent)]"
+            style={{ animation: 'jdaProgress 4.9s cubic-bezier(0.22, 1, 0.36, 1) both' }}
             key={`bar_${ijroSoni}`}
-            className="h-full w-full origin-left rounded-full bg-gradient-to-r from-cyan-400 via-sky-300 to-fuchsia-500"
-            style={{ animation: 'jdaProgress 4.75s cubic-bezier(0.22, 1, 0.36, 1) both' }}
           />
         </div>
-        <div className="text-[10px] font-medium text-slate-400">
+        <div className="text-xs font-medium text-slate-400">
           Laboratoriya muhiti tayyorlanmoqda...
         </div>
       </div>

@@ -7,7 +7,8 @@ import toast from 'react-hot-toast'
 import Ikon from '@/components/Ikon'
 import { ilovaFetch } from '@/lib/ilova-fetch'
 
-const MAX_KADR_ENI = 800
+const MAX_KADR_ENI = 400
+const MAX_KADR_BOYI = 300
 const RUXSAT_HOSTLAR = new Set([
   'jdakimyo.uz',
   'www.jdakimyo.uz',
@@ -48,7 +49,10 @@ async function kadrdanQrOqi(manba, kenglik, balandlik, canvasRef, detector) {
     canvasRef.current = document.createElement('canvas')
   }
   const canvas = canvasRef.current
-  const nisbat = kenglik > MAX_KADR_ENI ? MAX_KADR_ENI / kenglik : 1
+  const nisbat = Math.min(
+    kenglik > MAX_KADR_ENI ? MAX_KADR_ENI / kenglik : 1,
+    balandlik > MAX_KADR_BOYI ? MAX_KADR_BOYI / balandlik : 1,
+  )
   const w = Math.max(1, Math.round(kenglik * nisbat))
   const h = Math.max(1, Math.round(balandlik * nisbat))
   if (canvas.width !== w) canvas.width = w
@@ -232,7 +236,7 @@ export default function IlovaQrSkanerModal({ ochiq, onYopish }) {
             setXatoMatn('Bu JDA Kimyo kirish QR kodi emas.')
           }
         }
-        timerRef.current = setTimeout(qadam, 150)
+        timerRef.current = setTimeout(qadam, 220)
       }
       timerRef.current = setTimeout(qadam, 250)
     } catch {
@@ -307,16 +311,33 @@ export default function IlovaQrSkanerModal({ ochiq, onYopish }) {
     }
   }
 
+  useEffect(() => {
+    if (!ochiq || typeof document === 'undefined') return undefined
+    const oldOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    const onKey = (e) => {
+      if (e.key === 'Escape' && !yuborilmoqda) onYopishRef.current?.()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => {
+      document.body.style.overflow = oldOverflow
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [ochiq, yuborilmoqda])
+
   if (!ochiq || typeof document === 'undefined') return null
 
   return createPortal(
     <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Kompyuterga QR bilan kirish"
       onClick={() => !yuborilmoqda && onYopish?.()}
-      className="fixed inset-0 z-[98] flex items-end sm:items-center justify-center bg-black/80 p-3 sm:p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-[98] flex items-end sm:items-center justify-center bg-black/80 p-3 sm:p-4"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="jda-sheet-kirish jda-scroll w-full max-w-md max-h-[92dvh] overflow-y-auto rounded-3xl border border-cyan-400/35 bg-[#0b122b] p-5 space-y-4 shadow-2xl"
+        className="jda-sheet-kirish jda-scroll w-full max-w-md max-h-[92dvh] overflow-y-auto rounded-3xl border border-[var(--ilova-border)] bg-[var(--ilova-surface)] p-5 space-y-4 shadow-2xl"
       >
         <div className="flex items-center justify-between gap-2">
           <div className="inline-flex items-center gap-2 text-cyan-300">
@@ -328,13 +349,13 @@ export default function IlovaQrSkanerModal({ ochiq, onYopish }) {
             disabled={yuborilmoqda}
             onClick={onYopish}
             aria-label="Yopish"
-            className="rounded-xl border border-white/15 bg-white/10 px-2.5 py-1 text-xs font-bold text-slate-200"
+            className="flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--ilova-border)] bg-white/10 text-xs font-bold text-slate-200"
           >
-            <Ikon nom="yopish" olcham={14} />
+            <Ikon nom="yopish" olcham={15} />
           </button>
         </div>
 
-        <p className="text-[11.5px] text-slate-300 leading-relaxed">
+        <p className="text-xs text-slate-300 leading-relaxed">
           Kompyuterdagi <strong className="text-white">jdakimyo.uz</strong> sahifasida chiqqan QR kodga kamerani qarating — video va PDF lar darhol kompyuterda ochiladi.
         </p>
 
@@ -394,8 +415,8 @@ export default function IlovaQrSkanerModal({ ochiq, onYopish }) {
         )}
 
         {kameraHolat !== 'tasdiqlandi' && (
-          <form onSubmit={kodYubor} className="border-t border-white/10 pt-3 space-y-2">
-            <label className="block text-[11px] font-semibold text-slate-300">
+          <form onSubmit={kodYubor} className="border-t border-[var(--ilova-border)] pt-3 space-y-2">
+            <label className="block text-xs font-semibold text-slate-300">
               Yoki QR kod ostidagi 6 xonali kodni kiriting:
             </label>
             <div className="flex gap-2">
@@ -406,12 +427,12 @@ export default function IlovaQrSkanerModal({ ochiq, onYopish }) {
                 value={kodMatn}
                 onChange={(e) => setKodMatn(e.target.value.replace(/\D/g, '').slice(0, 6))}
                 placeholder="123456"
-                className="flex-1 rounded-xl border border-white/15 bg-[#080d22] px-3.5 py-2.5 text-center font-mono text-lg font-extrabold tracking-[0.28em] text-cyan-300 outline-none focus:border-cyan-400"
+                className="flex-1 rounded-xl border border-[var(--ilova-border)] bg-[var(--ilova-bg)] px-3.5 py-2.5 text-center font-mono text-lg font-extrabold tracking-[0.28em] text-cyan-300 outline-none focus:border-cyan-400"
               />
               <button
                 type="submit"
                 disabled={yuborilmoqda || kodMatn.length !== 6}
-                className="jda-bosish rounded-xl bg-gradient-to-r from-cyan-500 to-emerald-500 px-4 py-2.5 text-xs font-extrabold text-slate-950 disabled:opacity-45"
+                className="jda-bosish min-h-[44px] rounded-xl bg-[var(--ilova-accent)] px-4 py-2.5 text-xs font-extrabold text-slate-950 disabled:opacity-45"
               >
                 {yuborilmoqda ? '...' : 'Kirish'}
               </button>

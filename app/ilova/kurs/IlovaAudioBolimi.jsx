@@ -2,9 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
+import shisha from './IlovaAudioShishasi.module.css'
 import Ikon from '@/components/Ikon'
+import KimyoIkon from '@/components/ilova/KimyoIkonlar'
 import { ilovaFetch } from '@/lib/ilova-fetch'
-import IlovaMaskot from './IlovaMaskot'
 
 function vaqtFormati(soniya = 0) {
   const s = Math.max(0, Math.floor(Number(soniya) || 0))
@@ -32,12 +33,15 @@ export default function IlovaAudioBolimi({
   const [joriySoniya, setJoriySoniya] = useState(0)
   const [jamiSoniya, setJamiSoniya] = useState(0)
   const [tezlik, setTezlik] = useState(1)
+  const [xatoMatn, setXatoMatn] = useState('')
+  const [muqovaXatoId, setMuqovaXatoId] = useState('')
   const [mahalliyTinglash, setMahalliyTinglash] = useState({})
 
   const audioRef = useRef(null)
   const oxirgiSyncMsRef = useRef(0)
   const tanlanganRef = useRef(null)
   const jamiSoniyaRef = useRef(0)
+  const kutilayotganPlayRef = useRef(false)
 
   const tanlangan = useMemo(
     () => audiolar.find((a) => a.id === tanlanganId) || audiolar[0] || null,
@@ -45,9 +49,7 @@ export default function IlovaAudioBolimi({
   )
 
   useEffect(() => {
-    if (!tanlanganId && audiolar[0]?.id) {
-      setTanlanganId(audiolar[0].id)
-    }
+    if (!tanlanganId && audiolar[0]?.id) setTanlanganId(audiolar[0].id)
   }, [audiolar, tanlanganId])
 
   useEffect(() => {
@@ -59,6 +61,17 @@ export default function IlovaAudioBolimi({
       setJoriySoniya(saq?.tinglandi ? 0 : Number(saq?.oxirgiSoniya) || 0)
     }
   }, [tanlangan, mahalliyTinglash, oynalmoqda, manbaUrl])
+
+  // J-11: React src prop orqali bitta yagona yuklash (ikki marta el.src yozmaslik uchun)
+  useEffect(() => {
+    const el = audioRef.current
+    if (!manbaUrl || !el || !kutilayotganPlayRef.current) return
+    kutilayotganPlayRef.current = false
+    el.playbackRate = tezlik
+    el.play()
+      .then(() => setYuklanmoqda(false))
+      .catch(() => setYuklanmoqda(false))
+  }, [manbaUrl, tezlik])
 
   const progressYubor = useCallback(
     async (id, soniya, jami) => {
@@ -96,33 +109,35 @@ export default function IlovaAudioBolimi({
         return
       }
       setTanlanganId(audioItem.id)
+      setXatoMatn('')
       const yangiUrl = `/api/ilova/kurs/audio?audioId=${encodeURIComponent(audioItem.id)}&stream=1`
-      setManbaUrl(yangiUrl)
       const saq = mahalliyTinglash[audioItem.id] ?? audioItem.tinglash
       const jami = Math.max(Number(audioItem.davomiylikSoniya) || 0, Number(saq?.jamiSoniya) || 0)
       setJoriySoniya(saq?.tinglandi ? 0 : Number(saq?.oxirgiSoniya) || 0)
       setJamiSoniya(jami)
-
-      const el = audioRef.current
-      if (!el) return
       if (avtomatikPlay) {
-        setYuklanmoqda(true)
-        el.src = yangiUrl
-        el.playbackRate = tezlik
-        el.load()
-        el.play()
-          .then(() => setYuklanmoqda(false))
-          .catch(() => {
-            setYuklanmoqda(false)
-          })
+        if (yangiUrl === manbaUrl && audioRef.current) {
+          setYuklanmoqda(true)
+          audioRef.current.playbackRate = tezlik
+          if (audioRef.current.error || xatoMatn) audioRef.current.load()
+          audioRef.current
+            .play()
+            .then(() => setYuklanmoqda(false))
+            .catch(() => setYuklanmoqda(false))
+        } else {
+          setYuklanmoqda(true)
+          kutilayotganPlayRef.current = true
+          setManbaUrl(yangiUrl)
+        }
+      } else {
+        setManbaUrl(yangiUrl)
       }
     },
-    [kurs, mahalliyTinglash, onTolovOch, tezlik],
+    [kurs, mahalliyTinglash, manbaUrl, onTolovOch, tezlik, xatoMatn],
   )
 
-  // Qulf ekranida (MediaSession) boshqaruv tugmalari
   useEffect(() => {
-    if (typeof navigator === 'undefined' || !('mediaSession' in navigator) || !tanlangan) return
+    if (typeof navigator === 'undefined' || !('mediaSession' in navigator) || !tanlangan) return undefined
     try {
       navigator.mediaSession.metadata = new window.MediaMetadata({
         title: tanlangan.nomi,
@@ -167,7 +182,7 @@ export default function IlovaAudioBolimi({
 
   const tugmaPlayPause = () => {
     const el = audioRef.current
-    if (!manbaUrl && tanlangan) {
+    if ((!manbaUrl || xatoMatn || el?.error) && tanlangan) {
       bobniYuklash(tanlangan, true)
       return
     }
@@ -176,7 +191,11 @@ export default function IlovaAudioBolimi({
       el.play().catch(() => {})
     } else {
       el.pause()
-      if (tanlangan) progressYubor(tanlangan.id, el.currentTime, el.duration || jamiSoniya)
+      const now = Date.now()
+      if (tanlangan && now - oxirgiSyncMsRef.current >= 2000) {
+        oxirgiSyncMsRef.current = now
+        progressYubor(tanlangan.id, el.currentTime, el.duration || jamiSoniya)
+      }
     }
   }
 
@@ -187,36 +206,24 @@ export default function IlovaAudioBolimi({
     const yangi = Math.max(0, Math.min(maxD, el.currentTime + delta))
     el.currentTime = yangi
     setJoriySoniya(yangi)
+    if (tanlangan) {
+      oxirgiSyncMsRef.current = Date.now()
+      progressYubor(tanlangan.id, yangi, el.duration || jamiSoniya)
+    }
   }
 
   if (audiolar.length === 0) {
     return (
       <div className="space-y-3.5">
-        <div className="rounded-3xl border border-purple-400/30 bg-gradient-to-br from-[#16123b] to-[#0b122b] p-5 space-y-3">
-          <IlovaMaskot
-            holat="salom"
-            olcham={72}
-            xabar="Audio kitoblar bo‘limi tayyor! Ustoz darsliklarni yuklagach shu yerda tinglashingiz mumkin."
-          />
-          <div className="grid grid-cols-3 gap-2 pt-1 text-center text-[11px] text-slate-300">
-            <div className="rounded-xl border border-white/10 bg-white/[0.04] p-2">
-              <div className="font-extrabold text-purple-300">0.75×–2×</div>
-              <div className="text-[10px] text-slate-400">Tezlik</div>
-            </div>
-            <div className="rounded-xl border border-white/10 bg-white/[0.04] p-2">
-              <div className="font-extrabold text-cyan-300">±15s</div>
-              <div className="text-[10px] text-slate-400">Oson o‘tkazish</div>
-            </div>
-            <div className="rounded-xl border border-white/10 bg-white/[0.04] p-2">
-              <div className="font-extrabold text-emerald-300">Xotira</div>
-              <div className="text-[10px] text-slate-400">To‘xtagan joydan</div>
-            </div>
-          </div>
+        <div className={shisha.bosh}>
+          <KimyoIkon nom="audio" olcham={38} />
+          <h3>Hozircha audio boblar yo‘q</h3>
+          <p className="text-sm text-[var(--ilova-muted)]">Boblar joylangach, ularni shu yerda tinglashingiz mumkin.</p>
           {!kurs?.ochiq && sinovHuquqi && (
             <button
               type="button"
               onClick={() => onTolovOch?.(kurs)}
-              className="jda-bosish w-full rounded-xl bg-purple-500 py-2.5 text-xs font-extrabold text-white"
+              className="jda-bosish jda-oq-qolsin w-full min-h-[44px] rounded-xl bg-emerald-700 py-2.5 text-xs font-extrabold text-white"
             >
               Bo‘limni ochish
             </button>
@@ -227,42 +234,53 @@ export default function IlovaAudioBolimi({
   }
 
   const maxVaqt = Math.max(jamiSoniya, joriySoniya, 1)
+  const muqovaRasm =
+    tanlangan?.muqovaUrl && muqovaXatoId !== tanlangan.id
+      ? tanlangan.muqovaUrl
+      : '/ilova/kurs/rasmlar/molekula-emerald.png'
 
   return (
-    <div className="space-y-4" onContextMenu={(e) => e.preventDefault()}>
-      {/* Asosiy Audio Pleyer Kartasi */}
+    <div className={shisha.sahifa} onContextMenu={(e) => e.preventDefault()}>
       {tanlangan && (
-        <div className="rounded-3xl border border-purple-400/35 bg-gradient-to-br from-[#19123f] via-[#111635] to-[#0a1026] p-4 space-y-3.5 shadow-2xl">
-          <div className="flex items-center gap-3">
-            <div className={`relative flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-purple-300/35 bg-purple-500/20 text-purple-200 ${oynalmoqda ? 'animate-pulse' : ''}`}>
-              <Ikon nom="ovoz" olcham={26} />
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="text-[10.5px] font-bold uppercase tracking-wider text-purple-300">
-                {tanlangan.darsRaqam > 0 ? `${tanlangan.darsRaqam}-bob` : 'Audio darslik'}
-              </div>
-              <h3 className="text-sm font-extrabold text-white truncate">{tanlangan.nomi}</h3>
-              {tanlangan.tavsif && (
-                <p className="text-[11px] text-slate-300 truncate mt-0.5">{tanlangan.tavsif}</p>
-              )}
-            </div>
+        <div className={shisha.pleyer}>
+          <div className={`jda-oq-qolsin ${shisha.muqova}`} aria-hidden="true">
+            <div className={shisha.disk} />
+            <img
+              src={muqovaRasm}
+              alt=""
+              width="170"
+              height="170"
+              onError={() => setMuqovaXatoId(tanlangan.id)}
+            />
+            <span>{kurs?.nomi || 'Audiokitoblar'}</span>
           </div>
-
+          <div className={shisha.bobSarlavha}>
+            <div>
+              <small>{tanlangan.darsRaqam > 0 ? `${tanlangan.darsRaqam}-bob` : 'Audiokitob'}</small>
+              <h3>{tanlangan.nomi}</h3>
+            </div>
+            <select aria-label="Tinglash tezligi" value={tezlik} onChange={(e) => setTezlik(Number(e.target.value))}>
+              {TEZLIKLAR.map((t) => <option key={t} value={t}>{t}×</option>)}
+            </select>
+          </div>
+          {tanlangan.tavsif && <p className={shisha.tavsif}>{tanlangan.tavsif}</p>}
           <audio
             ref={audioRef}
             src={manbaUrl || undefined}
             controlsList="nodownload"
-            onCanPlay={() => setYuklanmoqda(false)}
+            onCanPlay={() => {
+              setYuklanmoqda(false)
+              setXatoMatn('')
+            }}
             onError={() => {
               setYuklanmoqda(false)
               setOynalmoqda(false)
+              setXatoMatn('Audio faylni ijro etib bo‘lmadi')
               toast.error('Audio faylni ijro etib bo‘lmadi')
             }}
             onLoadedMetadata={(e) => {
               const el = e.currentTarget
-              if (Number.isFinite(el.duration) && el.duration > 0) {
-                setJamiSoniya(Math.floor(el.duration))
-              }
+              if (Number.isFinite(el.duration) && el.duration > 0) setJamiSoniya(Math.floor(el.duration))
               const saq = mahalliyTinglash[tanlangan.id] ?? tanlangan.tinglash
               if (saq?.oxirgiSoniya > 0 && !saq?.tinglandi) {
                 try {
@@ -274,7 +292,11 @@ export default function IlovaAudioBolimi({
             onPlay={() => setOynalmoqda(true)}
             onPause={(e) => {
               setOynalmoqda(false)
-              progressYubor(tanlangan.id, e.currentTarget.currentTime, e.currentTarget.duration || jamiSoniya)
+              const now = Date.now()
+              if (now - oxirgiSyncMsRef.current >= 2000) {
+                oxirgiSyncMsRef.current = now
+                progressYubor(tanlangan.id, e.currentTarget.currentTime, e.currentTarget.duration || jamiSoniya)
+              }
             }}
             onTimeUpdate={(e) => {
               const el = e.currentTarget
@@ -288,16 +310,15 @@ export default function IlovaAudioBolimi({
             onEnded={(e) => {
               setOynalmoqda(false)
               const d = e.currentTarget.duration || jamiSoniya
+              oxirgiSyncMsRef.current = Date.now()
               progressYubor(tanlangan.id, d, d)
               const idx = audiolar.findIndex((a) => a.id === tanlangan.id)
-              if (idx >= 0 && idx + 1 < audiolar.length) {
-                bobniYuklash(audiolar[idx + 1], true)
-              }
+              const keyingiOchiq = idx >= 0 ? audiolar.slice(idx + 1).find((a) => !a.qulflangan) : null
+              if (keyingiOchiq) bobniYuklash(keyingiOchiq, true)
             }}
           />
 
-          {/* Scrub slider + vaqt */}
-          <div className="space-y-1">
+          <div className={shisha.vaqt}>
             <input
               type="range"
               min={0}
@@ -308,74 +329,83 @@ export default function IlovaAudioBolimi({
                 setJoriySoniya(v)
                 if (audioRef.current) audioRef.current.currentTime = v
               }}
-              className="w-full accent-purple-400 h-1.5 cursor-pointer"
+              onPointerUp={(e) => {
+                if (!tanlangan) return
+                const v = Number(e.currentTarget.value)
+                oxirgiSyncMsRef.current = Date.now()
+                progressYubor(tanlangan.id, v, audioRef.current?.duration || jamiSoniya)
+              }}
+              onKeyUp={(e) => {
+                if (!tanlangan) return
+                const v = Number(e.currentTarget.value)
+                oxirgiSyncMsRef.current = Date.now()
+                progressYubor(tanlangan.id, v, audioRef.current?.duration || jamiSoniya)
+              }}
+              aria-label="Audio vaqt chizig‘i"
+              className={shisha.chiziq}
+              style={{ "--tinglangan": `${Math.min(100, joriySoniya / maxVaqt * 100)}%` }}
             />
-            <div className="flex justify-between text-[10.5px] font-mono text-slate-400">
+            <div className="flex justify-between text-xs font-mono text-[var(--ilova-muted)]">
               <span>{vaqtFormati(joriySoniya)}</span>
               <span>{vaqtFormati(jamiSoniya)}</span>
             </div>
           </div>
 
-          {/* Asosiy boshqaruv tugmalari */}
-          <div className="flex items-center justify-center gap-4">
+          <div className={shisha.boshqaruv}>
             <button
               type="button"
+              aria-label="15 soniya orqaga"
               onClick={() => siljit(-15)}
-              className="jda-bosish rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-extrabold text-slate-200"
+              className={shisha.siljit}
             >
-              −15s
+              −15 s
             </button>
             <button
               type="button"
               disabled={yuklanmoqda}
               onClick={tugmaPlayPause}
-              className="jda-bosish flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-r from-purple-500 to-cyan-500 text-white shadow-lg shadow-purple-500/30 disabled:opacity-50"
+              className={shisha.ijro}
               aria-label={oynalmoqda ? 'Pauza' : 'Tinglash'}
             >
               {yuklanmoqda ? (
-                <span className="h-5 w-5 rounded-full border-2 border-white border-t-transparent animate-spin" />
+                <span className="h-5 w-5 rounded-full border-2 border-[#002e23] border-t-transparent animate-spin" />
               ) : oynalmoqda ? (
-                <span className="text-sm font-black">❚❚</span>
+                <Ikon nom="pauza" olcham={26} />
               ) : (
-                <Ikon nom="play" olcham={20} />
+                <Ikon nom="play" olcham={26} />
               )}
             </button>
             <button
               type="button"
+              aria-label="15 soniya oldinga"
               onClick={() => siljit(15)}
-              className="jda-bosish rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-extrabold text-slate-200"
+              className={shisha.siljit}
             >
-              +15s
+              +15 s
             </button>
           </div>
 
-          {/* Tezlik tanlovi */}
-          <div className="flex items-center justify-center gap-1.5 pt-0.5">
-            {TEZLIKLAR.map((t) => (
+          {xatoMatn && (
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-500">
+              <span>{xatoMatn}</span>
               <button
-                key={t}
                 type="button"
-                onClick={() => setTezlik(t)}
-                className={`jda-bosish rounded-lg px-2.5 py-1 text-[11px] font-bold ${
-                  tezlik === t
-                    ? 'bg-purple-500 text-white'
-                    : 'border border-white/10 bg-white/5 text-slate-300'
-                }`}
+                onClick={() => tanlangan && bobniYuklash(tanlangan, true)}
+                className="font-bold underline shrink-0"
               >
-                {t}×
+                Qayta yuklash
               </button>
-            ))}
-          </div>
+            </div>
+          )}
         </div>
       )}
 
-      {/* Boblar ro'yxati */}
-      <div className="space-y-2">
+      <div className={shisha.navbat}>
         <div className="flex items-center justify-between px-1">
-          <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-400">
-            Audio boblar ({audiolar.length})
+          <h4 className="text-lg font-extrabold tracking-tight text-[var(--ilova-text)]">
+            Boblar
           </h4>
-          <span className="text-[11px] text-emerald-300 font-bold">
+          <span className="text-xs text-[var(--ilova-accent)] font-bold">
             {audiolar.filter((a) => (mahalliyTinglash[a.id] ?? a.tinglash)?.tinglandi).length}/{audiolar.length} tinglandi
           </span>
         </div>
@@ -388,56 +418,43 @@ export default function IlovaAudioBolimi({
               key={a.id}
               type="button"
               onClick={() => bobniYuklash(a, true)}
-              className={`jda-bosish w-full flex items-center justify-between gap-3 rounded-2xl border p-3.5 text-left transition ${
-                aktiv
-                  ? 'border-purple-400/50 bg-purple-500/15'
-                  : 'border-white/10 bg-[#0d142c]'
-              }`}
+              aria-current={aktiv ? 'true' : undefined}
+              className={shisha.qator}
             >
               <div className="flex items-center gap-3 min-w-0">
                 <span
-                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-xs font-extrabold ${
+                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-xs font-extrabold ${
                     a.qulflangan
-                      ? 'bg-white/10 text-slate-400'
+                      ? 'border border-[var(--ilova-border)] bg-[var(--ilova-surface-soft)] text-[var(--ilova-muted)]'
                       : t?.tinglandi
-                        ? 'bg-emerald-500/20 text-emerald-300'
+                        ? 'bg-emerald-500/20 text-[var(--ilova-accent)]'
                         : aktiv
-                          ? 'bg-purple-500 text-white'
-                          : 'bg-white/10 text-slate-300'
+                          ? 'jda-oq-qolsin bg-emerald-800 text-white'
+                          : 'border border-[var(--ilova-border)] bg-[var(--ilova-surface-soft)] text-[var(--ilova-text)]'
                   }`}
                 >
-                  {a.qulflangan ? (
-                    <Ikon nom="qulf" olcham={13} />
-                  ) : t?.tinglandi ? (
-                    <Ikon nom="belgi" olcham={14} />
-                  ) : (
-                    a.darsRaqam || idx + 1
-                  )}
+                  {a.qulflangan ? <Ikon nom="qulf" olcham={14} /> : t?.tinglandi ? <Ikon nom="belgi" olcham={14} /> : a.darsRaqam || idx + 1}
                 </span>
                 <div className="min-w-0">
-                  <div className="text-xs font-bold text-white truncate">{a.nomi}</div>
-                  <div className="text-[10.5px] text-slate-400">
-                    {a.qulflangan
-                      ? 'To‘liq bo‘limda ochiladi'
-                      : a.davomiylikSoniya
-                        ? vaqtFormati(a.davomiylikSoniya)
-                        : 'Audio'}
+                  <div className="text-sm font-bold text-[var(--ilova-text)] leading-snug">{a.nomi}</div>
+                  <div className="text-xs text-[var(--ilova-muted)]">
+                    {a.qulflangan ? 'To‘liq bo‘limda ochiladi' : a.davomiylikSoniya ? vaqtFormati(a.davomiylikSoniya) : 'Audio'}
                     {!a.qulflangan && t?.oxirgiSoniya > 0 && !t?.tinglandi ? ` · ${t.foiz}%` : ''}
                   </div>
                 </div>
               </div>
               <span
-                className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-bold ${
                   a.qulflangan
-                    ? 'bg-white/10 text-slate-400'
+                    ? 'border border-[var(--ilova-border)] bg-[var(--ilova-surface-soft)] text-[var(--ilova-muted)]'
                     : t?.tinglandi
-                      ? 'bg-emerald-500/20 text-emerald-300'
+                      ? 'bg-emerald-500/20 text-[var(--ilova-accent)]'
                       : aktiv
-                        ? 'bg-purple-500/30 text-purple-100'
-                        : 'bg-white/10 text-slate-300'
+                        ? 'bg-emerald-500/15 text-[var(--ilova-accent)]'
+                        : 'border border-[var(--ilova-border)] bg-[var(--ilova-surface-soft)] text-[var(--ilova-muted)]'
                 }`}
               >
-                {a.qulflangan ? 'Yopiq' : t?.tinglandi ? 'Tinglandi ✓' : aktiv && oynalmoqda ? 'Ijro etilmoqda' : 'Tinglash'}
+                {a.qulflangan ? 'Yopiq' : t?.tinglandi ? 'Tinglandi' : aktiv && oynalmoqda ? 'Ijro etilmoqda' : 'Tinglash'}
               </span>
             </button>
           )

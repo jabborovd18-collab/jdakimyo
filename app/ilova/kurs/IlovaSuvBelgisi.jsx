@@ -116,11 +116,11 @@ export default function IlovaSuvBelgisi({
           {Array.from({ length: 6 }).map((_, i) => (
           <div
             key={i}
-            className="text-center font-mono text-[10px] font-semibold tracking-wider text-cyan-200 whitespace-nowrap"
+            className="text-center font-mono text-xs font-semibold tracking-wider text-cyan-200 whitespace-nowrap"
           >
             <div>{belgi}</div>
             {i % 2 === 0 && (
-              <div className="text-[8px] tracking-widest opacity-80 mt-0.5">
+              <div className="text-xs tracking-widest opacity-80 mt-0.5">
                 PROCTORED EXAM · JDA KIMYO
               </div>
             )}

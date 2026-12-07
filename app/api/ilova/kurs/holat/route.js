@@ -2,8 +2,7 @@
 // /ilova/kurs ilovasi uchun asosiy holat API:
 // foydalanuvchi profili, a'zolik holati, reklama matni, axborot markazi e'lonlari va testlar ro'yxati.
 import { NextResponse } from 'next/server'
-import { getServerSession } from 'next-auth'
-import { authOptions } from '@/app/api/auth/[...nextauth]/route'
+import { ilovaSessiyaOl } from '@/lib/ilova-sessiya'
 import { prisma } from '@/lib/prisma'
 import {
   ILOVA_ROBOTS_SARLAVHA,
@@ -16,8 +15,7 @@ import {
 } from '@/lib/ilova-kurs'
 import {
   kursAzolikHolati,
-  kursUmumiyReytinginiOl,
-  top5MukofotlarniHisobla,
+  kursUserReytingOrniOl,
 } from '@/lib/ilova-kurs-reyting'
 import {
   DEFAULT_DRIVE_DAVOMIYLIK_SONIYA,
@@ -26,13 +24,14 @@ import {
 } from '@/lib/ilova-video'
 import { sinovHuquqiniTekshir } from '@/lib/ilova-daraxt'
 import { darsZanjiriniHisobla } from '@/lib/ilova-zanjir'
+import { pushKonfigOl } from '@/lib/ilova-bildirishnoma'
 
 export const dynamic = 'force-dynamic'
 
-export async function GET() {
+export async function GET(request) {
   try {
     const [session, sozlamaDb] = await Promise.all([
-      getServerSession(authOptions),
+      ilovaSessiyaOl(request),
       prisma.ilovaSozlama.findUnique({ where: { id: 'asosiy' } }),
     ])
     const sozlama = sozlamaDb || { id: 'asosiy', ...SUKUT_REKLAMA, tgAloqaUrl: null }
@@ -70,8 +69,15 @@ export async function GET() {
         longestStreak: true,
         createdAt: true,
         ilovaSinovBoshlandiAt: true,
+        notificationSettings: true,
         telegramUlanish: { select: { chatId: true, username: true, xabarlar: true } },
-        _count: { select: { certificates: true, achievements: true } },
+        _count: {
+          select: {
+            certificates: true,
+            achievements: true,
+            ilovaPushObunalar: { where: { faol: true } },
+          },
+        },
       },
     })
 
@@ -85,8 +91,6 @@ export async function GET() {
     const [azolik, sinovHuquqi] = await Promise.all([
       kursAzolikHolati(user.id, user.role),
       sinovHuquqiniTekshir(user),
-      // Muddati yetgan 24 soatlik TOP-5 mukofotlarni yengil rejimda tekshiramiz (45s kesh)
-      top5MukofotlarniHisobla({ majburiy: false }),
     ])
 
     const biriktirilganKursIds = azolik.biriktirilganKurslar.map((k) => k.id)
@@ -99,7 +103,6 @@ export async function GET() {
       testlar,
       foydalanuvchiUrinishlari,
       foydalanuvchiMukofotlari,
-      umumiyReyting,
       savolBelgilar,
       duelAgg,
       videolar,
@@ -128,12 +131,13 @@ export async function GET() {
         ? prisma.kursMavzuTest.findMany({
             where: {
               kursId: { in: biriktirilganKursIds },
-              ...(azolik.adminmi ? {} : { holat: { not: 'qoralama' } }),
+              ...(azolik.adminmi ? {} : { holat: 'faol' }),
             },
             orderBy: [{ tartib: 'asc' }, { createdAt: 'desc' }],
             select: {
               id: true,
               kursId: true,
+              darsRaqam: true,
               slug: true,
               nomi: true,
               mavzuNomi: true,
@@ -195,9 +199,6 @@ export async function GET() {
             orderBy: { olinganVaqt: 'desc' },
           })
         : Promise.resolve([]),
-      biriktirilganKursIds.length > 0
-        ? kursUmumiyReytinginiOl({ kursIds: biriktirilganKursIds, limit: 500, tekshir: false })
-        : Promise.resolve([]),
       prisma.ilovaSavolBelgi.findMany({
         where: { userId: user.id },
         select: { testId: true, savolId: true, turi: true },
@@ -217,7 +218,7 @@ export async function GET() {
         ? prisma.kursVideo.findMany({
             where: {
               kursId: { in: biriktirilganKursIds },
-              ...(azolik.adminmi ? {} : { holat: { not: 'qoralama' } }),
+              ...(azolik.adminmi ? {} : { holat: 'faol' }),
             },
             orderBy: [{ darsRaqam: 'asc' }, { turRaqami: 'asc' }, { tartib: 'asc' }, { createdAt: 'desc' }],
             select: {
@@ -294,6 +295,7 @@ export async function GET() {
           sariqSoni: true,
           qizilSoni: true,
           otdi: true,
+          avvalOtdi: true,
           holat: true,
           providerMeta: true,
           updatedAt: true,
@@ -382,12 +384,21 @@ export async function GET() {
       }
     }
 
+    const kursById = new Map(azolik.biriktirilganKurslar.map((k) => [k.id, k]))
     const tayyorTestlar = testlar.map((t) => {
       const list = urinishMap.get(t.id) || []
       const birinchi = list.find((u) => u.urinishRaqami === 1 && u.holat === 'yakunlandi') || null
       const jarayonda = list.find((u) => u.holat === 'jarayonda') || null
       const oxirgi = list.find((u) => u.holat === 'yakunlandi') || null
-      const ozlashtirish = testOzlashtirishHolati(list)
+      const kObj = kursById.get(t.kursId)
+      const ozlashtirish = testOzlashtirishHolati(
+        list.map((u) => ({ ...u, vaqtDaqiqa: t.vaqtDaqiqa || 20 })),
+        {
+          ketmaKet: Boolean(kObj?.ketmaKet),
+          otishFoiz: Number(kObj?.otishFoiz) || 80,
+          kerakliSoni: Number(kObj?.quizKetmaKetSoni) || 3,
+        },
+      )
       const majVideolar = testUchunMajburiyVideolar(t, videolar)
       const tugaganSoni = majVideolar.filter((v) => videoKorishMap.get(v.id)?.tugallandi).length
       const kutilayotganVid = majVideolar.find((v) => !videoKorishMap.get(v.id)?.tugallandi) || null
@@ -455,8 +466,7 @@ export async function GET() {
       }
     })
 
-    const meningKursReyting = umumiyReyting.find((r) => r.userId === user.id) || null
-
+    // Umumiy reyting to'liq ro'yxatini holat GET da 500 kishiga hisoblamasdan, faqat joriy o'quvchi statistikasini beramiz (J15)
     // Kurs profil statistikasi (faqat kursga tegishli o'zlashtirish, XP tarkibi, 24s taymerlar)
     const testById = new Map(tayyorTestlar.map((t) => [t.id, t]))
     const birinchiTugaganlar = foydalanuvchiUrinishlari.filter(
@@ -482,10 +492,26 @@ export async function GET() {
     }
 
     const ozlashtirishXp = qaytaBonuslar.reduce((acc, u) => acc + (u.yakunlandiXP || 0), 0)
-    const duelXp = duelAgg._sum.berilganXp || 0
-    const duelGalabaSoni = duelAgg._count.id || 0
+    const duelXp = duelAgg?._sum?.berilganXp || 0
+    const duelGalabaSoni = duelAgg?._count?.id || 0
     const top5Xp = foydalanuvchiMukofotlari.reduce((acc, m) => acc + (m.xp || 0), 0)
     const kursXp = asosiyXp + ozlashtirishXp + top5Xp + duelXp
+    const oltinSoni = foydalanuvchiMukofotlari.filter((m) => m.orin === 1).length
+    const realOrin = await kursUserReytingOrniOl({
+      userId: user.id,
+      kursIds: biriktirilganKursIds.filter((kId) => kursById.get(kId)?.manba !== 'kurs_azo'),
+    })
+    const meningKursReyting = {
+      userId: user.id,
+      kursXp,
+      asosiyXp,
+      ozlashtirishXp,
+      top5Xp,
+      duelXp,
+      oltinSoni,
+      yechilganTestlar: birinchiTugaganlar.length,
+      orin: realOrin,
+    }
     const ortachaFoiz =
       birinchiTugaganlar.length > 0
         ? Math.round((foizYigindi / birinchiTugaganlar.length) * 10) / 10
@@ -509,7 +535,7 @@ export async function GET() {
           holat: 'yakunlandi',
           urinishRaqami: 1,
           yakunlanganVaqt: { not: null },
-          user: { role: { notIn: ['admin', 'superadmin'] } },
+          user: { role: { notIn: ['admin', 'superadmin'] }, isBanned: false },
         },
         select: {
           id: true,
@@ -588,8 +614,11 @@ export async function GET() {
     const yakunlanganTestSet = new Set(
       tayyorTestlar.filter((t) => (t.urinishSoni || 0) > 0).map((t) => t.id),
     )
+    const kalitYopiqTestSet = new Set(
+      tayyorTestlar.filter((t) => Boolean(t.ozlashtirish?.kalitYopiq || t.kalitYopiq)).map((t) => t.id),
+    )
     const ruxsatMashqTestmi = (tId) =>
-      azolik.adminmi || (yakunlanganTestSet.has(tId) && !jarayonTestSet.has(tId))
+      azolik.adminmi || (yakunlanganTestSet.has(tId) && !jarayonTestSet.has(tId) && !kalitYopiqTestSet.has(tId))
 
     const saqlanganKalitlar = savolBelgilar
       .filter((b) => b.turi === 'saqlangan' && testById.has(b.testId))
@@ -640,6 +669,7 @@ export async function GET() {
           : 0
       return {
         ...v,
+        hajmBayt: v.hajmBayt != null ? Number(v.hajmBayt) : null,
         majburiyKorish: Boolean(v.majburiyKorish || v.bolim === 'dars'),
         kursNomi: v.kurs?.nomi || '',
         korish: {
@@ -670,6 +700,7 @@ export async function GET() {
         kirishRuxsati: true,
         obunaliRuxsat: azolik.adminmi || korinadiganKurslar.length > 0,
         adminmi: azolik.adminmi,
+        pushSozlangan: pushKonfigOl().sozlangan,
         user,
         sozlama,
         sinovHuquqi,
