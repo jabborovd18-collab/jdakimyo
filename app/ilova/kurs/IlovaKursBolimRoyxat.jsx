@@ -113,7 +113,7 @@ export function IlovaQuizBolimRoyxati({
                           ? t.kalitYopiq
                             ? `Eng yaxshi: ${oz.engYaxshiFoiz ?? 0}% · ${t.joriyKetmaKet || 0}/${t.kerakliKetmaKet || 3}`
                             : `✓ O‘zlashtirildi · ${oz.engYaxshiFoiz ?? 0}%`
-                          : `${t.savollarSoni} savol · ${Number(t.urinishXp ?? 20) > 0 ? `+${t.urinishXp ?? 20} XP` : '0 XP'}`}
+                          : `${t.savollarSoni} savol${t.vaqtDaqiqa ? ` · ${t.vaqtDaqiqa} daqiqa` : ""}`}
                     </div>
                   </div>
                 </div>
@@ -175,6 +175,7 @@ export function IlovaMasalaBolimRoyxati({
           yashilSoni: m.yashilSoni ?? toliq?.topshiriq?.yashilSoni ?? 0,
           tugallandi: Boolean(m.tugallandi || toliq?.topshiriq?.otdi),
           tekshirilgan: toliq?.topshiriq?.holat === 'tekshirildi',
+          tekshirilmoqda: toliq?.topshiriq?.holat === 'tekshirilmoqda',
           bosqich1Qulf: Boolean(dars.bosqich1 && !dars.bosqich1.tugadi && m.majburiy),
         })
       }
@@ -195,6 +196,7 @@ export function IlovaMasalaBolimRoyxati({
         yashilSoni: m.topshiriq?.yashilSoni ?? 0,
         tugallandi: Boolean(m.topshiriq?.otdi),
         tekshirilgan: m.topshiriq?.holat === 'tekshirildi',
+        tekshirilmoqda: m.topshiriq?.holat === 'tekshirilmoqda',
       })
     }
   }
@@ -285,7 +287,11 @@ export function IlovaMasalaBolimRoyxati({
                   <div className="text-xs font-bold text-amber-300 truncate">{m.kursNomi}</div>
                   <div className="text-xs font-extrabold text-white truncate">{m.nomi}</div>
                   <div className="text-xs text-[var(--ilova-muted)] mt-0.5">
-                    {m.bosqich1Qulf ? 'Avval video va PDF ni yakunlang' : `${m.yashilSoni}/${m.masalaSoni} yashil · o‘tish: ${m.yashilMin}+`}
+                    {m.bosqich1Qulf
+                      ? 'Avval video va PDF ni yakunlang'
+                      : m.tekshirilmoqda
+                        ? 'Daftaringiz tekshirilmoqda…'
+                        : `${m.yashilSoni}/${m.masalaSoni} yashil · o‘tish: ${m.yashilMin}+`}
                   </div>
                 </div>
               </div>
@@ -293,12 +299,14 @@ export function IlovaMasalaBolimRoyxati({
                 className={`shrink-0 rounded-xl px-2.5 py-1.5 text-xs font-extrabold ${
                   m.bosqich1Qulf
                     ? 'bg-white/10 text-slate-400'
-                    : m.tugallandi
+                    : m.tekshirilmoqda
                       ? 'bg-cyan-500/20 text-cyan-200 border border-cyan-400/35'
-                      : 'bg-amber-400 text-slate-950'
+                      : m.tugallandi
+                        ? 'bg-cyan-500/20 text-cyan-200 border border-cyan-400/35'
+                        : 'bg-amber-400 text-slate-950'
                 }`}
               >
-                {m.bosqich1Qulf ? 'Yopiq' : m.tugallandi || m.tekshirilgan ? 'Qayta' : 'Ochish →'}
+                {m.bosqich1Qulf ? 'Yopiq' : m.tekshirilmoqda ? 'Tekshirilmoqda' : m.tugallandi || m.tekshirilgan ? 'Qayta' : 'Ochish →'}
               </span>
             </button>
           ))}

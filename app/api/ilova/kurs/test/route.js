@@ -27,17 +27,42 @@ import { top5danTushdiBildir } from '@/lib/ilova-bildirishnoma'
 
 export const dynamic = 'force-dynamic'
 
-async function birlashganSavollar(test) {
+async function birlashganSavollar(test, { savolIds = null } = {}) {
   const asosiy = Array.isArray(test?.savollar) ? test.savollar : []
   const darsRaqam = testDarsRaqaminiAjrat(test) || 0
-  if ((test?.savolBankDanSoni || 0) <= 0 && asosiy.length > 0) {
+  const kerakliIds = Array.isArray(savolIds)
+    ? savolIds.map((id) => String(id || '').trim()).filter(Boolean)
+    : []
+  if ((test?.savolBankDanSoni || 0) <= 0 && asosiy.length > 0 && kerakliIds.length === 0) {
     return { asosiy, bank: [], jami: asosiy }
   }
-  const bank = await prisma.kursSavolBank.findMany({
-    where: { kursId: test.kursId, darsRaqam, faol: true },
-    orderBy: { createdAt: 'asc' },
-  })
-  return { asosiy, bank, jami: [...asosiy, ...bank] }
+  const bankWhere =
+    kerakliIds.length > 0
+      ? {
+          kursId: test.kursId,
+          OR: [{ darsRaqam, faol: true }, { id: { in: kerakliIds } }],
+        }
+      : { kursId: test.kursId, darsRaqam, faol: true }
+  const bank = prisma.kursSavolBank?.findMany
+    ? await prisma.kursSavolBank.findMany({
+        where: bankWhere,
+        orderBy: { createdAt: 'asc' },
+      })
+    : []
+  const korilgan = new Set()
+  const jami = []
+  for (const s of [...asosiy, ...bank]) {
+    if (!s?.id || korilgan.has(s.id)) continue
+    korilgan.add(s.id)
+    jami.push(s)
+  }
+  return { asosiy, bank, jami }
+}
+
+function urinishXpTuriniAniqla(urinish) {
+  const xp = Number(urinish?.yakunlandiXP) || 0
+  if (xp <= 0) return null
+  return Number(urinish?.urinishRaqami) === 1 ? 'birinchi' : 'ozlashtirish'
 }
 
 async function kalitChekloviQolla({ baho, test, kurs, userId, adminmi }) {
@@ -103,7 +128,7 @@ function tozaJavoblar(xom) {
 }
 
 async function urinishniYakunlaVaBahola({ urinish, test, kurs = null, userRole, yangiJavoblar = null }) {
-  const { jami: savollar } = await birlashganSavollar(test)
+  const { jami: savollar } = await birlashganSavollar(test, { savolIds: urinish.savolTartibi })
   const javoblar = yangiJavoblar ? tozaJavoblar(yangiJavoblar) : tozaJavoblar(urinish.javoblar)
   const { sarflanganSoniya } = qolganSoniyalar({
     boshlanganVaqt: urinish.boshlanganVaqt,
@@ -171,8 +196,10 @@ async function urinishniYakunlaVaBahola({ urinish, test, kurs = null, userRole, 
         return {
           urinish: mavjud,
           yangiYakunlandimi: false,
-          berilganXp: mavjud?.yakunlandiXP || 0,
-          xpTuri: null,
+          berilganXp: 0,
+          yangiBerilganXp: 0,
+          olinganXp: mavjud?.yakunlandiXP || 0,
+          xpTuri: urinishXpTuriniAniqla(mavjud),
         }
       }
 
@@ -200,6 +227,8 @@ async function urinishniYakunlaVaBahola({ urinish, test, kurs = null, userRole, 
         },
         yangiYakunlandimi: true,
         berilganXp: beriladiganXp,
+        yangiBerilganXp: beriladiganXp,
+        olinganXp: beriladiganXp,
         xpTuri,
       }
     },
@@ -283,9 +312,12 @@ async function urinishniYakunlaVaBahola({ urinish, test, kurs = null, userRole, 
 
   return {
     yakunlandi: true,
+    yangiYakunlandimi: yakun.yangiYakunlandimi,
     urinish: yakun.urinish,
     baho: tayyorBaho,
     berilganXp: yakun.berilganXp,
+    yangiBerilganXp: yakun.yangiBerilganXp,
+    olinganXp: yakun.olinganXp,
     xpTuri: yakun.xpTuri,
     reyting,
   }
@@ -490,6 +522,11 @@ export async function POST(request) {
         boshlanganVaqt: urinish.boshlanganVaqt,
         vaqtDaqiqa: test.vaqtDaqiqa,
       })
+      const mavjudIdSet = new Set(jami.map((s) => s?.id).filter(Boolean))
+      const yakuniyJami =
+        Array.isArray(urinish.savolTartibi) && urinish.savolTartibi.some((id) => !mavjudIdSet.has(id))
+          ? (await birlashganSavollar(test, { savolIds: urinish.savolTartibi })).jami
+          : jami
 
       return NextResponse.json(
         {
@@ -509,7 +546,7 @@ export async function POST(request) {
             boshlanganVaqt: urinish.boshlanganVaqt,
             qolganSoniya: vaqt.qolganSoniya,
           },
-          savollar: mijozUchunSavollar(jami, urinish.savolTartibi, urinish.variantTartibi),
+          savollar: mijozUchunSavollar(yakuniyJami, urinish.savolTartibi, urinish.variantTartibi),
         },
         { headers: ILOVA_ROBOTS_SARLAVHA },
       )
@@ -543,7 +580,7 @@ export async function POST(request) {
         if (urinish.holat !== 'yakunlandi') {
           return NextResponse.json({ error: 'Test hali yakunlanmagan' }, { status: 400, headers: ILOVA_ROBOTS_SARLAVHA })
         }
-        const { jami: tahlilSavollar } = await birlashganSavollar(test)
+        const { jami: tahlilSavollar } = await birlashganSavollar(test, { savolIds: urinish.savolTartibi })
         const bahoRaw = urinishniBahola({
           savollar: tahlilSavollar,
           savolTartibi: urinish.savolTartibi,
@@ -562,9 +599,13 @@ export async function POST(request) {
         return NextResponse.json(
           {
             success: true,
+            yangiYakunlandimi: false,
             urinish,
             baho,
-            berilganXp: urinish.yakunlandiXP,
+            berilganXp: urinish.yakunlandiXP || 0,
+            yangiBerilganXp: 0,
+            olinganXp: urinish.yakunlandiXP || 0,
+            xpTuri: urinishXpTuriniAniqla(urinish),
             reyting,
           },
           { headers: ILOVA_ROBOTS_SARLAVHA },
@@ -572,7 +613,7 @@ export async function POST(request) {
       }
 
       if (urinish.holat !== 'jarayonda') {
-        const { jami: tahlilSavollar } = await birlashganSavollar(test)
+        const { jami: tahlilSavollar } = await birlashganSavollar(test, { savolIds: urinish.savolTartibi })
         const bahoRaw = urinishniBahola({
           savollar: tahlilSavollar,
           savolTartibi: urinish.savolTartibi,
@@ -589,7 +630,17 @@ export async function POST(request) {
         })
         const reyting = await kursTestReytinginiOl({ testId: test.id, joriyUserId: userId })
         return NextResponse.json(
-          { yakunlandi: true, urinish, baho, berilganXp: urinish.yakunlandiXP || 0, reyting },
+          {
+            yakunlandi: true,
+            yangiYakunlandimi: false,
+            urinish,
+            baho,
+            berilganXp: 0,
+            yangiBerilganXp: 0,
+            olinganXp: urinish.yakunlandiXP || 0,
+            xpTuri: urinishXpTuriniAniqla(urinish),
+            reyting,
+          },
           { headers: ILOVA_ROBOTS_SARLAVHA },
         )
       }

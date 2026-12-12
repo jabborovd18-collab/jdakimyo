@@ -9,7 +9,7 @@ export default function IlovaReklamaSahifa({ user, sozlama, faolKurslar = [], on
     ? sozlama.afzalliklar
     : [
         'Mavzu testlaridan XP (sayt reytingiga ham qo‘shiladi)',
-        'Testdan 24 soat o‘tib TOP-5 da qolsangiz +100 XP gacha bonus',
+        'Birinchi urinishda kamida 60% bilan TOP-5 uchun bellashing',
         'Dars jadvali, PDF va tezkor xabarlar uchun yopiq Axborot markazi',
       ]
 

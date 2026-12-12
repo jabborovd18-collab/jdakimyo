@@ -239,6 +239,7 @@ export default function IlovaKursBoshqaruvi() {
   const stat = malumot?.statistika || {}
   const kutilayotganTolovlar = stat.kutilayotganTolovlarSoni || 0
   const yangiShikoyatlar = stat.yangiShikoyatlarSoni || 0
+  const kutilayotganMasalalar = stat.kutilayotganMasalalarSoni || 0
 
   const tabGuruhlar = useMemo(() => {
     const tarkib = [
@@ -251,7 +252,7 @@ export default function IlovaKursBoshqaruvi() {
         count: yangiShikoyatlar || undefined,
       },
       { id: 'videolar', label: 'Videolar', ikon: 'video', count: (videoMalumot?.videolar || []).length },
-      { id: 'masalalar', label: 'Masalalar', ikon: 'hisob' },
+      { id: 'masalalar', label: 'Masalalar', ikon: 'hisob', count: kutilayotganMasalalar || undefined },
       { id: 'qollanmalar', label: 'PDF va Savollar', ikon: 'fayl' },
       { id: 'audiolar', label: 'Audio Kitoblar', ikon: 'ovoz' },
     ]
@@ -268,7 +269,7 @@ export default function IlovaKursBoshqaruvi() {
         : []),
     ]
     return { tarkib, boshqaruv, barchasi: [...tarkib, ...boshqaruv] }
-  }, [kurslar.length, testlar.length, yangiShikoyatlar, videoMalumot?.videolar, elonlar.length, adminHuquq, kutilayotganTolovlar])
+  }, [kurslar.length, testlar.length, yangiShikoyatlar, kutilayotganMasalalar, videoMalumot?.videolar, elonlar.length, adminHuquq, kutilayotganTolovlar])
 
   useEffect(() => {
     if (!yuklanmoqda && tabGuruhlar.barchasi.length > 0 && !tabGuruhlar.barchasi.some((t) => t.id === tab)) {

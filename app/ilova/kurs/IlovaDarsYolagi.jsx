@@ -52,12 +52,14 @@ function qolganKun(tugashAt) {
 }
 
 export default function IlovaDarsYolagi({
+  tema = 'dark',
   sarlavhaKurs,
   choraklar = [],
   darsZanjirlari = {},
   qollanmalar = [],
   onOrqaga,
   onTolovOch,
+  sinovHuquqi,
   onVideoOch,
   onQollanmaOch,
   onTestOch,
@@ -144,21 +146,13 @@ export default function IlovaDarsYolagi({
         toast('Bu dars to‘liq obunada ochiladi')
         onTolovOch?.(chorak)
       } else {
-        toast('Avval oldingi darsni yakunlab keling!')
+        toast('Oldingi darsni yakunlang', { id: 'dars-qulfi', duration: 1800 })
       }
       return
     }
     if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') navigator.vibrate(12)
+    toast.dismiss('dars-qulfi')
     setTanlangan({ chorak, dars })
-  }
-
-  const keyingiChorakRaqam = choraklar.length + 1
-  const kelajakChorak = {
-    id: `kelajak-${sarlavhaKurs?.slug || 'kurs'}`,
-    nomi: isOrganika ? `Organik kimyo — ${keyingiChorakRaqam}-chorak` : `Kimyo 0 dan — ${keyingiChorakRaqam}-chorak`,
-    tavsif: isOrganika
-      ? 'Alkinlar, aromatik birikmalar, spirtlar va kislorodli organik birikmalar — tez kunda!'
-      : 'Kimyoviy reaksiyalar, eritmalar, elektrolitik dissotsiatsiya va muvozanat — tez kunda!',
   }
 
   const jamiKursDars = chorakBloklar.reduce((s, b) => s + b.jamiSoni, 0)
@@ -214,10 +208,6 @@ export default function IlovaDarsYolagi({
                 )}
               </button>
             ))}
-            <span className="shrink-0 inline-flex items-center gap-1 rounded-full border border-[var(--ilova-border)] bg-white/[0.03] px-3 py-1 text-xs font-semibold text-slate-500">
-              <Ikon nom="qulf" olcham={12} />
-              <span>{keyingiChorakRaqam}-chorak</span>
-            </span>
           </div>
         )}
       </div>
@@ -249,7 +239,7 @@ export default function IlovaDarsYolagi({
                 }}
                 className="scroll-mt-36"
               >
-                <BulutliChorakBloki chorak={chorak} mavzuRangi={mavzuRangi} onTolovOch={onTolovOch} />
+                <BulutliChorakBloki chorak={chorak} sinovHuquqi={sinovHuquqi} mavzuRangi={mavzuRangi} onTolovOch={onTolovOch} />
               </div>
             )
           }
@@ -315,14 +305,14 @@ export default function IlovaDarsYolagi({
                       : dars.tugallandi
                         ? ixtiyoriyDars
                           ? 'O‘zlashtirildi · Ixtiyoriy kuchaytirilgan to‘plam'
-                          : 'O‘zlashtirildi · Video, PDF va Test'
+                          : 'Dars yakunlandi'
                         : masalaBoss
                           ? ixtiyoriyDars
                             ? `${dars.masalalar?.[0]?.masalaSoni || 30} ta kuchaytirilgan masala · Ixtiyoriy`
                             : `${dars.masalalar?.[0]?.masalaSoni || 30} ta masala · Video va daftar`
                           : !dars.bosqich1?.tugadi
-                            ? '1-bosqich · Video va PDF qo‘llanma'
-                            : '2-bosqich · Quiz testi (80%+)'
+                            ? '1-bosqich · ' + ([dars.videolar?.length && 'Video', dars.qollanmalar?.length && 'PDF'].filter(Boolean).join(' va ') || 'Dars materiallari')
+                            : '2-bosqich · Mavzu testi'
 
                     return (
                       <div
@@ -437,11 +427,11 @@ export default function IlovaDarsYolagi({
           )
         })}
 
-        <BulutliChorakBloki chorak={kelajakChorak} mavzuRangi={mavzuRangi} kelajak />
       </div>
       )}
 
       <IlovaDarsSheet
+        tema={tema}
         tanlangan={tanlangan}
         qollanmaById={qollanmaById}
         onYopish={() => setTanlangan(null)}

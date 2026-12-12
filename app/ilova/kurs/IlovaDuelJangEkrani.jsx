@@ -217,10 +217,10 @@ export function IlovaDuelNatijaEkrani({ duel, joriyUserId, onQaytaOynash }) {
           <div>
             {duel.berilganXp > 0 ? (
               <span className="inline-block rounded-full bg-emerald-500/25 px-3.5 py-1 text-xs font-extrabold text-emerald-200">
-                +{duel.berilganXp} XP qo‘shildi!
+                G‘alaba uchun {duel.berilganXp} XP olindi
               </span>
             ) : (
-              <span className="text-xs text-amber-200">Kunlik XP limiti to‘lgan — g‘alaba tarixga yozildi.</span>
+              <span className="text-xs text-amber-200">Bu g‘alaba uchun XP berilmadi.</span>
             )}
           </div>
         )}

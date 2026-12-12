@@ -27,7 +27,7 @@
   box-shadow: inset 0 1px 1px var(--shine);
 }
 .tablar button { border-radius: 20px; border-color: transparent; background: transparent; }
-.tablar button[aria-pressed="true"], .daftar button:global(.jda-bosish) {
+.tanlash[data-birinchi="true"], .tablar button[aria-pressed="true"], .daftar button:global(.jda-bosish) {
   color: #042b26;
   background: linear-gradient(177deg, #caffef -14%, #65efc3 38%, #22c9a6 83%, #57dfbf);
   box-shadow: inset 0 1px 1px white, inset 0 -2px 3px #087d7380, 0 3px 10px var(--shadow);
@@ -78,3 +78,100 @@
   color: #042b26 !important;
 }
 .bosh::before { mask-image: linear-gradient(to bottom, transparent, black 20%, black 76%, transparent); }
+
+/* Masala PDF oynasi */
+.ekran .oquvchi {
+  border-radius: 24px;
+  border-color: var(--rim);
+  background: linear-gradient(135deg, #9ffae11f, transparent 42%), var(--pane);
+  box-shadow: inset 0 1px var(--shine), 0 12px 28px -12px var(--shadow);
+}
+
+.oquvchi [data-varaq] {
+  justify-content: flex-start;
+  background: var(--pane);
+}
+.oquvchi [data-varaq] > div { flex: none; margin-inline: auto; }
+.oquvchi canvas { max-width: none; }
+.oquvchi > :last-child {
+  padding: 7px 9px; gap: 4px; flex-wrap: wrap;
+  background: var(--pane); border-color: var(--rim);
+}
+.oquvchi > :last-child button {
+  min-width: 44px; height: 44px; justify-content: center; padding: 0 8px;
+}
+.masshtab {
+  display: flex; margin-inline-end: auto; align-items: center;
+  border-radius: 15px; border: 1px solid var(--rim);
+}
+.masshtab button { background: transparent; border: none; }
+.oquvchi button:disabled { opacity: .45; }
+.oquvchi > :last-child > button:last-child {
+  background: linear-gradient(160deg,#aeffe6,#46d5b1);
+  color: #032f29 !important;
+}
+@media (max-width: 639px) {
+  .ekran > header button[aria-label="Yopish"] { width: 44px; justify-content: center; }
+  .ekran > header button[aria-label="Yopish"] span { display: none; }
+  .ekran > :global(.jda-scroll):has(.oquvchi) { padding: 8px 5px; }
+  .ekran .oquvchi { border-radius: 16px; height: 100%; max-height: none; min-height: 0; }
+  .ekran > :global(.jda-scroll):has(.oquvchi) > div,
+  .ekran > :global(.jda-scroll):has(.oquvchi) > div > div,
+  .ekran > :global(.jda-scroll):has(.oquvchi) > div > div > div:has(> .oquvchi) { height: 100%; }
+}
+
+.ekran .tanlash[data-birinchi="true"] :is(svg, span, small) { color: #06372e !important; }
+.natijalar > summary {
+  cursor: pointer;
+  color: var(--ilova-text);
+  font-size: .9rem;
+  font-weight: 700;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--pane);
+  border: 1px solid var(--rim);
+}
+.natijalar[open] > * + * { margin-top: 12px; }
+.natijalar[open] > summary { background: transparent; border-color: transparent; }
+
+.daftar[data-ixcham="true"] .bosh { min-height: 0; padding-right: 0; }
+.daftar[data-ixcham="true"] .bosh h3 { font-size: 1.25rem; letter-spacing: -.025em; }
+.daftar[data-ixcham="true"] .bosh p { margin-top: 4px; }
+.daftar[data-ixcham="true"] .kolba { display: none; }
+.tanlash[data-birinchi="false"] {
+  min-height: 46px;
+  justify-content: center;
+  padding: 4px 12px;
+  font-size: .875rem;
+  gap: 8px;
+  box-shadow: inset 0 1px var(--shine);
+}
+.tanlash[data-birinchi="false"] > svg { padding: 0; background: none; }
+.yuborish { display: contents; }
+.betlar {
+  grid-row: 2;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.bet {
+  position: relative;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--pane);
+  border: 1px solid var(--rim);
+  text-align: center;
+  font-size: .78rem;
+  font-weight: 700;
+}
+.bet img { width: 100%; height: 94px; object-fit: contain; background: #fff; }
+.bet span { display: block; padding: 5px; }
+.bet button { position: absolute; top: 0; right: 0; }
+.bet button svg {
+  box-sizing: content-box;
+  padding: 6px;
+  border-radius: 50%;
+  background: #112a30ed;
+  color: white !important;
+}
+.yuborish > button { min-height: 51px; font-size: .95rem; border-radius: 17px; }

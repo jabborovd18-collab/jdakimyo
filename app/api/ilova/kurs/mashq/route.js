@@ -137,6 +137,7 @@ export async function GET(request) {
           slug: true,
           nomi: true,
           mavzuNomi: true,
+          darsRaqam: true,
           tartib: true,
           izohKorsat: true,
           savollar: true,
@@ -163,7 +164,9 @@ export async function GET(request) {
               id: s.id,
               matn: s.matn,
               rasmUrl: s.rasmUrl || null,
-              variantlar: s.variantlar,
+              variantlar: Array.isArray(s.variantlar)
+                ? s.variantlar.map((v) => ({ ...v, rasmUrl: v?.rasmUrl || null }))
+                : [],
               togriId: s.togriId,
               izoh: t.izohKorsat ? s.izoh || null : null,
               saqlangan: true,
@@ -228,7 +231,9 @@ export async function GET(request) {
             id: s.id,
             matn: s.matn,
             rasmUrl: s.rasmUrl || null,
-            variantlar: s.variantlar,
+            variantlar: Array.isArray(s.variantlar)
+              ? s.variantlar.map((v) => ({ ...v, rasmUrl: v?.rasmUrl || null }))
+              : [],
             togriId: s.togriId,
             izoh: t.izohKorsat ? s.izoh || null : null,
             saqlangan: saqlanganSet.has(kalit),
@@ -275,7 +280,7 @@ export async function POST(request) {
 
     const test = await prisma.kursMavzuTest.findUnique({
       where: { id: testId },
-      select: { id: true, kursId: true, nomi: true, slug: true, tartib: true, mavzuNomi: true, savollar: true, savolBankDanSoni: true },
+      select: { id: true, kursId: true, nomi: true, slug: true, darsRaqam: true, tartib: true, mavzuNomi: true, savollar: true, savolBankDanSoni: true },
     })
     if (!test || (!azolik.adminmi && !azolik.biriktirilganKurslar.some((k) => k.id === test.kursId))) {
       return NextResponse.json({ error: 'Test topilmadi' }, { status: 404, headers: ILOVA_ROBOTS_SARLAVHA })

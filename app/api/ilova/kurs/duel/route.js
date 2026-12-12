@@ -10,8 +10,9 @@ import { ilovaSessiyaOl } from '@/lib/ilova-sessiya'
 import { prisma } from '@/lib/prisma'
 import { isAdminRole } from '@/lib/roles'
 import { trackActivity } from '@/lib/streak'
-import { toshkentUtcKun } from '@/lib/faoliyat'
+import { toshkentKunOraligi } from '@/lib/faoliyat'
 import {
+  DUEL_KUNLIK_XP_LIMIT,
   DUEL_SAVOL_SONI,
   DUEL_SAVOL_SONIYA,
   ILOVA_ROBOTS_SARLAVHA,
@@ -215,7 +216,63 @@ function tahlilSavolOchilsinmi(savol, ochiqKalitTestIds = null) {
   return Boolean(srcId && ochiqKalitTestIds.has(srcId))
 }
 
-function mijozDuelHolati(duel, joriyUserId, ochiqKalitTestIds = null) {
+const DUEL_XP_XABARLAR = {
+  berildi: null,
+  durang: 'Durang natija — XP berilmadi.',
+  durang_nol: 'To‘g‘ri javob bo‘lmagani uchun XP berilmadi.',
+  taslim: 'Raqib duelni muddatidan oldin tark etgani uchun XP berilmadi.',
+  ball_yetarli_emas: 'XP olish uchun kamida 1 ta to‘g‘ri javob kerak.',
+  admin: 'Admin hisobiga duel XP yozilmaydi.',
+  bir_xil_raqib: 'Bugun ushbu raqib bilan dueldan XP allaqachon olingan.',
+  kunlik_limit: 'Kunlik duel XP chegarasi (3 ta g‘alaba = 45 XP) to‘lgan.',
+  boshqa: 'Bu g‘alaba uchun XP berilmadi.',
+}
+
+function duelXpSababiniAniqla(duel, oldingiXpDuellar = []) {
+  if (!duel || duel.holat !== 'yakunlandi') return { xpSababi: null, xpXabar: null }
+  if (!duel.golibUserId) {
+    const sab = (duel.birinchiBall || 0) <= 0 && (duel.ikkinchiBall || 0) <= 0 ? 'durang_nol' : 'durang'
+    return { xpSababi: sab, xpXabar: DUEL_XP_XABARLAR[sab] }
+  }
+  if ((duel.berilganXp || 0) > 0) {
+    return { xpSababi: 'berildi', xpXabar: null }
+  }
+  const bJavob = duel.birinchiJavoblar && typeof duel.birinchiJavoblar === 'object' ? duel.birinchiJavoblar : {}
+  const iJavob = duel.ikkinchiJavoblar && typeof duel.ikkinchiJavoblar === 'object' ? duel.ikkinchiJavoblar : {}
+  const oxirgiKalit = String(Math.max(0, (Number(duel.savolSoni) || DUEL_SAVOL_SONI) - 1))
+  if (!bJavob[oxirgiKalit] || !iJavob[oxirgiKalit]) {
+    return { xpSababi: 'taslim', xpXabar: DUEL_XP_XABARLAR.taslim }
+  }
+  const golibBirinchimi = duel.golibUserId === duel.birinchiUserId
+  const golibBall = golibBirinchimi ? duel.birinchiBall || 0 : duel.ikkinchiBall || 0
+  if (golibBall < 1) {
+    return { xpSababi: 'ball_yetarli_emas', xpXabar: DUEL_XP_XABARLAR.ball_yetarli_emas }
+  }
+  const golibUser = golibBirinchimi ? duel.birinchiUser : duel.ikkinchiUser
+  if (isAdminRole(golibUser?.role)) {
+    return { xpSababi: 'admin', xpXabar: DUEL_XP_XABARLAR.admin }
+  }
+  const maglubUserId = golibBirinchimi ? duel.ikkinchiUserId : duel.birinchiUserId
+  const duelVaqtMs = duel.yakunlanganAt ? new Date(duel.yakunlanganAt).getTime() : Date.now()
+  const avvalgilar = (Array.isArray(oldingiXpDuellar) ? oldingiXpDuellar : []).filter((x) => {
+    if (!x || x.id === duel.id) return false
+    const xMs = x.yakunlanganAt ? new Date(x.yakunlanganAt).getTime() : 0
+    return xMs <= duelVaqtMs
+  })
+  const shuRaqib = avvalgilar.some((x) => {
+    const raqib = x.birinchiUserId === duel.golibUserId ? x.ikkinchiUserId : x.birinchiUserId
+    return maglubUserId && raqib === maglubUserId
+  })
+  if (shuRaqib) {
+    return { xpSababi: 'bir_xil_raqib', xpXabar: DUEL_XP_XABARLAR.bir_xil_raqib }
+  }
+  if (avvalgilar.length >= DUEL_KUNLIK_XP_LIMIT) {
+    return { xpSababi: 'kunlik_limit', xpXabar: DUEL_XP_XABARLAR.kunlik_limit }
+  }
+  return { xpSababi: 'boshqa', xpXabar: DUEL_XP_XABARLAR.boshqa }
+}
+
+function mijozDuelHolati(duel, joriyUserId, ochiqKalitTestIds = null, oldingiXpDuellar = []) {
   if (!duel) return null
   const savollar = Array.isArray(duel.savollar) ? duel.savollar : []
   const menBirinchimi = duel.birinchiUserId === joriyUserId
@@ -259,6 +316,7 @@ function mijozDuelHolati(duel, joriyUserId, ochiqKalitTestIds = null) {
     ikkinchiSoniya: Math.round((duel.ikkinchiSoniya || 0) * 10) / 10,
     golibUserId: duel.golibUserId,
     berilganXp: duel.berilganXp,
+    ...duelXpSababiniAniqla(duel, oldingiXpDuellar),
     menBirinchimi,
     meningJoriyJavobim: meningJoriyJavobim ? meningJoriyJavobim.varId : null,
     raqibJavobBerdi,
@@ -280,6 +338,7 @@ function mijozDuelHolati(duel, joriyUserId, ochiqKalitTestIds = null) {
             return {
               tartib: idx + 1,
               matn: s.matn,
+              rasmUrl: s.rasmUrl || null,
               variantlar: s.variantlar,
               togriId: kalitOchiq ? s.togriId : null,
               izoh: kalitOchiq ? s.izoh : null,
@@ -372,14 +431,14 @@ async function duelniYakunlaAtomik(duelId, majburiyGolibId = null, { xpBerilmasi
       const adminmi = isAdminRole(golibUser?.role)
 
       if (!adminmi) {
-        const kunBoshi = toshkentUtcKun()
+        const kunOraliq = toshkentKunOraligi()
         const bugungiXpDuellar = await tx.kursDuel.findMany({
           where: {
             golibUserId,
             berilganXp: { gt: 0 },
-            yakunlanganAt: { gte: kunBoshi },
+            yakunlanganAt: { gte: kunOraliq.boshi, lt: kunOraliq.oxiri },
           },
-          select: { birinchiUserId: true, ikkinchiUserId: true, berilganXp: true },
+          select: { id: true, birinchiUserId: true, ikkinchiUserId: true, berilganXp: true, yakunlanganAt: true },
         })
 
         const tek = duelXpBerilsinmi({
@@ -557,27 +616,52 @@ export async function GET(request) {
       }
 
       const toliq = await duelVaqtniSiljit(top.id)
-      const ochiqKalitlar = await foydalanuvchiDuelKalitOchiqlari(userId, toliq, azolik.adminmi)
+      const [ochiqKalitlar, golibKunlikDuellar] = await Promise.all([
+        foydalanuvchiDuelKalitOchiqlari(userId, toliq, azolik.adminmi),
+        toliq?.holat === 'yakunlandi' && toliq?.golibUserId && (toliq.berilganXp || 0) === 0
+          ? (() => {
+              const oraliq = toshkentKunOraligi(toliq.yakunlanganAt || new Date())
+              return prisma.kursDuel.findMany({
+                where: {
+                  golibUserId: toliq.golibUserId,
+                  berilganXp: { gt: 0 },
+                  yakunlanganAt: { gte: oraliq.boshi, lt: oraliq.oxiri },
+                },
+                select: { id: true, birinchiUserId: true, ikkinchiUserId: true, yakunlanganAt: true },
+              })
+            })()
+          : Promise.resolve([]),
+      ])
       return NextResponse.json(
-        { success: true, duel: mijozDuelHolati(toliq, userId, ochiqKalitlar) },
+        { success: true, duel: mijozDuelHolati(toliq, userId, ochiqKalitlar, golibKunlikDuellar) },
         { headers: ILOVA_ROBOTS_SARLAVHA },
       )
     }
 
-    // Lobby ma'lumotlari: faol xona + kunlik limit + oxirgi duellar
-    const kunBoshi = toshkentUtcKun()
-    const [faolDuel, oxirgiDuellar, bugungiXpSoni, jamiGalaba] = await Promise.all([
-      prisma.kursDuel.findFirst({
-        where: {
-          OR: [
-            { holat: 'kutmoqda', createdAt: { gte: new Date(Date.now() - 10 * 60 * 1000) } },
-            { holat: 'jarayonda', boshlanganAt: { gte: new Date(Date.now() - 10 * 60 * 1000) } },
-          ],
-          AND: [{ OR: [{ birinchiUserId: userId }, { ikkinchiUserId: userId }] }],
-        },
-        orderBy: { createdAt: 'desc' },
-        select: { id: true },
-      }),
+    // Lobby ma'lumotlari: avval jarayondagi yoki faol xonani vaqt bo'yicha siljitamiz,
+    // so'ng yangilangan yakuniy tarix va statistika birinchi qayta kirishdayoq to'g'ri chiqadi.
+    const kunOraliq = toshkentKunOraligi()
+    const faolDuel = await prisma.kursDuel.findFirst({
+      where: {
+        OR: [
+          { holat: 'kutmoqda', createdAt: { gte: new Date(Date.now() - 10 * 60 * 1000) } },
+          { holat: 'jarayonda' },
+        ],
+        AND: [{ OR: [{ birinchiUserId: userId }, { ikkinchiUserId: userId }] }],
+      },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true },
+    })
+
+    let aktivHolat = null
+    if (faolDuel) {
+      const yangilangan = await duelVaqtniSiljit(faolDuel.id)
+      if (yangilangan && (yangilangan.holat === 'kutmoqda' || yangilangan.holat === 'jarayonda')) {
+        aktivHolat = mijozDuelHolati(yangilangan, userId)
+      }
+    }
+
+    const [oxirgiDuellar, bugungiXpRoyxat, jamiGalaba] = await Promise.all([
       prisma.kursDuel.findMany({
         where: {
           holat: 'yakunlandi',
@@ -591,21 +675,19 @@ export async function GET(request) {
           ikkinchiUser: { select: USER_DUEL_SELECT },
         },
       }),
-      prisma.kursDuel.count({
-        where: { golibUserId: userId, berilganXp: { gt: 0 }, yakunlanganAt: { gte: kunBoshi } },
+      prisma.kursDuel.findMany({
+        where: {
+          golibUserId: userId,
+          berilganXp: { gt: 0 },
+          yakunlanganAt: { gte: kunOraliq.boshi, lt: kunOraliq.oxiri },
+        },
+        select: { id: true, birinchiUserId: true, ikkinchiUserId: true, yakunlanganAt: true },
       }),
       prisma.kursDuel.count({
         where: { holat: 'yakunlandi', golibUserId: userId },
       }),
     ])
-
-    let aktivHolat = null
-    if (faolDuel) {
-      const yangilangan = await duelVaqtniSiljit(faolDuel.id)
-      if (yangilangan && (yangilangan.holat === 'kutmoqda' || yangilangan.holat === 'jarayonda')) {
-        aktivHolat = mijozDuelHolati(yangilangan, userId)
-      }
-    }
+    const bugungiXpSoni = bugungiXpRoyxat.length
 
     const duelKurslar = azolik.biriktirilganKurslar.filter((k) => k.manba !== 'kurs_azo')
 
@@ -619,17 +701,26 @@ export async function GET(request) {
           kunlikLimit: 3,
           jamiGalaba,
         },
-        tarix: oxirgiDuellar.map((d) => ({
-          id: d.id,
-          kursNomi: d.kurs?.nomi || '',
-          birinchiUser: d.birinchiUser,
-          ikkinchiUser: d.ikkinchiUser,
-          birinchiBall: d.birinchiBall,
-          ikkinchiBall: d.ikkinchiBall,
-          golibUserId: d.golibUserId,
-          berilganXp: d.golibUserId === userId ? d.berilganXp : 0,
-          yakunlanganAt: d.yakunlanganAt,
-        })),
+        tarix: oxirgiDuellar.map((d) => {
+          const shuKunmi =
+            d.yakunlanganAt &&
+            new Date(d.yakunlanganAt) >= kunOraliq.boshi &&
+            new Date(d.yakunlanganAt) < kunOraliq.oxiri
+          const sab = duelXpSababiniAniqla(d, d.golibUserId === userId && shuKunmi ? bugungiXpRoyxat : [])
+          return {
+            id: d.id,
+            kursNomi: d.kurs?.nomi || '',
+            birinchiUser: d.birinchiUser,
+            ikkinchiUser: d.ikkinchiUser,
+            birinchiBall: d.birinchiBall,
+            ikkinchiBall: d.ikkinchiBall,
+            golibUserId: d.golibUserId,
+            berilganXp: d.golibUserId === userId ? d.berilganXp : 0,
+            xpSababi: sab.xpSababi,
+            xpXabar: sab.xpXabar,
+            yakunlanganAt: d.yakunlanganAt,
+          }
+        }),
       },
       { headers: ILOVA_ROBOTS_SARLAVHA },
     )
@@ -667,7 +758,6 @@ export async function POST(request) {
         where: {
           holat: 'jarayonda',
           OR: [{ birinchiUserId: userId }, { ikkinchiUserId: userId }],
-          boshlanganAt: { gte: new Date(Date.now() - 10 * 60 * 1000) },
         },
         select: { id: true },
       })
@@ -807,7 +897,6 @@ export async function POST(request) {
         where: {
           holat: 'jarayonda',
           OR: [{ birinchiUserId: userId }, { ikkinchiUserId: userId }],
-          boshlanganAt: { gte: new Date(Date.now() - 10 * 60 * 1000) },
         },
         select: { id: true },
       })
@@ -996,9 +1085,24 @@ export async function POST(request) {
       }
 
       const yakunHolat = await duelVaqtniSiljit(duelId)
-      const ochiqKalitlar = await foydalanuvchiDuelKalitOchiqlari(userId, yakunHolat, azolik.adminmi)
+      const [ochiqKalitlar, golibKunlikDuellar] = await Promise.all([
+        foydalanuvchiDuelKalitOchiqlari(userId, yakunHolat, azolik.adminmi),
+        yakunHolat?.holat === 'yakunlandi' && yakunHolat?.golibUserId && (yakunHolat.berilganXp || 0) === 0
+          ? (() => {
+              const oraliq = toshkentKunOraligi(yakunHolat.yakunlanganAt || new Date())
+              return prisma.kursDuel.findMany({
+                where: {
+                  golibUserId: yakunHolat.golibUserId,
+                  berilganXp: { gt: 0 },
+                  yakunlanganAt: { gte: oraliq.boshi, lt: oraliq.oxiri },
+                },
+                select: { id: true, birinchiUserId: true, ikkinchiUserId: true, yakunlanganAt: true },
+              })
+            })()
+          : Promise.resolve([]),
+      ])
       return NextResponse.json(
-        { success: true, duel: mijozDuelHolati(yakunHolat, userId, ochiqKalitlar) },
+        { success: true, duel: mijozDuelHolati(yakunHolat, userId, ochiqKalitlar, golibKunlikDuellar) },
         { headers: ILOVA_ROBOTS_SARLAVHA },
       )
     }

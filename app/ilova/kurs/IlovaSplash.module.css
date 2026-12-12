@@ -1,0 +1,190 @@
+.splash {
+  --fon: #001310;
+  --matn: #f4fffd;
+  --shior: #bdebe0;
+  --aks: #5cffe4;
+  --soya: #00ebb854;
+  position: fixed;
+  inset: 0;
+  z-index: 110;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  padding: env(safe-area-inset-top) 12px env(safe-area-inset-bottom);
+  color: var(--matn);
+  background: var(--fon);
+  transition: opacity 450ms ease-in-out;
+  touch-action: manipulation;
+  user-select: none;
+}
+:global([data-tema="light"]) .splash {
+  --fon: #f3fcf9;
+  --matn: #063932;
+  --shior: #21594f;
+  --aks: #007e70;
+  --soya: #008b7138;
+}
+.splash::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: url('./kirish-shisha.webp') center / 100% 100% no-repeat;
+  animation: yaqinlash 5s cubic-bezier(.21,.61,.34,1) both;
+}
+:global([data-tema="light"]) .splash::before {
+  filter: invert(1) hue-rotate(180deg) saturate(.7);
+}
+@media (orientation: landscape) {
+  .splash::before {
+    inset: 50% auto auto 50%;
+    width: 100dvh;
+    height: 100vw;
+    translate: -50% -50%;
+    rotate: 90deg;
+  }
+}
+.splash[data-rejim="kutish"],
+.splash[data-rejim="video"] {
+  background: linear-gradient(#08221f, #010807 80%);
+}
+.splash[data-rejim="kutish"]::before,
+.splash[data-rejim="video"]::before { display: none; }
+.video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+@media (min-aspect-ratio: 9/16), (max-aspect-ratio: 9/20) {
+  .video { object-fit: contain; }
+}
+@media (min-aspect-ratio: 2/3) {
+  .video {
+    width: 56.25dvh;
+    margin: auto;
+    mask-image: linear-gradient(90deg, transparent, black 10% 90%, transparent);
+  }
+}
+.splash[data-chiqish="true"] { opacity: 0; }
+.splash:focus-visible { outline: none; }
+.splash:focus-visible .atom { filter: drop-shadow(0 0 12px var(--soya)); }
+.markaz {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  margin-bottom: 3dvh;
+  text-align: center;
+  line-height: 1.15;
+}
+.yadro {
+  position: relative;
+  width: clamp(84px, min(46vw, 31dvh), 224px);
+  aspect-ratio: 1;
+  margin-bottom: clamp(18px, 4dvh, 42px);
+  animation: paydo 1150ms cubic-bezier(.15,.76,.26,1) both;
+}
+.yadro::before {
+  content: '';
+  position: absolute;
+  inset: -44%;
+  background: radial-gradient(circle, var(--soya), transparent 68%);
+  animation: nafas 4.8s ease-in-out both;
+}
+.yadro::after {
+  content: '';
+  position: absolute;
+  inset: 101% 4% -12%;
+  background: radial-gradient(ellipse, var(--aks), transparent 60%);
+  opacity: .48;
+  animation: aks 1.4s ease-out both;
+}
+.shar {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 29% 7% at 50% 97%, #aefffcca, transparent 93%),
+    radial-gradient(ellipse at 38% 0, #c5fff757, transparent 43%),
+    radial-gradient(circle at 50% 48%, #001e1d0a 55%, #06e2bf35 66%, #bcfffa82 71%);
+  box-shadow: inset 1px 2px 2px #eeffffc4, inset -1px -2px 2px #6fffe5a1,
+    inset 0 -6px 14px #10ebc553, 0 10px 35px var(--soya);
+  animation: suzish 3.7s 1.1s ease-in-out both;
+}
+:global([data-tema="light"]) .shar {
+  background-color: #083e3cc2;
+}
+.shar::after {
+  content: '';
+  position: absolute;
+  inset: -25%;
+  background: linear-gradient(118deg, transparent 35%, #bafffa22 46%, #fff9 49%, #ffffff26 51%, transparent 62%);
+  animation: yaltirash 1750ms 1550ms ease-in-out both;
+}
+.atom {
+  width: 71%;
+  height: auto;
+  animation: atom 1200ms 150ms cubic-bezier(.18,.8,.24,1) both;
+}
+.nomi {
+  font-size: clamp(20px, 6vw, 34px);
+  font-weight: 450;
+  letter-spacing: -.025em;
+  animation: yozuv 850ms 680ms both;
+}
+.nomi strong {
+  font-size: 1.28em;
+  font-weight: 850;
+  letter-spacing: .012em;
+}
+.shior {
+  color: var(--shior);
+  font-size: clamp(16px, 4.8vw, 24px);
+  font-weight: 450;
+  animation: yozuv 800ms 1100ms both;
+}
+@keyframes yaqinlash {
+  from { transform: scale(1.13); opacity: .5; }
+  to { transform: scale(1); opacity: 1; }
+}
+@keyframes paydo {
+  from { transform: translateY(14px) scale(.64); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes atom {
+  from { transform: rotate(-22deg) scale(.7); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes yozuv {
+  from { transform: translateY(12px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes suzish {
+  50% { transform: translateY(-6px); }
+}
+@keyframes nafas {
+  0%, 100% { transform: scale(.86); opacity: .5; }
+  55% { transform: scale(1.12); opacity: 1; }
+}
+@keyframes aks {
+  from { transform: scaleX(.1); opacity: 0; }
+}
+@keyframes yaltirash {
+  from { transform: translateX(-85%); }
+  to { transform: translateX(85%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .splash { transition: none; }
+  .splash::before, .yadro, .yadro::before, .yadro::after,
+  .shar, .atom, .nomi, .shior { animation: none; }
+  .shar::after { display: none; }
+}

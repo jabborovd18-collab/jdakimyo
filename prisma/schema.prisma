@@ -2507,7 +2507,7 @@ model KursTopMukofot {
   user User          @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([testId, userId])
-  @@unique([testId, orin])
+  @@index([testId, orin])
   @@index([userId, olinganVaqt])
 }
 

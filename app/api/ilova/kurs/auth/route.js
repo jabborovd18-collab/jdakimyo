@@ -69,7 +69,7 @@ export async function GET(request) {
     if (!yozuv) {
       return NextResponse.json({ holat: 'topilmadi' }, { headers: ILOVA_ROBOTS_SARLAVHA })
     }
-    if (yozuv.tugashVaqti <= new Date() && yozuv.holat === 'kutilmoqda') {
+    if (yozuv.tugashVaqti <= new Date() && (yozuv.holat === 'kutilmoqda' || yozuv.holat === 'tasdiqlangan')) {
       return NextResponse.json({ holat: 'muddati_tugagan' }, { headers: ILOVA_ROBOTS_SARLAVHA })
     }
 

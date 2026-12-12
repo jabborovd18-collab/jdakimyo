@@ -369,10 +369,10 @@ export default function IlovaDuelBolimi({
             </div>
             <h2 className="text-xl font-black text-white mt-2">Kimyo Dueli</h2>
             <p className="text-xs text-slate-300 mt-0.5">
-              5 ta savol · har savolga 45s · g‘olibga <strong className="text-emerald-300">+15 XP</strong>
+              5 ta savol · har biriga 45 soniya
             </p>
           </div>
-          <div className="jda-plita shrink-0 rounded-2xl border-amber-400/35 px-3.5 py-2 text-center">
+          <div className="shrink-0 rounded-2xl border border-amber-400/35 bg-[#041d23]/90 px-3.5 py-2 text-center">
             <div className="flex items-center justify-center gap-1 text-base font-black text-amber-300">
               <Ikon nom="kubok" olcham={15} />
               {stat.jamiGalaba}
@@ -381,11 +381,11 @@ export default function IlovaDuelBolimi({
           </div>
         </div>
 
-        <div className="relative z-10 jda-plita rounded-2xl px-3.5 py-2.5 space-y-1.5 text-xs">
+        <div className="relative z-10 rounded-2xl border border-emerald-300/25 bg-[#041d23]/90 shadow-inner px-3.5 py-2.5 space-y-1.5 text-xs">
           <div className="flex items-center justify-between">
-            <span className="text-slate-300">Bugungi XP mukofot limiti</span>
+            <span className="text-slate-300">Bugungi mukofotlar</span>
             <span className="font-extrabold text-emerald-300">
-              {stat.bugungiXpSoni} / {stat.kunlikLimit} (+15 XP dan)
+              {stat.bugungiXpSoni} / {stat.kunlikLimit}
             </span>
           </div>
           <div className="h-1.5 w-full rounded-full bg-white/15 overflow-hidden">
@@ -394,16 +394,22 @@ export default function IlovaDuelBolimi({
               style={{ width: `${limitFoiz}%` }}
             />
           </div>
+          <p className="text-slate-200 leading-relaxed">
+            {stat.bugungiXpSoni >= stat.kunlikLimit
+              ? 'Bugungi mukofotlar limiti tugadi. Yana o‘ynashingiz mumkin.'
+              : 'G‘alaba uchun 15 XP olish mumkin. Bir raqibdan kuniga faqat bir marta.'}
+          </p>
         </div>
 
         {kurslar.length > 1 && (
           <select
             value={kursId}
             onChange={(e) => setKursId(e.target.value)}
-            className="relative z-10 w-full min-h-[44px] rounded-2xl border border-white/15 bg-black/35 px-3.5 py-2.5 text-[16px] sm:text-xs font-bold text-white outline-none"
+            aria-label="Duel kursi"
+            className="jda-oq-qolsin relative z-10 w-full min-h-[44px] rounded-2xl border border-white/15 bg-[#041d23]/90 px-3.5 py-2.5 text-[16px] sm:text-xs font-bold text-white outline-none"
           >
             {kurslar.map((k) => (
-              <option key={k.id} value={k.id} className="bg-slate-900">
+              <option key={k.id} value={k.id} className="jda-oq-qolsin bg-slate-900 text-white">
                 {k.nomi}
               </option>
             ))}

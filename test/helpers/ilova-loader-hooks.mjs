@@ -14,6 +14,7 @@ const FILE_MOCKS = new Map([
 ])
 
 const PKG_MOCKS = new Map([
+  ['node:dns/promises', path.join(MOCK_DIR, 'dns-promises.mjs')],
   ['next-auth', path.join(MOCK_DIR, 'next-auth.mjs')],
   ['@vercel/blob', path.join(MOCK_DIR, 'vercel-blob.mjs')],
   ['web-push', path.join(MOCK_DIR, 'web-push.mjs')],

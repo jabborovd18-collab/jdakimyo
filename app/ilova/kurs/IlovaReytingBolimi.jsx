@@ -9,7 +9,31 @@ function soatDaqiqaFormat(soniya) {
   const s = Math.max(0, Number(soniya) || 0)
   const soat = Math.floor(s / 3600)
   const daq = Math.floor((s % 3600) / 60)
-  return `${soat}s ${daq}d`
+  return soat ? `${soat} soat ${daq} daq` : daq ? `${daq} daq` : `${s} soniya`
+}
+
+// Joriy o‘rin o‘zgarsa ham avval olingan mukofot o‘zgarib ko‘rinmasin.
+function MukofotHolati({ natija, ixcham = false }) {
+  const { olinganMukofot, mukofotTekshirildi, qolganSoniya } = natija
+  const berildi = olinganMukofot?.xp > 0
+  const holat = berildi ? 'Berildi' : mukofotTekshirildi ? 'Berilmadi' : qolganSoniya > 0 ? 'Kutilmoqda' : 'Tekshirilmoqda'
+  const rang = berildi ? 'text-emerald-300' : mukofotTekshirildi ? (ixcham ? 'text-slate-200' : 'text-[color:var(--ilova-muted)]') : 'text-amber-300'
+  return (
+    <span className="inline-flex flex-col gap-0.5">
+      <span className={rang}>
+        {berildi ? (ixcham ? `+${olinganMukofot.xp} XP` : `${olinganMukofot.xp} XP berildi`) : holat}
+      </span>
+      {!ixcham && (
+        <span className="text-[11px] font-medium text-[color:var(--ilova-muted)]">
+          {berildi && olinganMukofot.orin
+            ? `${olinganMukofot.orin}-o‘rin uchun`
+            : !berildi && !mukofotTekshirildi && qolganSoniya > 0
+              ? `${soatDaqiqaFormat(qolganSoniya)} qoldi`
+              : null}
+        </span>
+      )}
+    </span>
+  )
 }
 
 const ORIN_RANG = [
@@ -37,10 +61,10 @@ function PodiumTasma({ royxat, turi, joriyUserId }) {
       <div className="relative z-10 flex items-center justify-between text-xs">
         <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/35 bg-amber-400/15 px-2.5 py-0.5 text-[11px] font-extrabold text-amber-200">
           <Ikon nom="kubok" olcham={12} />
-          OLIMPIADA SHOHSUPASI
+          SHOHSUPA
         </div>
         <span className="text-[11px] text-slate-300 font-semibold">
-          {turi === 'mavzu' ? 'Tezlik + ball kesimi' : 'Umumiy Kurs XP'}
+          {turi === 'mavzu' ? 'Ball va vaqt bo‘yicha' : 'Umumiy Kurs XP'}
         </span>
       </div>
 
@@ -51,7 +75,7 @@ function PodiumTasma({ royxat, turi, joriyUserId }) {
             return (
               <div
                 key={`bosh_${orin}`}
-                className="jda-plita rounded-2xl border-dashed px-2 py-5 text-center text-[11px] text-slate-400"
+                className="bg-[#042327]/90 rounded-2xl border border-white/25 border-dashed px-2 py-5 text-center text-[11px] text-slate-400"
               >
                 #{orin} bo‘sh
               </div>
@@ -65,7 +89,7 @@ function PodiumTasma({ royxat, turi, joriyUserId }) {
           return (
             <div
               key={item.urinishId || item.userId}
-              className={`jda-plita relative rounded-2xl px-2 text-center transition ${
+              className={`relative rounded-2xl border border-emerald-200/25 bg-[#042327]/95 shadow-inner px-1 text-center transition ${
                 birinchi
                   ? 'border-amber-400/50 bg-gradient-to-b from-amber-400/20 via-amber-500/8 to-transparent py-4 shadow-[0_12px_30px_-12px_rgba(245,158,11,0.55)]'
                   : orin === 2
@@ -94,8 +118,8 @@ function PodiumTasma({ royxat, turi, joriyUserId }) {
                   <div className="text-[11px] font-bold text-emerald-300 mt-0.5">
                     {item.ball}/{item.jamiSavollar} · {item.sarflanganSoniya}s
                   </div>
-                  <div className="mt-1 inline-block rounded-full bg-amber-400/20 px-2 py-0.5 text-[10px] font-extrabold text-amber-200">
-                    {item.olinganMukofot ? `+${item.olinganMukofot.xp} XP` : `+${item.kutilayotganXp} XP`}
+                  <div className="mt-1 text-[11px] font-bold">
+                    <MukofotHolati natija={item} ixcham />
                   </div>
                 </>
               ) : (
@@ -189,7 +213,7 @@ export default function IlovaReytingBolimi({ joriyUserId, boshlangichMalumot = n
           }`}
         >
           <Ikon nom="chaqmoq" olcham={14} />
-          Mavzu TOP-5 (24s)
+          Mavzu TOP-5
         </button>
         <button
           type="button"
@@ -271,15 +295,15 @@ export default function IlovaReytingBolimi({ joriyUserId, boshlangichMalumot = n
                 <Ikon nom="vaqt" olcham={14} />
                 24 soatlik TOP-5 mukofoti
               </span>
-              <span className="text-slate-300">Jami {mavzu.jamiIshtirokchilar || 0} kishi</span>
+              <span className="text-slate-300">{mavzu.jamiIshtirokchilar || 0} kishi</span>
             </div>
             <p className="text-slate-400 leading-relaxed text-[11px]">
-              Faqat 1-urinish kiradi. 24 soatdan keyingi o‘rningizga ko‘ra bonus olasiz:
+              Birinchi urinishda kamida 60% oling. Natija 24 soatdan keyin tekshiriladi. Joriy o‘rin bonusni kafolatlamaydi.
             </p>
             <div className="flex flex-wrap gap-1.5 font-extrabold text-[11px]">
               <span className="rounded-full bg-amber-400/20 px-2.5 py-0.5 text-amber-300">#1 · +100</span>
               <span className="rounded-full bg-slate-300/15 px-2.5 py-0.5 text-slate-200">#2 · +80</span>
-              <span className="rounded-full bg-orange-400/20 px-2.5 py-0.5 text-orange-300">#3 · +60</span>
+              <span className="rounded-full bg-amber-400/20 px-2.5 py-0.5 text-amber-300">#3 · +60</span>
               <span className="rounded-full bg-cyan-400/20 px-2.5 py-0.5 text-cyan-300">#4 · +40</span>
               <span className="rounded-full bg-emerald-400/20 px-2.5 py-0.5 text-emerald-300">#5 · +20 XP</span>
             </div>
@@ -288,31 +312,21 @@ export default function IlovaReytingBolimi({ joriyUserId, boshlangichMalumot = n
           {mavzu.joriyOrin && (
             <div className="rounded-[22px] border border-emerald-400/35 bg-emerald-500/10 px-4 py-3 flex items-center justify-between gap-2 text-xs">
               <div>
-                <div className="font-extrabold text-white">Sizning 1-urinishingiz: #{mavzu.joriyOrin.orin} o‘rin</div>
+                <div className="font-extrabold text-white">Hozir {mavzu.joriyOrin.orin}-o‘rindasiz</div>
                 <div className="text-slate-300 mt-0.5">
                   {mavzu.joriyOrin.ball}/{mavzu.joriyOrin.jamiSavollar} ({mavzu.joriyOrin.foiz}%) ·{' '}
                   {mavzu.joriyOrin.sarflanganSoniya}s
                 </div>
               </div>
               <div className="text-right shrink-0">
-                {mavzu.joriyOrin.olinganMukofot ? (
-                  <span className="rounded-full bg-emerald-500/25 px-2.5 py-1 font-bold text-emerald-200">
-                    +{mavzu.joriyOrin.olinganMukofot.xp} XP olindi
-                  </span>
-                ) : mavzu.joriyOrin.mukofotTekshirildi ? (
-                  <span className="text-slate-400">24s kesim yopilgan</span>
-                ) : (
-                  <span className="text-amber-300 font-bold">
-                    24s ga {soatDaqiqaFormat(mavzu.joriyOrin.qolganSoniya)}
-                  </span>
-                )}
+                <MukofotHolati natija={mavzu.joriyOrin} />
               </div>
             </div>
           )}
 
           {!mavzu.top5 || mavzu.top5.length === 0 ? (
             <div className="jda-glass rounded-[22px] py-10 text-center text-xs text-slate-400">
-              Bu testni hali hech kim yakunlamagan — birinchi bo‘lib +100 XP ni ko‘zlang!
+              Hozircha reytingga kirgan natija yo‘q.
             </div>
           ) : (
             <div className="space-y-2">
@@ -344,16 +358,7 @@ export default function IlovaReytingBolimi({ joriyUserId, boshlangichMalumot = n
                       </div>
                     </div>
                     <div className="text-right shrink-0">
-                      <div className="text-xs font-extrabold text-amber-300">
-                        {row.olinganMukofot
-                          ? `+${row.olinganMukofot.xp} XP ✓`
-                          : `+${row.kutilayotganXp} XP`}
-                      </div>
-                      <div className="text-[11px] text-slate-400">
-                        {row.mukofotTekshirildi
-                          ? '24s yakunlangan'
-                          : `${soatDaqiqaFormat(row.qolganSoniya)} qoldi`}
-                      </div>
+                      <div className="text-xs font-bold"><MukofotHolati natija={row} /></div>
                     </div>
                   </div>
                 )

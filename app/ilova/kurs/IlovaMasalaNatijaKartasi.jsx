@@ -79,18 +79,6 @@ export default function IlovaMasalaNatijaKartasi({
           </div>
 
           <div className="flex items-center gap-2">
-            <div className="flex items-center gap-2 text-xs font-bold text-slate-200">
-              {holatSoni.map((item) => {
-                const st = RANG_STIL[item.key]
-                return (
-                  <span key={item.key} title={st.nomi} className="inline-flex items-center gap-1 tabular-nums">
-                    <span className={`h-2 w-2 rounded-full ${st.nuqta}`} />
-                    <span aria-hidden="true">{st.belgi}</span>
-                    <span>{item.val}</span>
-                  </span>
-                )
-              })}
-            </div>
             <span className="rounded-lg border border-[var(--ilova-border)] bg-white/5 px-2.5 py-1 text-xs font-bold text-cyan-200">
               {xaritaOchiq ? 'Yig‘ish ▴' : 'Ochish ▾'}
             </span>
@@ -100,7 +88,7 @@ export default function IlovaMasalaNatijaKartasi({
         {xaritaOchiq && (
           <div className="border-t border-[var(--ilova-border)] p-3 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--ilova-muted)]">
-              <span>Masalani tanlang (bosganda tahlil ochiladi)</span>
+              <span>Tahlil uchun masalani tanlang</span>
               <span>O‘tish: ≥ {toplam?.yashilMin ?? 26} ✓, ≤ {toplam?.binafshaMax ?? 4} ●</span>
             </div>
             <div className="grid grid-cols-5 gap-1.5 text-center">
@@ -147,7 +135,11 @@ export default function IlovaMasalaNatijaKartasi({
         )}
       </div>
 
-      {topshiriq?.holat !== 'tekshirildi' ? (
+      {topshiriq?.holat === 'tekshirilmoqda' ? (
+        <div className="rounded-2xl border border-cyan-400/35 bg-cyan-500/10 px-3.5 py-2.5 text-xs text-cyan-100">
+          Daftaringiz tekshirilmoqda — tekshiruv yakunlanishi bilan barcha masalalar bo‘yicha xulosa shu yerda ochiladi.
+        </div>
+      ) : topshiriq?.holat !== 'tekshirildi' ? (
         <div className="rounded-2xl border border-dashed border-[var(--ilova-border)] bg-[var(--ilova-surface)]/80 px-3.5 py-2.5 text-xs text-slate-300">
           Daftar rasmini yuklang — tekshiruv tugagach qolgan xatolar tahlili shu yerda chiqadi.
         </div>
@@ -169,7 +161,7 @@ export default function IlovaMasalaNatijaKartasi({
         <div className={`${shisha.panel} rounded-2xl border border-[var(--ilova-border)] bg-[var(--ilova-surface)] p-3 space-y-2.5`}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="text-xs font-extrabold text-white">
-              Qolgan xatolar tahlili <span className="text-amber-300">({qolganXatolar.length} ta)</span>
+              Qayta ko‘rib chiqing <span className="text-amber-300">({qolganXatolar.length} ta)</span>
             </div>
             <div className="flex items-center gap-1.5">
               <button
@@ -338,6 +330,17 @@ export default function IlovaMasalaNatijaKartasi({
                 : `${tanlanganMasala.usulRaqami}-usul namuna videosi`}
             </button>
 
+            {videoBor && tanlanganMasala.namunaMasalasi && (
+              <button
+                type="button"
+                aria-expanded={namunaKorsat}
+                onClick={() => setNamunaKorsat((ochiq) => !ochiq)}
+                className="jda-bosish min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl border border-cyan-400/35 bg-cyan-500/10 text-xs font-bold text-cyan-200"
+              >
+                <Ikon nom="kitob" olcham={14} />
+                {namunaKorsat ? 'Namunani yashirish' : 'Namunani ko‘rish'}
+              </button>
+            )}
             <button
               type="button"
               disabled={!yechimOchilishiMumkin}
@@ -382,7 +385,7 @@ export default function IlovaMasalaNatijaKartasi({
                 >
                   {yechimRasmXato ? (
                     <div className="p-4 text-center space-y-2">
-                      <p className="text-xs text-rose-200">
+                      <p className="text-xs text-amber-100">
                         Daftar yechimi rasmini yuklab bo‘lmadi (internet sekin bo‘lishi mumkin).
                       </p>
                       <button

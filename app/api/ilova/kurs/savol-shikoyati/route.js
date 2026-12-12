@@ -64,7 +64,9 @@ export async function POST(request) {
         kursId: true,
         slug: true,
         nomi: true,
+        mavzuNomi: true,
         darsRaqam: true,
+        tartib: true,
         savollar: true,
       },
     })
@@ -110,6 +112,12 @@ export async function POST(request) {
         where: { id: savolId, kursId: test.kursId, darsRaqam },
         select: { id: true, matn: true },
       })
+      if (!topilganSavol) {
+        topilganSavol = await prisma.kursSavolBank.findFirst({
+          where: { id: savolId, kursId: test.kursId },
+          select: { id: true, matn: true },
+        })
+      }
     }
 
     const urinishdaBormi = urinishSavolIds ? urinishSavolIds.has(savolId) : false

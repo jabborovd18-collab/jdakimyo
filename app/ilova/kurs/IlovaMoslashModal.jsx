@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import uslub from './IlovaObuna.module.css'
 import Ikon from '@/components/Ikon'
 
 const MAQSADLAR = [
@@ -40,15 +41,15 @@ export default function IlovaMoslashModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/65 backdrop-blur-md p-3 sm:p-4">
-      <div className="jda-sheet-kirish jda-glass w-full max-w-md rounded-[28px] p-5 space-y-4">
+    <div role="dialog" aria-modal="true" aria-labelledby="moslash-nomi" className={`${uslub.parda} fixed inset-0 z-[95] flex items-end sm:items-center justify-center p-3 sm:p-4`}>
+      <div className={`${uslub.oyna} jda-sheet-kirish jda-scroll max-h-[92dvh] overflow-y-auto w-full max-w-md rounded-[28px] p-5 space-y-4`}>
         <div className="flex items-start justify-between gap-3">
           <div>
             <div className="text-xs font-extrabold uppercase tracking-wider text-emerald-400">
               Ilovani o‘zingizga moslang
             </div>
-            <h2 className="text-lg font-extrabold text-white mt-0.5">
-              Xush kelibsiz! Qaysi ko‘rinish qulay?
+            <h2 id="moslash-nomi" className="text-lg font-extrabold text-white mt-0.5">
+              Qayerdan boshlaymiz?
             </h2>
           </div>
           <button
@@ -63,10 +64,11 @@ export default function IlovaMoslashModal({
 
         {/* 1. Fon tanlash */}
         <div className="space-y-2">
-          <div className="text-xs font-bold text-zinc-400">1. Ilova foni (keyin headerdan almashtirasiz)</div>
+          <div className="text-xs font-bold text-zinc-400">Ekran ko‘rinishi</div>
           <div className="grid grid-cols-2 gap-2.5">
             <button
               type="button"
+              aria-pressed={tanlanganTema === 'light'}
               onClick={() => temaniTanla('light')}
               className={`jda-bosish rounded-2xl border p-3 text-left transition ${
                 tanlanganTema === 'light'
@@ -87,6 +89,7 @@ export default function IlovaMoslashModal({
 
             <button
               type="button"
+              aria-pressed={tanlanganTema === 'dark'}
               onClick={() => temaniTanla('dark')}
               className={`jda-bosish jda-oq-qolsin rounded-2xl border p-3 text-left transition ${
                 tanlanganTema === 'dark'
@@ -109,7 +112,7 @@ export default function IlovaMoslashModal({
 
         {/* 2. Maqsad tanlash */}
         <div className="space-y-2">
-          <div className="text-xs font-bold text-zinc-400">2. Asosiy yo‘nalishingiz</div>
+          <div className="text-xs font-bold text-zinc-400">Yo‘nalishni tanlang</div>
           <div className="space-y-2">
             {MAQSADLAR.map((m) => {
               const faol = tanlanganMaqsad === m.id
@@ -117,6 +120,7 @@ export default function IlovaMoslashModal({
                 <button
                   key={m.id}
                   type="button"
+                  aria-pressed={faol}
                   onClick={() => setTanlanganMaqsad(m.id)}
                   className={`jda-bosish w-full min-h-[56px] rounded-2xl border px-3.5 py-2.5 flex items-center gap-3 text-left transition ${
                     faol
@@ -131,7 +135,7 @@ export default function IlovaMoslashModal({
                   />
                   <div className="min-w-0 flex-1">
                     <div className="text-sm font-extrabold text-white">{m.nomi}</div>
-                    <div className="text-xs text-zinc-400 truncate">{m.izoh}</div>
+                    <div className="text-xs text-zinc-400 leading-snug">{m.izoh}</div>
                   </div>
                   <span
                     className={`h-4 w-4 rounded-full border-2 shrink-0 ${
@@ -147,9 +151,9 @@ export default function IlovaMoslashModal({
         <button
           type="button"
           onClick={() => onSaqlash?.({ yangiTema: tanlanganTema, yangiMaqsad: tanlanganMaqsad })}
-          className="jda-bosish jda-oq-qolsin w-full min-h-[48px] rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 px-4 py-3 text-sm font-extrabold text-white shadow-lg"
+          className={uslub.asosiy}
         >
-          Saqlash va boshlash →
+          {tanlanganMaqsad === 'testlar' ? 'Testlarga o‘tish' : 'Kursni ko‘rish'}
         </button>
       </div>
     </div>

@@ -1,6 +1,7 @@
 'use client'
 
 import { AdminLoading, AdminModal } from '@/components/admin/AdminUI'
+import AdminMasalaNavbatPaneli from './AdminMasalaNavbatPaneli'
 import MasalaToplamMuharrir from './MasalaToplamMuharrir'
 import MasalaYaratishFormasi from './MasalaYaratishFormasi'
 import { useMasalaBoshqaruv } from './useMasalaBoshqaruv'
@@ -11,6 +12,20 @@ export default function MasalaBoshqaruviBolimi({ kurslar = [], onYangila = null 
 
   return (
     <div className="space-y-5">
+      <AdminMasalaNavbatPaneli
+        navbatTopshiriqlar={m.navbatTopshiriqlar}
+        kutilayotganSoni={m.kutilayotganSoni}
+        navbatFiltr={m.navbatFiltr}
+        setNavbatFiltr={m.setNavbatFiltr}
+        navbatYangila={m.navbatYangila}
+        ochiqTopshiriq={m.ochiqTopshiriq}
+        topshiriqniOch={m.topshiriqniOch}
+        setOchiqTopshiriq={m.setOchiqTopshiriq}
+        qaytaTekshir={m.qaytaTekshir}
+        qoldaBaholaSaqla={m.qoldaBaholaSaqla}
+        amalIshlamoqda={m.amalIshlamoqda}
+      />
+
       <MasalaYaratishFormasi
         provayderlar={m.provayderlar}
         kurslar={kurslar}

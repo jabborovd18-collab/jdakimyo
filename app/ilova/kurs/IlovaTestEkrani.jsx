@@ -201,10 +201,7 @@ export default function IlovaTestEkrani({
       } catch {}
       setNatija(data)
       if (avto) toast('Vaqt tugadi — test avtomatik yakunlandi!')
-      else if (data.xpTuri === 'ozlashtirish' && data.berilganXp > 0) {
-        toast.success(`Barakalla! Mavzu 80%+ ga o‘zlashtirildi! +${data.berilganXp} XP bonus`)
-      } else if (data.berilganXp > 0) toast.success(`Test yakunlandi! +${data.berilganXp} XP`)
-      else toast.success('Mashq yakunlandi!')
+      else toast.success('Test yakunlandi')
       if (onYakunlandi) onYakunlandi(data.berilganXp || 0)
     } catch {
       toast.error('Tarmoq xatosi')

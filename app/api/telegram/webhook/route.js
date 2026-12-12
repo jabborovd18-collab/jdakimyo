@@ -19,7 +19,7 @@ import { vaqtBoyichaTeng, tasodifiyKod } from '@/lib/xavfsiz'
 export const maxDuration = 60;
 import {
   telegramYubor, tgHimoyala, telegramSozlanganmi, TUGMALAR, sarlavhaBelgisi,
-  tugmaJavobi,
+  tugmaJavobi, xabarniTahrirla,
 } from '@/lib/telegram'
 import {
   TUGMA,
@@ -335,10 +335,22 @@ async function saytTugmasi(cb) {
       return tugmaJavobi(cb.id, natija.xato || 'Bajarib bo‘lmadi', true)
     }
 
+    await prisma.auditLog
+      .create({
+        data: {
+          adminId: ulangan.user.id,
+          action: qaror === 'tasdiqlash' ? 'TOLOV_TASDIQLANDI' : 'TOLOV_RAD_ETILDI',
+          targetType: 'Tolov',
+          targetId: tolovId,
+          details: 'Telegram 1-klik',
+        },
+      })
+      .catch(() => {})
+
     await tugmaJavobi(cb.id, qaror === 'tasdiqlash' ? 'Tasdiqlandi ✓' : 'Rad etildi ✗')
     if (chat?.id && cb.message?.message_id) {
       const holatBelgisi = qaror === 'tasdiqlash' ? '✅ <b>TASDIQLANDI</b>' : '❌ <b>RAD ETILDI</b>'
-      const eskiMatn = cb.message.text || 'To‘lov cheki'
+      const eskiMatn = tgHimoyala(cb.message.text || 'To‘lov cheki')
       await xabarniTahrirla(
         String(chat.id),
         cb.message.message_id,
@@ -500,7 +512,7 @@ async function kodBer({ chatId, username }) {
       `Kodni saytdagi <b>Sozlamalar → Telegram</b> bo'limiga kiriting.\n` +
       `Kod ${BOT_KOD_DAQIQA} daqiqa amal qiladi.\n\n` +
       'Yoki pastdagi tugmani bosing — kod o\'zi kiritiladi.',
-    { havola: { matn: 'Ulash', url: `${SAYT}/profil/telegram?kod=${kod}` } }
+    { havola: { matn: 'Ulash', url: `${SAYT}/profil/telegram?kod=${kod}&qaytish=ilova` } }
   )
 }
 
@@ -679,8 +691,8 @@ async function bogla({ chatId, kod, username }) {
   if (!yozuv || yozuv.amalQiladi < new Date()) {
     return telegramYubor(
       chatId,
-      'Kod noto\'g\'ri yoki muddati tugagan.\n\nSaytdagi sozlamalar bo\'limidan yangi kod oling.',
-      { havola: { matn: 'Sozlamalarni ochish', url: `${SAYT}/profil/sozlama` } }
+      'Kod noto\'g\'ri yoki muddati tugagan.\n\nSaytdagi Telegram bo\'limidan yangi kod oling.',
+      { havola: { matn: 'Telegramni ulash', url: `${SAYT}/profil/telegram?qaytish=ilova` } }
     )
   }
 
@@ -708,11 +720,20 @@ async function bogla({ chatId, kod, username }) {
   ])
 
   const nom = yozuv.user.fullName || yozuv.user.username
+  await telegramYubor(
+    chatId,
+    `✅ <b>Telegram hisobingiz ulandi!</b>\n\nSalom, <b>${tgHimoyala(nom)}</b>! Endi bildirishnomalar va eslatmalar shu yerga ham keladi.\n\n` +
+      'Kurs ilovasining <b>Profil</b> bo‘limiga qaytish uchun quyidagi tugmani bosing:',
+    {
+      havolalar: [
+        { matn: '📱 Ilovaga qaytish (Profil)', url: `${SAYT}/ilova/kurs?tab=profil` },
+        { matn: '👤 Sayt kabineti', url: `${SAYT}/profil/telegram` },
+      ],
+    }
+  )
   return telegramYubor(
     chatId,
-    `✅ Ulandi.\n\nSalom, <b>${tgHimoyala(nom)}</b>! Endi saytdagi bildirishnomalar shu yerga ham keladi.\n\n` +
-      'Pastdagi tugmalardan foydalaning, saytni esa yozuv maydoni yonidagi ' +
-      '<b>Platforma</b> tugmasi orqali oching.',
+    'Pastdagi bot tugmalaridan ham foydalanishingiz mumkin.',
     { klaviatura: true }
   )
 }

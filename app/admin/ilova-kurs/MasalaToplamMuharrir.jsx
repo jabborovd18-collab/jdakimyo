@@ -434,7 +434,7 @@ export default function MasalaToplamMuharrir({
             onClick={() => sinovOtkaz('gemini')}
             className="v3-tugma v3-tugma-asosiy text-xs py-2 px-3.5 disabled:opacity-50"
           >
-            {sinovIshlamoqda ? 'Ishlamoqda...' : 'Gemini 2.5 Flash sinovi'}
+            {sinovIshlamoqda ? 'Ishlamoqda...' : 'Gemini Vision sinovi'}
           </button>
           <button
             type="button"
@@ -442,14 +442,14 @@ export default function MasalaToplamMuharrir({
             onClick={() => sinovOtkaz('claude')}
             className="rounded-xl border border-amber-400/50 bg-amber-500/15 px-3.5 py-2 text-xs font-bold text-amber-300 disabled:opacity-40"
           >
-            Claude Haiku 4.5 sinovi
+            Claude Haiku sinovi
           </button>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {[
-            { key: 'gemini', title: 'Gemini 2.5 Flash + DeepSeek' },
-            { key: 'claude', title: 'Claude Haiku 4.5' },
+            { key: 'gemini', title: 'Gemini Vision + DeepSeek' },
+            { key: 'claude', title: 'Claude Haiku Vision' },
           ].map((panel) => {
             const res = sinovNatija[panel.key]
             return (

@@ -11,6 +11,7 @@ import {
   chekRasmImzola,
   chekSkrinshotiniOqi,
   noyobSummaTop,
+  oquvchiTolovFormatla,
   superadminlargaTolovYubor,
   tranzaksiyaKodYarat,
 } from '@/lib/ilova-tolov'
@@ -26,11 +27,59 @@ const CHEK_TEZLIK_QOIDASI = [
 ]
 
 const MAX_CHEK_BYTES = 6 * 1024 * 1024
+const QORALAMA_MUDDAT_MS = 2 * 60 * 60 * 1000
 const MIME_EXT = {
   'image/jpeg': 'jpg',
   'image/png': 'png',
   'image/webp': 'webp',
   'image/gif': 'gif',
+}
+
+const TOLOV_OMMAVIY_SELECT = {
+  id: true,
+  kursId: true,
+  summa: true,
+  noyobSumma: true,
+  tranzaksiyaId: true,
+  chekRasmUrl: true,
+  holat: true,
+  manba: true,
+  adminIzoh: true,
+  tasdiqlanganAt: true,
+  createdAt: true,
+  kurs: { select: { id: true, nomi: true, slug: true } },
+}
+
+// Parallel so'rovlar bir xil (userId, kursId) uchun ikkita buyurtma ochib yubormasligi uchun jarayon ichidagi navbat
+const buyurtmaNavbatMap = new Map()
+
+async function buyurtmaQulfiBilan(kalit, vazifa) {
+  const oldingi = buyurtmaNavbatMap.get(kalit) || Promise.resolve()
+  let yakunla
+  const joriy = new Promise((resolve) => {
+    yakunla = resolve
+  })
+  const zanjir = oldingi.then(() => joriy)
+  buyurtmaNavbatMap.set(kalit, zanjir)
+  try {
+    await oldingi
+    return await vazifa()
+  } finally {
+    yakunla()
+    if (buyurtmaNavbatMap.get(kalit) === zanjir) {
+      buyurtmaNavbatMap.delete(kalit)
+    }
+  }
+}
+
+function ixtiyoriyMetodOl(obyekt, metod) {
+  if (!obyekt) return null
+  try {
+    const fn = obyekt[metod]
+    return typeof fn === 'function' ? fn.bind(obyekt) : null
+  } catch {
+    return null
+  }
 }
 
 async function chekSaqlashgaYuklash(kalit, buffer, mime) {
@@ -83,7 +132,14 @@ export async function GET(request) {
       return NextResponse.json({ error: 'Kirish talab qilinadi' }, { status: 401, headers: ILOVA_ROBOTS_SARLAVHA })
     }
 
-    const [dbUser, sozlama, tolovlar] = await Promise.all([
+    const url = new URL(request.url)
+    const tanlanganKursId = (url.searchParams.get('kursId') || '').trim()
+    const asosiyWhere = {
+      userId: session.user.id,
+      ...(tanlanganKursId ? { kursId: tanlanganKursId } : {}),
+    }
+
+    const [dbUser, sozlama, kutilayotganTolovlar, songgiTolovlar] = await Promise.all([
       prisma.user.findUnique({ where: { id: session.user.id }, select: { isBanned: true } }),
       prisma.ilovaSozlama.findUnique({
         where: { id: 'asosiy' },
@@ -95,27 +151,44 @@ export async function GET(request) {
         },
       }),
       prisma.tolov.findMany({
-        where: { userId: session.user.id },
+        where: { ...asosiyWhere, holat: 'kutilmoqda' },
+        orderBy: { createdAt: 'desc' },
+        select: TOLOV_OMMAVIY_SELECT,
+      }),
+      prisma.tolov.findMany({
+        where: asosiyWhere,
         orderBy: { createdAt: 'desc' },
         take: 15,
-        select: {
-          id: true,
-          kursId: true,
-          summa: true,
-          noyobSumma: true,
-          tranzaksiyaId: true,
-          chekRasmUrl: true,
-          holat: true,
-          manba: true,
-          adminIzoh: true,
-          tasdiqlanganAt: true,
-          createdAt: true,
-          kurs: { select: { id: true, nomi: true, slug: true } },
-        },
+        select: TOLOV_OMMAVIY_SELECT,
       }),
     ])
     if (!dbUser || dbUser.isBanned) {
       return NextResponse.json({ error: 'Hisob faol emas.' }, { status: 403, headers: ILOVA_ROBOTS_SARLAVHA })
+    }
+
+    // Kutilayotgan cheklar boshqa kurslardagi 15+ yangi yozuv ortida qolib ketsa ham ro'yxatdan tushib qolmaydi
+    const birlashganMap = new Map()
+    for (const t of [...kutilayotganTolovlar, ...songgiTolovlar]) {
+      if (t?.id && !birlashganMap.has(t.id)) {
+        birlashganMap.set(t.id, t)
+      }
+    }
+    const tartibli = [...birlashganMap.values()].sort(
+      (a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime(),
+    )
+    const formatlangan = tartibli.map((t) => oquvchiTolovFormatla(t))
+
+    let joriyTolov = null
+    if (tanlanganKursId) {
+      const chekliKutish = formatlangan.find((t) => t.kursId === tanlanganKursId && t.holat === 'kutilmoqda' && t.chekYuklangan)
+      const yangiQoralama = formatlangan.find(
+        (t) =>
+          t.kursId === tanlanganKursId &&
+          t.holat === 'kutilmoqda' &&
+          !t.chekYuklangan &&
+          Date.now() - new Date(t.createdAt || 0).getTime() <= QORALAMA_MUDDAT_MS,
+      )
+      joriyTolov = chekliKutish || yangiQoralama || formatlangan.find((t) => t.kursId === tanlanganKursId) || null
     }
 
     return NextResponse.json(
@@ -127,7 +200,8 @@ export async function GET(request) {
           tolovIzoh: null,
           tgAloqaUrl: null,
         },
-        tolovlar: tolovlar.map((t) => ({ ...t, chekRasmUrl: chekRasmImzola(t.chekRasmUrl) })),
+        ...(tanlanganKursId ? { kursId: tanlanganKursId, joriyTolov } : {}),
+        tolovlar: formatlangan,
       },
       { headers: ILOVA_ROBOTS_SARLAVHA },
     )
@@ -278,15 +352,19 @@ export async function POST(request) {
         kurs: yangilangan.kurs,
       }).catch(() => ({ yuborildi: 0 }))
 
+      const formatlanganChek = oquvchiTolovFormatla(yangilangan)
       return NextResponse.json(
         {
           success: true,
           tolov: {
-            id: yangilangan.id,
-            holat: yangilangan.holat,
-            noyobSumma: yangilangan.noyobSumma,
-            tranzaksiyaId: yangilangan.tranzaksiyaId,
-            chekRasmUrl: chekRasmImzola(yangilangan.chekRasmUrl),
+            id: formatlanganChek.id,
+            kursId: yangilangan.kursId,
+            holat: formatlanganChek.holat,
+            noyobSumma: formatlanganChek.noyobSumma,
+            tranzaksiyaId: formatlanganChek.tranzaksiyaId,
+            chekRasmUrl: formatlanganChek.chekRasmUrl,
+            chekYuklangan: true,
+            keyingiAmal: formatlanganChek.keyingiAmal,
           },
           xabar:
             tgNatija.yuborildi > 0
@@ -327,41 +405,119 @@ export async function POST(request) {
       )
     }
 
-    // Agar foydalanuvchida shu kurs bo'yicha cheksiz kutilayotgan to'lov bo'lsa, shuni qayta beramiz
-    const mavjudKutilmoqda = await prisma.tolov.findFirst({
-      where: {
-        userId: user.id,
-        kursId: kurs.id,
-        holat: 'kutilmoqda',
-        chekRasmUrl: null,
-        createdAt: { gte: new Date(Date.now() - 2 * 60 * 60 * 1000) },
-      },
-      orderBy: { createdAt: 'desc' },
+    const buyurtmaNatija = await buyurtmaQulfiBilan(`${user.id}:${kurs.id}`, async () => {
+      const hozir = new Date()
+      const qoralamaChegara = new Date(hozir.getTime() - QORALAMA_MUDDAT_MS)
+
+      const bajar = async (db) => {
+        const queryRaw = ixtiyoriyMetodOl(db, '$queryRaw')
+        if (queryRaw) {
+          await queryRaw`SELECT "id" FROM "User" WHERE "id" = ${user.id} FOR UPDATE`
+        }
+
+        const azolikFindFirst = ixtiyoriyMetodOl(db.kursAzolik, 'findFirst')
+        if (azolikFindFirst) {
+          const tekshirKursIds = kurs.otaId ? [kurs.id, kurs.otaId] : [kurs.id]
+          const faolObuna = await azolikFindFirst({
+            where: {
+              userId: user.id,
+              kursId: { in: tekshirKursIds },
+              holat: 'faol',
+              manba: { not: 'trial' },
+              OR: [{ tugashAt: null }, { tugashAt: { gt: hozir } }],
+            },
+            select: { id: true, tugashAt: true },
+          })
+          if (faolObuna) {
+            return { allaqachonOchiq: true }
+          }
+        }
+
+        const tolovFindMany = ixtiyoriyMetodOl(db.tolov, 'findMany')
+        const kutilayotganlar = tolovFindMany
+          ? await tolovFindMany({
+              where: {
+                userId: user.id,
+                kursId: kurs.id,
+                holat: 'kutilmoqda',
+              },
+              orderBy: { createdAt: 'desc' },
+            })
+          : []
+
+        // 1. Cheki allaqachon yuklangan kutilayotgan to'lov bo'lsa (vaqtidan qat'i nazar!) yangi buyurtma ochilmaydi
+        const chekliMavjud = kutilayotganlar.find((t) => Boolean(t.chekRasmUrl))
+        if (chekliMavjud) {
+          return { tolov: chekliMavjud, mavjudBuyurtma: true }
+        }
+
+        // 2. So'nggi 2 soat ichida ochilgan cheksiz faol buyurtma bo'lsa shuni qaytaramiz
+        const faolQoralama = kutilayotganlar.find(
+          (t) => !t.chekRasmUrl && new Date(t.createdAt || 0).getTime() >= qoralamaChegara.getTime(),
+        )
+        if (faolQoralama) {
+          return { tolov: faolQoralama, mavjudBuyurtma: true }
+        }
+
+        // 3. Muddati o'tgan (>2 soat) chek yuklanmagan eski qoralamalarni yopamiz
+        const eskirganIds = kutilayotganlar
+          .filter((t) => !t.chekRasmUrl && new Date(t.createdAt || 0).getTime() < qoralamaChegara.getTime())
+          .map((t) => t.id)
+        const tolovUpdateMany = ixtiyoriyMetodOl(db.tolov, 'updateMany')
+        if (eskirganIds.length > 0 && tolovUpdateMany) {
+          await tolovUpdateMany({
+            where: { id: { in: eskirganIds }, holat: 'kutilmoqda', chekRasmUrl: null },
+            data: {
+              holat: 'bekor',
+              adminIzoh: '[ichki] Chek yuklanmagan eski qoralama muddati tugadi',
+            },
+          })
+        }
+
+        const yangiNoyob = await noyobSummaTop(asosiySumma)
+        let yaratilgan = null
+        for (let ur = 0; ur < 5 && !yaratilgan; ur += 1) {
+          try {
+            yaratilgan = await db.tolov.create({
+              data: {
+                userId: user.id,
+                kursId: kurs.id,
+                summa: asosiySumma,
+                noyobSumma: ur === 0 ? yangiNoyob : await noyobSummaTop(asosiySumma),
+                tranzaksiyaId: tranzaksiyaKodYarat(),
+                holat: 'kutilmoqda',
+                manba: 'karta_chek',
+              },
+            })
+          } catch (err) {
+            if (err?.code === 'P2002' && ur < 4) continue
+            throw err
+          }
+        }
+        return { tolov: yaratilgan, mavjudBuyurtma: false }
+      }
+
+      const txFn = ixtiyoriyMetodOl(prisma, '$transaction')
+      return txFn ? txFn(bajar) : bajar(prisma)
     })
 
-    let tolov = mavjudKutilmoqda
-    for (let ur = 0; ur < 5 && !tolov; ur += 1) {
-      try {
-        tolov = await prisma.tolov.create({
-          data: {
-            userId: user.id,
-            kursId: kurs.id,
-            summa: asosiySumma,
-            noyobSumma: await noyobSummaTop(asosiySumma),
-            tranzaksiyaId: tranzaksiyaKodYarat(),
-            holat: 'kutilmoqda',
-            manba: 'karta_chek',
-          },
-        })
-      } catch (err) {
-        if (err?.code === 'P2002' && ur < 4) continue
-        throw err
-      }
+    if (buyurtmaNatija?.allaqachonOchiq) {
+      return NextResponse.json(
+        {
+          error: 'Sizda ushbu kurs uchun faol obuna allaqachon mavjud.',
+          allaqachonOchiq: true,
+        },
+        { status: 409, headers: ILOVA_ROBOTS_SARLAVHA },
+      )
     }
+
+    const tolov = buyurtmaNatija.tolov
+    const formatlangan = oquvchiTolovFormatla(tolov)
 
     return NextResponse.json(
       {
         success: true,
+        mavjudBuyurtma: Boolean(buyurtmaNatija.mavjudBuyurtma),
         tolov: {
           id: tolov.id,
           kursId: tolov.kursId,
@@ -371,6 +527,9 @@ export async function POST(request) {
           tranzaksiyaId: tolov.tranzaksiyaId,
           holat: tolov.holat,
           obunaKun: kurs.obunaKun,
+          chekRasmUrl: formatlangan.chekRasmUrl,
+          chekYuklangan: formatlangan.chekYuklangan,
+          keyingiAmal: formatlangan.keyingiAmal,
         },
         karta: {
           tolovKartaRaqam: sozlama.tolovKartaRaqam,

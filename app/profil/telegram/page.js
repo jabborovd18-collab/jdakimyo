@@ -1,4 +1,5 @@
 // app/profil/telegram/page.js
+import Link from 'next/link'
 import TelegramUlash from '@/components/TelegramUlash'
 import Ikon from '@/components/Ikon'
 
@@ -13,9 +14,20 @@ export default async function TelegramSahifa({ searchParams }) {
   const sp = await searchParams
   const xom = String(sp?.kod || '').toUpperCase()
   const kod = /^[A-Z0-9]{4,8}$/.test(xom) ? xom : ''
+  const ilovaQaytish = sp?.qaytish === 'ilova'
 
   return (
     <div className="space-y-6 max-w-lg">
+      {ilovaQaytish && (
+        <div>
+          <Link
+            href="/ilova/kurs?tab=profil"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-3.5 py-2 text-xs font-bold text-emerald-400 hover:bg-emerald-500/20"
+          >
+            ← Kurs ilovasiga qaytish (Profil)
+          </Link>
+        </div>
+      )}
       <div className="pb-4 border-b border-[var(--v3-chiziq)]">
         <div className="v3-nishon">Bot va Integratsiya</div>
         <h1 className="text-2xl font-bold tracking-tight text-[var(--v3-matn)] flex items-center gap-2">
@@ -34,7 +46,7 @@ export default async function TelegramSahifa({ searchParams }) {
       ) : null}
 
       <div className="v3-panel-karta p-6">
-        <TelegramUlash boshlangichKod={kod} mustaqil />
+        <TelegramUlash boshlangichKod={kod} mustaqil ilovaQaytish={ilovaQaytish} />
       </div>
     </div>
   )

@@ -57,6 +57,8 @@ function tugunTop(daraxt, id) {
  */
 export default function IlovaKursDaraxtBolimi({
   kursDaraxti = [],
+  faolKursId,
+  setFaolKursId,
   maqsadKurs = 'kimyo-0-dan',
   tema = 'dark',
   darsZanjirlari = {},
@@ -75,7 +77,6 @@ export default function IlovaKursDaraxtBolimi({
   registerBackInterceptor,
 }) {
   const [yoLIds, setYoLIds] = useState([])
-  const [faolKursId, setFaolKursId] = useState(null)
   const [bolimKursFiltr, setBolimKursFiltr] = useState('')
 
   const oxirgiOta = yoLIds.length > 0 ? tugunTop(kursDaraxti, yoLIds[yoLIds.length - 1]) : null
@@ -101,7 +102,7 @@ export default function IlovaKursDaraxtBolimi({
       }
       return false
     })
-  }, [registerBackInterceptor, ichkiOchiqmi, faolKursId, yoLIds.length])
+  }, [registerBackInterceptor, ichkiOchiqmi, faolKursId, yoLIds.length, setFaolKursId])
 
   const tugunniBosish = (tugun) => {
     if (Array.isArray(tugun.bolalar) && tugun.bolalar.length > 0) {
@@ -164,7 +165,7 @@ export default function IlovaKursDaraxtBolimi({
               <Ikon nom="chap" olcham={14} /> Orqaga
             </button>
             <div className="text-right min-w-0">
-              <h2 className="text-sm font-extrabold text-white truncate">{faolKurs.nomi}</h2>
+              <h2 className="text-sm font-extrabold text-white break-words">{faolKurs.nomi}</h2>
               <div className="text-xs text-purple-300">Audio darsliklar</div>
             </div>
           </div>
@@ -182,9 +183,11 @@ export default function IlovaKursDaraxtBolimi({
     const choraklar = Array.isArray(faolKurs.bolalar) && faolKurs.bolalar.length > 0 ? faolKurs.bolalar : [faolKurs]
     return (
       <IlovaDarsYolagi
+        tema={tema}
         key={`yolak-${faolKurs.id}`}
         sarlavhaKurs={faolKurs}
         choraklar={choraklar}
+        sinovHuquqi={sinovHuquqi}
         darsZanjirlari={darsZanjirlari}
         qollanmalar={qollanmalar}
         onOrqaga={() => setFaolKursId(null)}
@@ -223,7 +226,7 @@ export default function IlovaKursDaraxtBolimi({
           <button
             type="button"
             onClick={() => setYoLIds((prev) => prev.slice(0, -1))}
-            className="jda-bosish min-h-[44px] inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-[#11131a] px-3.5 py-2 text-xs font-bold text-zinc-200"
+            className="jda-bosish min-h-[44px] inline-flex items-center gap-1.5 rounded-xl border border-[var(--ilova-border)] bg-[var(--ilova-surface)] px-3.5 py-2 text-xs font-bold text-zinc-200"
           >
             <Ikon nom="chap" olcham={13} /> {oxirgiOta.nomi}
           </button>
@@ -339,7 +342,7 @@ export default function IlovaKursDaraxtBolimi({
                             </div>
                           </div>
                           <span className={`shrink-0 text-xs font-bold ${st.rang}`}>
-                            {ochiqMi ? 'Kirish →' : 'Obuna →'}
+                            {tugun.bolalar?.length ? 'Bo‘limlarni ko‘rish' : ochiqMi ? 'Kirish' : 'Obuna shartlari'}
                           </span>
                         </>
                       ) : (
@@ -386,14 +389,14 @@ export default function IlovaKursDaraxtBolimi({
                 key={tugun.id}
                 type="button"
                 onClick={() => tugunniBosish(tugun)}
-                className="jda-bosish min-h-[56px] w-full rounded-[22px] border border-white/10 bg-[#11131a] px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:border-white/25"
+                className="jda-bosish min-h-[56px] w-full rounded-[22px] border border-[var(--ilova-border)] bg-[var(--ilova-surface)] px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:border-white/25"
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#171a24] border border-white/10 ${meta.badge}`}>
                     <KimyoIkon nom={turkumIkonNomi(tugun.ikon, tugun.turkumTuri)} olcham={22} />
                   </span>
                   <div className="min-w-0">
-                    <div className="text-sm font-extrabold text-white truncate">{tugun.nomi}</div>
+                    <div className="text-sm font-extrabold text-white break-words">{tugun.nomi}</div>
                     <div className="text-xs text-zinc-400 truncate mt-0.5">
                       {tugun.qisqaNomi || narxMatn}
                       {tugun.testSoni > 0 ? ` · ${tugun.testSoni} test` : ''}

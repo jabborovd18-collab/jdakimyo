@@ -49,6 +49,9 @@ export const RANG_STIL = {
 }
 
 export const MAX_RASM_SONI = 6
+export const MAX_UMUMIY_YUKLASH_BAYT = 4 * 1024 * 1024
+const MAX_BITTA_SIQILGAN_BAYT = Math.floor(3.9 * 1024 * 1024)
+const MAQSAD_BET_BAYT = 640 * 1024
 const MAX_KIRUVCHI_MB = 25
 const MIN_RASM_OLCHAM = 200
 const MAX_RASM_TOLIQ_OLCHAM = 1600
@@ -127,7 +130,16 @@ export async function rasmSiqVaTekshir(aslFayl) {
         ctx.fillStyle = '#ffffff'
         ctx.fillRect(0, 0, yangiW, yangiH)
         ctx.drawImage(img, 0, 0, yangiW, yangiH)
-        const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.82))
+        let blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.82))
+        if (blob && blob.size > MAQSAD_BET_BAYT) {
+          for (const sifat of [0.7, 0.58]) {
+            const kichikroq = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', sifat))
+            if (kichikroq && kichikroq.size > 1024) {
+              blob = kichikroq
+              if (blob.size <= MAQSAD_BET_BAYT) break
+            }
+          }
+        }
         if (blob && blob.size > 1024 && (blob.size < aslFayl.size || aslFayl.type !== 'image/jpeg' || masshtab < 1)) {
           const tozaNom = (aslFayl.name || 'daftar.jpg').replace(/\.[^.]+$/, '') + '.jpg'
           yakuniyFayl = new File([blob], tozaNom, { type: 'image/jpeg', lastModified: Date.now() })
@@ -135,8 +147,8 @@ export async function rasmSiqVaTekshir(aslFayl) {
       }
     }
 
-    if (yakuniyFayl.size > 5.8 * 1024 * 1024) {
-      throw new Error(`${aslFayl.name}: siqilgandan keyin ham 6 MB dan katta.`)
+    if (yakuniyFayl.size > MAX_BITTA_SIQILGAN_BAYT) {
+      throw new Error(`${aslFayl.name}: siqilgandan keyin ham 4 MB dan katta — sahifani yaqinroqdan rasmga oling.`)
     }
 
     const barmoqIzi = await faylXeshHisobla(yakuniyFayl)

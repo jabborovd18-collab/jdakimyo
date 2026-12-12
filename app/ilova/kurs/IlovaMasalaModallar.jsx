@@ -6,6 +6,7 @@ import KimyoIkon from '@/components/ilova/KimyoIkonlar'
 import { MAX_RASM_SONI } from './masalaRasmSiqish'
 
 export function IlovaMasalaRasmYuklash({
+  topshiriq,
   tekshirilmoqda,
   siqilmoqda,
   xabar,
@@ -17,27 +18,51 @@ export function IlovaMasalaRasmYuklash({
   faylniOlibTashla,
   rasmlarniTekshirtir,
 }) {
+  const navbatdami = Boolean(tekshirilmoqda || topshiriq?.holat === 'tekshirilmoqda')
   return (
-    <section className={shisha.daftar} aria-label="Daftarni tekshirtirish">
+    <section
+      data-ixcham={Boolean(fayllar.length || topshiriq?.holat === 'tekshirildi' || topshiriq?.holat === 'tekshirilmoqda')}
+      className={shisha.daftar}
+      aria-label="Yechimni yuborish"
+    >
       <div className={shisha.bosh}>
         <div>
-          <h3>Daftarni tekshirtirish</h3>
-          <p aria-live="polite">{xabar}</p>
+          <h3>
+            {fayllar.length
+              ? 'Tanlangan sahifalar'
+              : navbatdami
+                ? 'Daftaringiz tekshirilmoqda…'
+                : topshiriq?.holat === 'tekshirildi'
+                  ? 'Tekshiruv natijasi'
+                  : 'Daftarni tekshirtirish'}
+          </h3>
+          <p aria-live="polite">{fayllar.length && !tekshirilmoqda ? `${fayllar.length} / ${MAX_RASM_SONI} ta rasm tanlandi` : xabar}</p>
         </div>
         <span className={shisha.kolba} aria-hidden="true" />
       </div>
       <input ref={faylInputRef} type="file" accept="image/*" multiple className="hidden" onChange={faylTanlash} />
       <button type="button" disabled={tekshirilmoqda || siqilmoqda || fayllar.length >= MAX_RASM_SONI}
-        onClick={() => faylInputRef.current?.click()} className={shisha.tanlash}>
+        onClick={() => faylInputRef.current?.click()} data-birinchi={!fayllar.length && topshiriq?.holat !== 'tekshirildi' && topshiriq?.holat !== 'tekshirilmoqda'} className={shisha.tanlash}>
         <Ikon nom="kamera" olcham={20} />
-        <span>{siqilmoqda ? 'Rasm tayyorlanmoqda…' : fayllar.length ? 'Yana sahifa qo‘shish' : 'Daftar rasmini tanlash'}
-          <small>{fayllar.length}/{MAX_RASM_SONI} sahifa tanlangan</small>
+        <span>{siqilmoqda ? 'Rasm tayyorlanmoqda…' : fayllar.length ? 'Sahifa qo‘shish' : topshiriq?.holat === 'tekshirildi' || topshiriq?.holat === 'tekshirilmoqda' ? 'Qo‘shimcha sahifa tanlash' : 'Daftar rasmini tanlash'}
+          {!fayllar.length && topshiriq?.holat !== 'tekshirildi' && topshiriq?.holat !== 'tekshirilmoqda' && <small>Bir martada {MAX_RASM_SONI} tagacha rasm</small>}
         </span>
       </button>
 
+      {navbatdami && (
+        <div role="status" className="flex items-center gap-2.5 rounded-xl border border-cyan-400/35 bg-cyan-500/10 px-3 py-2.5 text-xs text-cyan-100 leading-relaxed">
+          <span className="h-4 w-4 shrink-0 rounded-full border-2 border-cyan-300 border-t-transparent animate-spin" />
+          <span>
+            {tekshirilmoqda
+              ? 'Daftaringiz tekshirilmoqda — bir necha soniya kuting…'
+              : 'Daftaringiz qabul qilindi va tekshirilmoqda. Xulosa tayyor bo‘lishi bilan shu yerda avtomatik chiqadi.'}
+          </span>
+        </div>
+      )}
+
       {yuklashXato && (
-        <div role="alert" className="flex items-start gap-2 rounded-xl border border-rose-400/40 bg-rose-500/15 px-3 py-2 text-xs text-rose-100 leading-relaxed">
-          <Ikon nom="ogohlantirish" olcham={15} className="shrink-0 text-rose-300 mt-0.5" />
+        <div role="status" className="flex items-start gap-2 rounded-xl border border-amber-400/35 bg-amber-500/10 px-3 py-2 text-xs text-amber-100 leading-relaxed">
+          <Ikon nom="ogohlantirish" olcham={15} className="shrink-0 text-amber-300 mt-0.5" />
           <span>{yuklashXato}</span>
         </div>
       )}
@@ -51,34 +76,22 @@ export function IlovaMasalaRasmYuklash({
       )}
 
       {fayllar.length > 0 && (
-        <div className="space-y-2">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+        <div className={shisha.yuborish}>
+          <div className={shisha.betlar}>
             {fayllar.map((item, idx) => (
               <div
                 key={item.barmoqIzi || `${item.nomi}-${idx}`}
-                className="flex items-center gap-2 rounded-xl border border-[var(--ilova-border)] bg-white/5 px-2.5 py-1.5 text-xs text-slate-200"
+                className={shisha.bet}
+                title={item.nomi}
               >
-                {item.oldKorishUrl && (
-                  <img
-                    src={item.oldKorishUrl}
-                    alt={`${idx + 1}-bet`}
-                    className="h-10 w-10 shrink-0 rounded-lg object-cover border border-white/10"
-                  />
-                )}
-                <div className="min-w-0 flex-1">
-                  <div className="font-bold text-white truncate">
-                    {idx + 1}-bet · {item.nomi}
-                  </div>
-                  <div className="text-xs text-[var(--ilova-muted)]">
-                    {item.hajmKb} KB · {item.kenglik}×{item.balandlik}
-                  </div>
-                </div>
+                {item.oldKorishUrl && <img src={item.oldKorishUrl} alt={`${idx + 1}-bet`} />}
+                <span>{idx + 1}-bet</span>
                 <button
                   type="button"
                   disabled={tekshirilmoqda}
                   onClick={() => faylniOlibTashla(idx)}
-                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-rose-300 disabled:opacity-40"
-                  aria-label="Rasmni olib tashlash"
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-200 disabled:opacity-40"
+                  aria-label={`${idx + 1}-betni olib tashlash`}
                 >
                   <Ikon nom="yopish" olcham={14} />
                 </button>
@@ -91,7 +104,7 @@ export function IlovaMasalaRasmYuklash({
             onClick={rasmlarniTekshirtir}
             className="jda-bosish w-full min-h-[44px] rounded-xl bg-emerald-400 py-2.5 text-xs font-extrabold text-slate-950 disabled:opacity-50"
           >
-            {tekshirilmoqda ? 'Tekshirilmoqda...' : `${fayllar.length} ta sahifani tekshirish`}
+            {tekshirilmoqda ? 'Tekshirilmoqda...' : 'Tekshiruvga yuborish'}
           </button>
         </div>
       )}

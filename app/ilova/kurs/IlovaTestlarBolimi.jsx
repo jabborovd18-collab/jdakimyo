@@ -136,7 +136,7 @@ export default function IlovaTestlarBolimi({
             const oz = t.ozlashtirish || {}
             const qizilKarta = Boolean(oz.qizil)
             const ozlashtirilgan = Boolean(oz.ozlashtirildi)
-            const qaytaBonus = Boolean(oz.qaytaBonusMumkin)
+            const qaytaBonus = Boolean(oz.qaytaBonusMumkin && oz.engYaxshiFoiz != null && oz.engYaxshiFoiz < 80)
             const urinishXp = Number(t.urinishXp ?? 20)
 
             return (
@@ -201,14 +201,12 @@ export default function IlovaTestlarBolimi({
                     <Ikon nom="soat" olcham={13} className="text-slate-300 shrink-0" />
                     <span className="font-bold text-white">{t.vaqtDaqiqa}</span> daqiqa
                   </div>
-                  <div className="flex items-center gap-1 text-emerald-300 font-bold">
-                    <Ikon nom="olmos" olcham={13} className="shrink-0" />
-                    <span>{urinishXp > 0 ? `+${urinishXp} XP` : '0 XP'}</span>
-                  </div>
-                  <div className="flex items-center gap-1 text-amber-300 font-bold">
-                    <Ikon nom="chaqmoq" olcham={13} className="shrink-0" />
-                    <span className="truncate">TOP-5 +100</span>
-                  </div>
+                  {!birinchi && !oz.urinishSoni && !ozlashtirilgan && urinishXp > 0 && (
+                    <div className="flex items-center gap-1 text-emerald-300 font-bold">
+                      <Ikon nom="olmos" olcham={13} className="shrink-0" />
+                      <span>Birinchi urinishda kamida bitta to‘g‘ri javob uchun {urinishXp} XP</span>
+                    </div>
+                  )}
                 </div>
 
                 {h.holat === 'kutilmoqda' && t.boshlanishVaqti && (
@@ -221,7 +219,7 @@ export default function IlovaTestlarBolimi({
                   <div className="rounded-xl border border-rose-500/60 bg-rose-500/20 px-3 py-2 flex items-center gap-2 text-xs text-rose-100">
                     <KimyoIkon nom="atom" olcham={16} className="text-rose-300 shrink-0" />
                     <span>
-                      <strong>{oz.urinishSoni}×</strong> past natija (eng yaxshi: {oz.engYaxshiFoiz}%). 80%+ bilan <strong>+10 XP</strong>.
+                      <strong>{oz.urinishSoni} ta urinish</strong> · Eng yaxshi natija {oz.engYaxshiFoiz}%.
                     </span>
                   </div>
                 )}
@@ -230,7 +228,7 @@ export default function IlovaTestlarBolimi({
                   <div className="rounded-xl border border-amber-400/35 bg-amber-500/10 px-3 py-2 flex items-center gap-2 text-xs text-amber-100">
                     <KimyoIkon nom="katalizator" olcham={15} className="text-amber-300 shrink-0" />
                     <span>
-                      Eng yaxshi: <strong>{oz.engYaxshiFoiz}%</strong> · 80%+ bilan <strong>+10 XP</strong>.
+                      Eng yaxshi natija <strong>{oz.engYaxshiFoiz}%</strong>. Qayta yechishda ilk bor 80% ga yetsangiz, bir martalik bonus <strong>10 XP</strong>.
                     </span>
                   </div>
                 )}
@@ -340,11 +338,11 @@ export default function IlovaTestlarBolimi({
                         {jarayonda
                           ? 'Davom ettirish →'
                           : !birinchi
-                            ? `Testni boshlash (${urinishXp > 0 ? `+${urinishXp} XP` : 'Boshlash'})`
+                            ? 'Testni boshlash'
                             : qizilKarta
-                              ? 'Qizildan chiqarish: 80%+ (+10 XP)'
+                              ? 'Mavzuni qayta ishlash'
                               : qaytaBonus
-                                ? '80%+ ga ko‘tarish (+10 XP bonus)'
+                                ? 'Natijani yaxshilash'
                                 : t.kalitYopiq
                                   ? `Ketma-ket 80%+ (${t.joriyKetmaKet || 0}/${t.kerakliKetmaKet || 3})`
                                   : 'Mustahkamlash uchun qayta yechish'}

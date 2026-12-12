@@ -8,9 +8,13 @@ import { prisma } from '@/lib/prisma'
 import { checkAdminAuth } from '@/lib/admin-auth'
 import { r2ImzolanganHavola, r2KonfigOl, r2ObyektniOchir } from '@/lib/ilova-video'
 import { adminCsrfTekshir, rasmSehrliBaytTuri, xavfsizPublicHavola } from '@/lib/xavfsiz'
+import { adminRasmKorishHavolasi, omborRasminiYuklabOl, savollarKalitXeshi } from '@/lib/ilova-masala-ombor'
 import {
   daftarRasmlariniTekshir,
+  foydalanuvchiMatniniTozala,
   kalitdanSonVaBirlik,
+  MASALA_RANG,
+  matritsaJamla,
   usulVaqtKodlariniNormallashtir,
 } from '@/lib/ilova-masala-v1'
 
@@ -18,6 +22,33 @@ export const dynamic = 'force-dynamic'
 export const maxDuration = 60
 
 const MAX_PDF_BYTES = 25 * 1024 * 1024
+const ADMIN_LOCK_TTL_MS = 65_000
+
+function tozaAdminMeta(meta) {
+  if (!meta || typeof meta !== 'object') return {}
+  const nusxa = { ...meta }
+  delete nusxa.navbatRasmlar
+  return nusxa
+}
+
+async function adminTopshiriqQulfOl(top) {
+  if (
+    top?.tekshiruvBoshlandiAt &&
+    Date.now() - new Date(top.tekshiruvBoshlandiAt).getTime() < ADMIN_LOCK_TTL_MS
+  ) {
+    return null
+  }
+  const adminLock = new Date()
+  const lockCutoff = new Date(Date.now() - ADMIN_LOCK_TTL_MS)
+  const lock = await prisma.kursMasalaTopshiriq.updateMany({
+    where: {
+      id: top.id,
+      OR: [{ tekshiruvBoshlandiAt: null }, { tekshiruvBoshlandiAt: { lt: lockCutoff } }],
+    },
+    data: { tekshiruvBoshlandiAt: adminLock },
+  })
+  return lock.count === 1 ? adminLock : null
+}
 
 function pdfSehrliBaytmi(buf) {
   return buf && buf.length >= 5 && buf[0] === 0x25 && buf[1] === 0x50 && buf[2] === 0x44 && buf[3] === 0x46 && buf[4] === 0x2d
@@ -72,6 +103,70 @@ export async function GET(request) {
     const url = new URL(request.url)
     const toplamId = (url.searchParams.get('toplamId') || '').trim()
     const kursId = (url.searchParams.get('kursId') || '').trim()
+    const topshiriqId = (url.searchParams.get('topshiriqId') || '').trim()
+    const holatFiltr = (url.searchParams.get('holatFiltr') || 'tekshirilmoqda').trim()
+
+    if (topshiriqId) {
+      const top = await prisma.kursMasalaTopshiriq.findUnique({
+        where: { id: topshiriqId },
+        include: {
+          user: { select: { id: true, username: true, fullName: true, email: true } },
+          natijalar: { orderBy: { raqam: 'asc' } },
+          toplam: {
+            include: {
+              kurs: { select: { id: true, nomi: true } },
+              masalalar: { orderBy: { raqam: 'asc' } },
+            },
+          },
+        },
+      })
+      if (!top) {
+        return NextResponse.json({ error: 'Topshiriq topilmadi' }, { status: 404 })
+      }
+      const meta = top.providerMeta && typeof top.providerMeta === 'object' ? top.providerMeta : {}
+      const xomRasmlar = Array.isArray(top.rasmUrllar) ? top.rasmUrllar : []
+      const korishRasmlar = xomRasmlar.map((u) => adminRasmKorishHavolasi(u)).filter(Boolean)
+      const navbatSoni = Number(meta.navbatRasmSoni) || 0
+      const xomNavbat =
+        navbatSoni > 0
+          ? xomRasmlar.slice(-navbatSoni)
+          : Array.isArray(meta.navbatRasmlar)
+            ? meta.navbatRasmlar
+            : []
+      const navbatKorishRasmlar = xomNavbat.map((u) => adminRasmKorishHavolasi(u)).filter(Boolean)
+
+      return NextResponse.json({
+        success: true,
+        topshiriq: {
+          id: top.id,
+          toplamId: top.toplamId,
+          userId: top.userId,
+          user: top.user
+            ? {
+                ...top.user,
+                email: huquq.foydalanuvchilar ? top.user.email : null,
+              }
+            : null,
+          toplam: top.toplam,
+          holat: top.holat,
+          otdi: top.otdi,
+          avvalOtdi: top.avvalOtdi,
+          yashilSoni: top.yashilSoni,
+          binafshaSoni: top.binafshaSoni,
+          kulrangSoni: top.kulrangSoni,
+          sariqSoni: top.sariqSoni,
+          qizilSoni: top.qizilSoni,
+          updatedAt: top.updatedAt,
+          korishRasmlar,
+          navbatKorishRasmlar,
+          navbatSababi: meta.navbatSababi || null,
+          navbatVaqt: meta.navbatVaqt || null,
+          tekshiruvUsuli: meta.tekshiruvUsuli || meta.visionProvayder || null,
+          visionModel: meta.visionModel || null,
+          natijalar: top.natijalar || [],
+        },
+      })
+    }
 
     if (toplamId) {
       const toplam = await prisma.kursMasalaToplam.findUnique({
@@ -101,9 +196,90 @@ export async function GET(request) {
       },
     })
 
+    let navbatTopshiriqlar = []
+    let kutilayotganSoni = 0
+    try {
+      const whereTop = {
+        ...(kursId ? { toplam: { kursId } } : {}),
+        ...(holatFiltr === 'tekshirilmoqda'
+          ? { holat: 'tekshirilmoqda' }
+          : holatFiltr === 'tekshirildi'
+            ? { holat: 'tekshirildi' }
+            : { holat: { in: ['tekshirilmoqda', 'tekshirildi'] } }),
+      }
+      const [royxat, kutSoni] = await Promise.all([
+        prisma.kursMasalaTopshiriq.findMany({
+          where: whereTop,
+          orderBy: [{ updatedAt: 'desc' }],
+          take: 50,
+          select: {
+            id: true,
+            toplamId: true,
+            userId: true,
+            holat: true,
+            otdi: true,
+            yashilSoni: true,
+            binafshaSoni: true,
+            kulrangSoni: true,
+            sariqSoni: true,
+            qizilSoni: true,
+            providerMeta: true,
+            updatedAt: true,
+            user: { select: { id: true, username: true, fullName: true, email: true } },
+            toplam: {
+              select: {
+                id: true,
+                nomi: true,
+                darsRaqam: true,
+                masalaSoni: true,
+                yashilMin: true,
+                binafshaMax: true,
+                kurs: { select: { id: true, nomi: true } },
+              },
+            },
+          },
+        }),
+        prisma.kursMasalaTopshiriq.count({ where: { holat: 'tekshirilmoqda' } }),
+      ])
+      kutilayotganSoni = kutSoni
+      navbatTopshiriqlar = royxat.map((t) => {
+        const meta = t.providerMeta && typeof t.providerMeta === 'object' ? t.providerMeta : {}
+        const rasmSoni =
+          Number(meta.rasmSoni) || (Array.isArray(t.rasmUrllar) ? t.rasmUrllar.length : 0)
+        return {
+          id: t.id,
+          toplamId: t.toplamId,
+          userId: t.userId,
+          user: t.user
+            ? {
+                ...t.user,
+                email: huquq.foydalanuvchilar ? t.user.email : null,
+              }
+            : null,
+          toplam: t.toplam,
+          holat: t.holat,
+          otdi: t.otdi,
+          yashilSoni: t.yashilSoni,
+          binafshaSoni: t.binafshaSoni,
+          kulrangSoni: t.kulrangSoni,
+          sariqSoni: t.sariqSoni,
+          qizilSoni: t.qizilSoni,
+          rasmSoni,
+          navbatSababi: meta.navbatSababi || null,
+          navbatVaqt: meta.navbatVaqt || null,
+          tekshiruvUsuli: meta.tekshiruvUsuli || meta.visionProvayder || null,
+          updatedAt: t.updatedAt,
+        }
+      })
+    } catch {
+      // Minimal test mocklarida topshiriq jadvali bo'lmasa ro'yxat bo'sh qaytadi
+    }
+
     return NextResponse.json({
       success: true,
       toplamlar,
+      navbatTopshiriqlar,
+      kutilayotganSoni,
       provayderlar: {
         claudeHaiku: Boolean(process.env.ANTHROPIC_API_KEY),
         gemini: Boolean(process.env.GEMINI_API_KEY || process.env.GEMINI_API_KEY_2),
@@ -462,6 +638,409 @@ export async function POST(request) {
         data: { pdfUrl: null, pdfBetlar: 1 },
       })
       return NextResponse.json({ success: true, toplam: updated })
+    }
+
+    if (amal === 'topshiriq_qayta_tekshir' && body.topshiriqId) {
+      const topshiriqId = String(body.topshiriqId).trim()
+      const provayder = ['auto', 'anthropic', 'claude', 'gemini'].includes(String(body.provayder || 'auto'))
+        ? String(body.provayder || 'auto')
+        : 'auto'
+
+      const top = await prisma.kursMasalaTopshiriq.findUnique({
+        where: { id: topshiriqId },
+        include: {
+          natijalar: { orderBy: { raqam: 'asc' } },
+          toplam: { include: { masalalar: { orderBy: { raqam: 'asc' } } } },
+        },
+      })
+      if (!top || !top.toplam) {
+        return NextResponse.json({ error: 'Topshiriq topilmadi' }, { status: 404 })
+      }
+      if (!top.toplam.masalalar || top.toplam.masalalar.length === 0) {
+        return NextResponse.json(
+          { error: 'Avval ushbu masala to‘plamiga javob kalitlarini kiriting va saqlang.' },
+          { status: 400 },
+        )
+      }
+
+      const adminLock = await adminTopshiriqQulfOl(top)
+      if (!adminLock) {
+        return NextResponse.json(
+          { error: 'Ushbu daftar hozir tekshirilmoqda — bir necha soniya kuting.' },
+          { status: 409 },
+        )
+      }
+
+      try {
+        const eskiMeta = tozaAdminMeta(top.providerMeta)
+        const barchaRasmUrllar = Array.isArray(top.rasmUrllar) ? top.rasmUrllar : []
+        const navbatSoni = Number(eskiMeta.navbatRasmSoni) || 0
+        const navbatSlice =
+          navbatSoni > 0
+            ? barchaRasmUrllar.slice(-navbatSoni)
+            : Array.isArray(top.providerMeta?.navbatRasmlar)
+              ? top.providerMeta.navbatRasmlar
+              : []
+        const joriySavollarHash = savollarKalitXeshi(top.toplam.masalalar)
+        const kalitlarOzgarganmi = Boolean(
+          eskiMeta.savollarHash && eskiMeta.savollarHash !== joriySavollarHash,
+        )
+        const nomzodUrllar =
+          !body.barchaBetlar && !kalitlarOzgarganmi && navbatSlice.length > 0
+            ? navbatSlice.slice(-6)
+            : barchaRasmUrllar.slice(-6)
+
+        if (nomzodUrllar.length === 0) {
+          return NextResponse.json(
+            { error: 'Ushbu topshiriqda saqlangan daftar rasmlari yo‘q — qo‘lda baholang.' },
+            { status: 400 },
+          )
+        }
+
+        const yuklanganRasmlar = (await Promise.all(nomzodUrllar.map((u) => omborRasminiYuklabOl(u)))).filter(Boolean)
+        if (yuklanganRasmlar.length === 0) {
+          return NextResponse.json(
+            { error: 'Saqlangan daftar rasmlarini ombordan o‘qib bo‘lmadi — qo‘lda baholang.' },
+            { status: 400 },
+          )
+        }
+
+        // Agar admin kalitlarni yangilagan bo'lsa, eski kalit bo'yicha yozilgan YASHIL baholar ushlab turilmaydi (faqat yechimKorildi qoladi)
+        const mosOldingiNatijalar = kalitlarOzgarganmi
+          ? (top.natijalar || [])
+              .filter((n) => n.yechimKorildi)
+              .map((n) => ({ raqam: n.raqam, rang: MASALA_RANG.QIZIL, yechimKorildi: true }))
+          : top.natijalar || []
+
+        const nat = await daftarRasmlariniTekshir({
+          rasmlar: yuklanganRasmlar,
+          savollar: top.toplam.masalalar,
+          toplam: top.toplam,
+          oldingiNatijalar: mosOldingiNatijalar,
+          afzalProvayder: provayder,
+          qatIyProvayder: provayder !== 'auto',
+        })
+
+        if (!nat.ok) {
+          const yangiSabab = String(nat.texnikSabab || nat.xato || 'Tekshiruv muvaffaqiyatsiz tugadi').slice(0, 400)
+          await prisma.kursMasalaTopshiriq.updateMany({
+            where: { id: top.id, tekshiruvBoshlandiAt: adminLock },
+            data: {
+              tekshiruvBoshlandiAt: null,
+              providerMeta: {
+                ...eskiMeta,
+                rasmSoni: barchaRasmUrllar.length,
+                navbatSababi: yangiSabab,
+                oxirgiAdminUrinishVaqt: new Date().toISOString(),
+              },
+            },
+          })
+          return NextResponse.json(
+            { error: yangiSabab, xatoTuri: nat.xatoTuri || null },
+            { status: nat.xatoTuri === 'tarmoq' ? 503 : 422 },
+          )
+        }
+
+        const korilganMap = new Map(
+          (top.natijalar || []).filter((n) => n.yechimKorildi).map((n) => [n.raqam, n.yechimKorilganAt]),
+        )
+        const yakuniyNatijalar = nat.natijalar.map((item) => {
+          const korildi = Boolean(item.yechimKorildi || korilganMap.has(item.raqam))
+          const mosRang = korildi && item.rang === MASALA_RANG.YASHIL ? MASALA_RANG.BINAFSHA : item.rang
+          return {
+            ...item,
+            rang: mosRang,
+            maydaXato: foydalanuvchiMatniniTozala(item.maydaXato, null),
+            tavsif: foydalanuvchiMatniniTozala(item.tavsif, null),
+            yechimKorildi: korildi,
+          }
+        })
+        const yakuniyJami = matritsaJamla(yakuniyNatijalar, top.toplam)
+        const avvalOtdi = Boolean(top.otdi || top.avvalOtdi || eskiMeta.avvalOtdi || yakuniyJami.otdi)
+        const birlashganHashlar = Array.from(
+          new Set([
+            ...(Array.isArray(eskiMeta.yuklanganHashlar) ? eskiMeta.yuklanganHashlar : []),
+            ...(Array.isArray(eskiMeta.navbatHashlar) ? eskiMeta.navbatHashlar : []),
+          ]),
+        ).slice(-40)
+
+        let yangilangan
+        try {
+          yangilangan = await prisma.$transaction(async (tx) => {
+            const cas = await tx.kursMasalaTopshiriq.updateMany({
+              where: { id: top.id, tekshiruvBoshlandiAt: adminLock },
+              data: {
+                ...yakuniyJami,
+                ...(avvalOtdi ? { avvalOtdi: true } : {}),
+                holat: 'tekshirildi',
+                tekshiruvBoshlandiAt: null,
+                providerMeta: {
+                  ...eskiMeta,
+                  ...nat.providerMeta,
+                  savollarHash: joriySavollarHash,
+                  rasmSoni: barchaRasmUrllar.length,
+                  avvalOtdi,
+                  yuklanganHashlar: birlashganHashlar,
+                  navbatda: false,
+                  navbatSababi: null,
+                  navbatVaqt: null,
+                  navbatRasmSoni: 0,
+                  navbatHashlar: [],
+                  tekshiruvUsuli: 'admin_qayta_ai',
+                  qaytaTekshirganAdminId: user.id,
+                },
+              },
+            })
+            if (cas.count !== 1) {
+              const err = new Error('ADMIN_LOCK_LOST')
+              err.code = 'LOCK_LOST'
+              throw err
+            }
+            const uTop = await tx.kursMasalaTopshiriq.findUnique({ where: { id: top.id } })
+            await tx.kursMasalaNatija.deleteMany({ where: { topshiriqId: top.id } })
+            if (yakuniyNatijalar.length > 0) {
+              await tx.kursMasalaNatija.createMany({
+                data: yakuniyNatijalar.map((item) => ({
+                  topshiriqId: top.id,
+                  raqam: item.raqam,
+                  haqiqiyRaqam: item.haqiqiyRaqam,
+                  rang: item.rang,
+                  oqilganYechim: item.oqilganYechim,
+                  oqilganKalit: item.oqilganKalit,
+                  raqamAlmashgan: item.raqamAlmashgan,
+                  maydaXato: item.maydaXato,
+                  tavsif: item.tavsif,
+                  yechimKorildi: item.yechimKorildi,
+                  yechimKorilganAt: korilganMap.get(item.raqam) || (item.yechimKorildi ? new Date() : null),
+                })),
+              })
+            }
+            return uTop
+          })
+        } catch (txErr) {
+          if (txErr?.code === 'LOCK_LOST') {
+            return NextResponse.json(
+              { error: 'Ushbu daftar boshqa tekshiruv tomonidan yangilandi.' },
+              { status: 409 },
+            )
+          }
+          throw txErr
+        }
+
+        await prisma.auditLog
+          .create({
+            data: {
+              adminId: user.id,
+              action: 'MASALA_QAYTA_TEKSHIRILDI',
+              targetType: 'KursMasalaTopshiriq',
+              targetId: top.id,
+            },
+          })
+          .catch(() => {})
+
+        return NextResponse.json({
+          success: true,
+          topshiriq: yangilangan,
+          jami: yakuniyJami,
+          natijalar: yakuniyNatijalar,
+        })
+      } finally {
+        await prisma.kursMasalaTopshiriq
+          .updateMany({
+            where: { id: top.id, tekshiruvBoshlandiAt: adminLock },
+            data: { tekshiruvBoshlandiAt: null },
+          })
+          .catch(() => {})
+      }
+    }
+
+    if (amal === 'topshiriq_qolda_bahola' && body.topshiriqId) {
+      const topshiriqId = String(body.topshiriqId).trim()
+      const kiruvchiBaholar = Array.isArray(body.baholar) ? body.baholar : []
+      if (kiruvchiBaholar.length === 0) {
+        return NextResponse.json({ error: 'Baholar ro‘yxati yuborilmadi' }, { status: 400 })
+      }
+
+      const top = await prisma.kursMasalaTopshiriq.findUnique({
+        where: { id: topshiriqId },
+        include: {
+          natijalar: { orderBy: { raqam: 'asc' } },
+          toplam: { include: { masalalar: { orderBy: { raqam: 'asc' } } } },
+        },
+      })
+      if (!top || !top.toplam) {
+        return NextResponse.json({ error: 'Topshiriq topilmadi' }, { status: 404 })
+      }
+
+      const adminLock = await adminTopshiriqQulfOl(top)
+      if (!adminLock) {
+        return NextResponse.json(
+          { error: 'Ushbu daftar hozir tekshirilmoqda — bir necha soniya kuting.' },
+          { status: 409 },
+        )
+      }
+
+      try {
+        const ruxsatRanglar = new Set([
+          MASALA_RANG.YASHIL,
+          MASALA_RANG.BINAFSHA,
+          MASALA_RANG.KULRANG,
+          MASALA_RANG.SARIQ,
+          MASALA_RANG.QIZIL,
+        ])
+        const kiruvchiMap = new Map()
+        for (const b of kiruvchiBaholar) {
+          const raq = Math.floor(Number(b?.raqam) || 0)
+          if (raq <= 0) continue
+          const rang = ruxsatRanglar.has(b?.rang) ? b.rang : MASALA_RANG.QIZIL
+          kiruvchiMap.set(raq, {
+            rang,
+            maydaXato: foydalanuvchiMatniniTozala(b?.maydaXato, null),
+            tavsif: foydalanuvchiMatniniTozala(b?.tavsif, null),
+          })
+        }
+
+        const jamiSoni = Math.max(
+          1,
+          top.toplam.masalalar?.length || Number(top.toplam.masalaSoni) || kiruvchiMap.size || 30,
+        )
+        const raqamlarRoyxati =
+          top.toplam.masalalar?.length > 0
+            ? top.toplam.masalalar.map((s) => Number(s.raqam))
+            : Array.from({ length: jamiSoni }, (_, i) => i + 1)
+
+        const eskiNatMap = new Map((top.natijalar || []).map((n) => [Number(n.raqam), n]))
+        const defaultTavsif = {
+          [MASALA_RANG.YASHIL]: 'Ustoz tomonidan tekshirildi: yechim va javob to‘liq to‘g‘ri!',
+          [MASALA_RANG.BINAFSHA]: 'Ustoz tomonidan tekshirildi: javob bor, yechim qadamlari to‘liq emas.',
+          [MASALA_RANG.KULRANG]: 'Ustoz tomonidan tekshirildi: yechim yo‘li to‘g‘ri, yakuniy hisobda kichik xato bor.',
+          [MASALA_RANG.SARIQ]: 'Ustoz tomonidan tekshirildi: yechim usulida xatolik mavjud — namuna videosini ko‘ring.',
+          [MASALA_RANG.QIZIL]: 'Ushbu masala daftarda yechilmagan.',
+        }
+
+        const yakuniyNatijalar = raqamlarRoyxati.map((raqam) => {
+          const eski = eskiNatMap.get(raqam)
+          const tanlov = kiruvchiMap.get(raqam)
+          const korildi = Boolean(eski?.yechimKorildi)
+          const xomRang = tanlov ? tanlov.rang : eski?.rang || MASALA_RANG.QIZIL
+          const mosRang = korildi && xomRang === MASALA_RANG.YASHIL ? MASALA_RANG.BINAFSHA : xomRang
+          return {
+            raqam,
+            haqiqiyRaqam: raqam,
+            rang: mosRang,
+            oqilganYechim: eski?.oqilganYechim || null,
+            oqilganKalit: eski?.oqilganKalit || null,
+            raqamAlmashgan: Boolean(eski?.raqamAlmashgan),
+            maydaXato: tanlov ? tanlov.maydaXato : foydalanuvchiMatniniTozala(eski?.maydaXato, null),
+            tavsif:
+              (tanlov && tanlov.tavsif) ||
+              (tanlov && tanlov.maydaXato) ||
+              defaultTavsif[mosRang] ||
+              defaultTavsif[MASALA_RANG.QIZIL],
+            yechimKorildi: korildi,
+            yechimKorilganAt: eski?.yechimKorilganAt || (korildi ? new Date() : null),
+          }
+        })
+
+        const yakuniyJami = matritsaJamla(yakuniyNatijalar, top.toplam)
+        const eskiMeta = tozaAdminMeta(top.providerMeta)
+        const avvalOtdi = Boolean(top.otdi || top.avvalOtdi || eskiMeta.avvalOtdi || yakuniyJami.otdi)
+        const joriySavollarHash = savollarKalitXeshi(top.toplam.masalalar || [])
+        const birlashganHashlar = Array.from(
+          new Set([
+            ...(Array.isArray(eskiMeta.yuklanganHashlar) ? eskiMeta.yuklanganHashlar : []),
+            ...(Array.isArray(eskiMeta.navbatHashlar) ? eskiMeta.navbatHashlar : []),
+          ]),
+        ).slice(-40)
+        const barchaRasmSoni = Array.isArray(top.rasmUrllar) ? top.rasmUrllar.length : Number(eskiMeta.rasmSoni) || 0
+
+        let yangilangan
+        try {
+          yangilangan = await prisma.$transaction(async (tx) => {
+            const cas = await tx.kursMasalaTopshiriq.updateMany({
+              where: { id: top.id, tekshiruvBoshlandiAt: adminLock },
+              data: {
+                ...yakuniyJami,
+                ...(avvalOtdi ? { avvalOtdi: true } : {}),
+                holat: 'tekshirildi',
+                tekshiruvBoshlandiAt: null,
+                providerMeta: {
+                  ...eskiMeta,
+                  savollarHash: joriySavollarHash,
+                  rasmSoni: barchaRasmSoni,
+                  avvalOtdi,
+                  yuklanganHashlar: birlashganHashlar,
+                  navbatda: false,
+                  navbatSababi: null,
+                  navbatVaqt: null,
+                  navbatRasmSoni: 0,
+                  navbatHashlar: [],
+                  tekshiruvUsuli: 'admin_qolda',
+                  tekshirganAdminId: user.id,
+                  tekshirilganVaqt: new Date().toISOString(),
+                },
+              },
+            })
+            if (cas.count !== 1) {
+              const err = new Error('ADMIN_LOCK_LOST')
+              err.code = 'LOCK_LOST'
+              throw err
+            }
+            const uTop = await tx.kursMasalaTopshiriq.findUnique({ where: { id: top.id } })
+            await tx.kursMasalaNatija.deleteMany({ where: { topshiriqId: top.id } })
+            if (yakuniyNatijalar.length > 0) {
+              await tx.kursMasalaNatija.createMany({
+                data: yakuniyNatijalar.map((item) => ({
+                  topshiriqId: top.id,
+                  raqam: item.raqam,
+                  haqiqiyRaqam: item.haqiqiyRaqam,
+                  rang: item.rang,
+                  oqilganYechim: item.oqilganYechim,
+                  oqilganKalit: item.oqilganKalit,
+                  raqamAlmashgan: item.raqamAlmashgan,
+                  maydaXato: item.maydaXato,
+                  tavsif: item.tavsif,
+                  yechimKorildi: item.yechimKorildi,
+                  yechimKorilganAt: item.yechimKorilganAt,
+                })),
+              })
+            }
+            return uTop
+          })
+        } catch (txErr) {
+          if (txErr?.code === 'LOCK_LOST') {
+            return NextResponse.json(
+              { error: 'Ushbu daftar boshqa tekshiruv tomonidan yangilandi.' },
+              { status: 409 },
+            )
+          }
+          throw txErr
+        }
+
+        await prisma.auditLog
+          .create({
+            data: {
+              adminId: user.id,
+              action: 'MASALA_QOLDA_BAHOLANDI',
+              targetType: 'KursMasalaTopshiriq',
+              targetId: top.id,
+            },
+          })
+          .catch(() => {})
+
+        return NextResponse.json({
+          success: true,
+          topshiriq: yangilangan,
+          jami: yakuniyJami,
+        })
+      } finally {
+        await prisma.kursMasalaTopshiriq
+          .updateMany({
+            where: { id: top.id, tekshiruvBoshlandiAt: adminLock },
+            data: { tekshiruvBoshlandiAt: null },
+          })
+          .catch(() => {})
+      }
     }
 
     if (amal === 'ochir' && body.id) {

@@ -30,7 +30,7 @@ export default function IlovaTestNatijaEkrani({ test, natija, saqlanganlar, savo
           <span className="rounded-full bg-cyan-500/20 px-3 py-1 font-bold text-cyan-200">{baho.foiz}% aniqlik</span>
           {natija.berilganXp > 0 && (
             <span className="rounded-full bg-emerald-500/20 px-3 py-1 font-bold text-emerald-200">
-              +{natija.berilganXp} XP {natija.xpTuri === 'ozlashtirish' ? '(80%+ bonusi)' : 'qo‘shildi'}
+              {natija.xpTuri === 'ozlashtirish' ? 'O‘zlashtirish bonusi' : 'Shu urinishda olindi'} · {natija.berilganXp} XP
             </span>
           )}
           {reyting.joriyOrin && (
@@ -39,13 +39,10 @@ export default function IlovaTestNatijaEkrani({ test, natija, saqlanganlar, savo
             </span>
           )}
         </div>
-        {(baho.foiz ?? 0) < 80 && (
-          <div className="rounded-2xl border border-amber-400/35 bg-amber-500/15 px-3.5 py-2 text-xs text-amber-100">
-            Mavzuni <strong>80%+</strong> ga yetkazib qayta yechsangiz, bir martalik <strong>+10 XP</strong> beriladi.
-          </div>
-        )}
-        <p className="text-xs text-slate-300 leading-relaxed">
-          1-urinishdan 24 soat o‘tgach TOP-5 o‘rningizga qarab +100 XP gacha bonus avtomatik beriladi.
+        {natija.berilganXp === 0 && <p className="text-sm font-semibold">Bu urinish uchun XP berilmadi.</p>}
+        <p className="text-xs text-[color:var(--ilova-muted)] leading-relaxed">
+          TOP-5 uchun faqat birinchi urinish hisoblanadi. Kamida 60% natija kerak.
+          Mukofot 24 soatdan keyin tekshiriladi.
         </p>
         {onQaytaYech && (
           <div className="pt-1">

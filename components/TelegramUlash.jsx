@@ -2,10 +2,11 @@
 "use client"
 
 import { useState, useEffect } from 'react'
+import Link from 'next/link'
 import toast from 'react-hot-toast'
 import Ikon from './Ikon'
 
-export default function TelegramUlash({ boshlangichKod = '', mustaqil = false }) {
+export default function TelegramUlash({ boshlangichKod = '', mustaqil = false, ilovaQaytish = false }) {
   const [holat, setHolat] = useState(null)
   const [yuklanmoqda, setYuklanmoqda] = useState(true)
   const [kod, setKod] = useState(null)
@@ -122,14 +123,22 @@ export default function TelegramUlash({ boshlangichKod = '', mustaqil = false })
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={uzish}
-            disabled={band}
-            className="v3-tugma text-xs py-1.5 px-3 text-red-500 hover:border-red-500/30 font-bold"
-          >
-            Uzish
-          </button>
+            <button
+              type="button"
+              onClick={uzish}
+              disabled={band}
+              className="v3-tugma text-xs py-1.5 px-3 text-red-500 hover:border-red-500/30 font-bold"
+            >
+              Uzish
+            </button>
+          {ilovaQaytish && (
+            <Link
+              href="/ilova/kurs?tab=profil"
+              className="v3-tugma v3-tugma-asosiy w-full text-center text-xs py-2 px-4 font-bold inline-flex items-center justify-center gap-1.5"
+            >
+              <span>Kurs ilovasiga qaytish (Profil)</span>
+            </Link>
+          )}
         </div>
       ) : kod ? (
         <div className="p-4 rounded-xl border border-[var(--v3-chiziq)] bg-[var(--v3-fon-2)] space-y-3">

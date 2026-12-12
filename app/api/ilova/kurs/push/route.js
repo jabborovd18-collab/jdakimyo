@@ -6,6 +6,7 @@ import { ilovaSessiyaOl } from '@/lib/ilova-sessiya'
 import { prisma } from '@/lib/prisma'
 import { ILOVA_ROBOTS_SARLAVHA } from '@/lib/ilova-kurs'
 import { isAdminRole } from '@/lib/roles'
+import { telegramSozlanganmi } from '@/lib/telegram'
 import { xavfsizPushEndpointmi } from '@/lib/xavfsiz'
 import { tezlikOshdimiDb } from '@/lib/tezlik-cheklov'
 import {
@@ -40,6 +41,9 @@ async function foydalanuvchiVaObunaTekshir(userId) {
       currentStreak: true,
       isBanned: true,
       notificationSettings: true,
+      telegramUlanish: {
+        select: { chatId: true, username: true, xabarlar: true },
+      },
       kursAzoliklar: {
         where: { holat: 'faol' },
         select: {
@@ -79,12 +83,23 @@ export async function GET(request) {
     }
 
     const konfig = pushKonfigOl()
+    const pushObunaSoni = holat.user._count?.ilovaPushObunalar || 0
+    const telegramUlangan = Boolean(holat.user.telegramUlanish?.chatId)
+    const telegramXabarlar = Boolean(telegramUlangan && holat.user.telegramUlanish?.xabarlar)
+    const pushFaol = Boolean(konfig.sozlangan && pushObunaSoni > 0)
+    const tgKanalFaol = Boolean(telegramSozlanganmi() && telegramXabarlar)
+    const sinovYuborishMumkin = Boolean(holat.obunachimi && (pushFaol || tgKanalFaol))
+
     return NextResponse.json(
       {
         obunachimi: holat.obunachimi,
         pushSozlangan: konfig.sozlangan,
         publicKey: konfig.publicKey,
-        obunaSoni: holat.user._count?.ilovaPushObunalar || 0,
+        obunaSoni: pushObunaSoni,
+        pushObunaSoni,
+        telegramUlangan,
+        telegramXabarlar,
+        sinovYuborishMumkin,
         ilovaKreativEslatma: kreativEslatmaYoqilganmi(holat.user),
         ilovaTestEslatma: holat.user?.notificationSettings?.ilovaTestEslatma !== false,
       },
@@ -272,7 +287,10 @@ export async function DELETE(request) {
     const obunaSoni = await prisma.ilovaPushObuna.count({
       where: { userId: session.user.id, faol: true },
     })
-    return NextResponse.json({ success: true, obunaSoni }, { headers: ILOVA_ROBOTS_SARLAVHA })
+    return NextResponse.json(
+      { success: true, obunaSoni, pushObunaSoni: obunaSoni },
+      { headers: ILOVA_ROBOTS_SARLAVHA },
+    )
   } catch (e) {
     console.error('[ilova push DELETE]', e)
     return NextResponse.json(

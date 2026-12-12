@@ -163,6 +163,7 @@ describe('JDA Kimyo Ilova (/ilova/kurs) — yadro testlar', () => {
         urinishRaqami: 1,
         holat: 'yakunlandi',
         ball: 9,
+        jamiSavollar: 10,
         sarflanganSoniya: 300,
         yakunlanganVaqt: new Date(t0),
         mukofotTekshirildi: false,
@@ -175,6 +176,7 @@ describe('JDA Kimyo Ilova (/ilova/kurs) — yadro testlar', () => {
         urinishRaqami: 2,
         holat: 'yakunlandi',
         ball: 10,
+        jamiSavollar: 10,
         sarflanganSoniya: 50,
         yakunlanganVaqt: new Date(t0 + 1000 * 60 * 30),
         mukofotTekshirildi: false,
@@ -187,6 +189,7 @@ describe('JDA Kimyo Ilova (/ilova/kurs) — yadro testlar', () => {
         urinishRaqami: 1,
         holat: 'yakunlandi',
         ball: 10,
+        jamiSavollar: 10,
         sarflanganSoniya: 250,
         yakunlanganVaqt: new Date(t0 + 4 * 3600 * 1000),
         mukofotTekshirildi: false,
@@ -199,6 +202,7 @@ describe('JDA Kimyo Ilova (/ilova/kurs) — yadro testlar', () => {
         urinishRaqami: 1,
         holat: 'yakunlandi',
         ball: 10,
+        jamiSavollar: 10,
         sarflanganSoniya: 200,
         yakunlanganVaqt: new Date(t0 + 25 * 3600 * 1000),
         mukofotTekshirildi: false,
@@ -248,13 +252,13 @@ describe('JDA Kimyo Ilova (/ilova/kurs) — yadro testlar', () => {
     // Birinchi bo'lib U1 9/10 bilan 1-o'rinda 24 soat turadi -> +100 XP
     // Keyin 30 soatdan keyin U2..U7 keladi va U2 10/10 bilan 24 soat #1 turadi -> U2 ham +100 XP!
     const urinishlar = [
-      { id: 'u1', testId: 't2', userId: 'U1', urinishRaqami: 1, holat: 'yakunlandi', ball: 9, sarflanganSoniya: 300, yakunlanganVaqt: new Date(t0), mukofotTekshirildi: false },
-      { id: 'u2', testId: 't2', userId: 'U2', urinishRaqami: 1, holat: 'yakunlandi', ball: 10, sarflanganSoniya: 100, yakunlanganVaqt: new Date(t0 + 30 * 3600 * 1000), mukofotTekshirildi: false },
-      { id: 'u3', testId: 't2', userId: 'U3', urinishRaqami: 1, holat: 'yakunlandi', ball: 10, sarflanganSoniya: 150, yakunlanganVaqt: new Date(t0 + 31 * 3600 * 1000), mukofotTekshirildi: false },
-      { id: 'u4', testId: 't2', userId: 'U4', urinishRaqami: 1, holat: 'yakunlandi', ball: 10, sarflanganSoniya: 200, yakunlanganVaqt: new Date(t0 + 32 * 3600 * 1000), mukofotTekshirildi: false },
-      { id: 'u5', testId: 't2', userId: 'U5', urinishRaqami: 1, holat: 'yakunlandi', ball: 10, sarflanganSoniya: 250, yakunlanganVaqt: new Date(t0 + 33 * 3600 * 1000), mukofotTekshirildi: false },
-      { id: 'u6', testId: 't2', userId: 'U6', urinishRaqami: 1, holat: 'yakunlandi', ball: 10, sarflanganSoniya: 280, yakunlanganVaqt: new Date(t0 + 34 * 3600 * 1000), mukofotTekshirildi: false },
-      { id: 'u7', testId: 't2', userId: 'U7', urinishRaqami: 1, holat: 'yakunlandi', ball: 8, sarflanganSoniya: 400, yakunlanganVaqt: new Date(t0 + 35 * 3600 * 1000), mukofotTekshirildi: false },
+      { id: 'u1', testId: 't2', userId: 'U1', urinishRaqami: 1, holat: 'yakunlandi', ball: 9, jamiSavollar: 10, sarflanganSoniya: 300, yakunlanganVaqt: new Date(t0), mukofotTekshirildi: false },
+      { id: 'u2', testId: 't2', userId: 'U2', urinishRaqami: 1, holat: 'yakunlandi', ball: 10, jamiSavollar: 10, sarflanganSoniya: 100, yakunlanganVaqt: new Date(t0 + 30 * 3600 * 1000), mukofotTekshirildi: false },
+      { id: 'u3', testId: 't2', userId: 'U3', urinishRaqami: 1, holat: 'yakunlandi', ball: 10, jamiSavollar: 10, sarflanganSoniya: 150, yakunlanganVaqt: new Date(t0 + 31 * 3600 * 1000), mukofotTekshirildi: false },
+      { id: 'u4', testId: 't2', userId: 'U4', urinishRaqami: 1, holat: 'yakunlandi', ball: 10, jamiSavollar: 10, sarflanganSoniya: 200, yakunlanganVaqt: new Date(t0 + 32 * 3600 * 1000), mukofotTekshirildi: false },
+      { id: 'u5', testId: 't2', userId: 'U5', urinishRaqami: 1, holat: 'yakunlandi', ball: 10, jamiSavollar: 10, sarflanganSoniya: 250, yakunlanganVaqt: new Date(t0 + 33 * 3600 * 1000), mukofotTekshirildi: false },
+      { id: 'u6', testId: 't2', userId: 'U6', urinishRaqami: 1, holat: 'yakunlandi', ball: 10, jamiSavollar: 10, sarflanganSoniya: 280, yakunlanganVaqt: new Date(t0 + 34 * 3600 * 1000), mukofotTekshirildi: false },
+      { id: 'u7', testId: 't2', userId: 'U7', urinishRaqami: 1, holat: 'yakunlandi', ball: 8, jamiSavollar: 10, sarflanganSoniya: 400, yakunlanganVaqt: new Date(t0 + 35 * 3600 * 1000), mukofotTekshirildi: false },
     ]
     const res = top5KesimHisobla({ urinishlar, testId: 't2', hozir: new Date(t0 + 100 * 3600 * 1000) })
     const m = new Map(res.map((r) => [r.userId, r]))

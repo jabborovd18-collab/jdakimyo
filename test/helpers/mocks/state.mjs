@@ -7,7 +7,10 @@ export const mockState = {
   sentXabar: [],
   blobPuts: [],
   blobDeletes: [],
+  blobFail: false,
   telegramConfigured: true,
+  dnsFail: false,
+  dnsRecords: null,
 }
 
 export function resetMocks(overrides = {}) {
@@ -18,5 +21,8 @@ export function resetMocks(overrides = {}) {
   mockState.sentXabar = []
   mockState.blobPuts = []
   mockState.blobDeletes = []
+  mockState.blobFail = overrides.blobFail ?? false
   mockState.telegramConfigured = overrides.telegramConfigured ?? true
+  mockState.dnsFail = overrides.dnsFail ?? false
+  mockState.dnsRecords = overrides.dnsRecords ?? null
 }

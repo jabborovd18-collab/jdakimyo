@@ -37,8 +37,15 @@ export async function tugmalarBilanYubor(chatId, matn, qatorlar) {
 
 export async function telegramOchir() { return { ok: true } }
 export async function telegramHujjatYubor() { return { ok: true } }
-export async function tugmaJavobi() { return { ok: true } }
-export async function xabarniTahrirla() { return { ok: true } }
+export async function tugmaJavobi(callbackId, matn, ogohlantirish = false) {
+  mockState.sentTelegram.push({ turi: 'callback', callbackId, matn, ogohlantirish })
+  return { ok: true }
+}
+export async function xabarniTahrirla(chatId, xabarId, matn, qatorlar) {
+  mockState.sentTelegram.push({ turi: 'tahrir', chatId, xabarId, matn, qatorlar })
+  return { ok: true }
+}
+export async function telegramRasmBase64Yukla() { return null }
 export function sarlavhaBelgisi(_icon, sarlavha) { return sarlavha }
 export function aiKlaviatura() { return {} }
 export function doimiyKlaviatura() { return {} }

@@ -10,6 +10,27 @@ import { xavfsizTashqiHttpsTekshir } from '@/lib/xavfsiz'
 
 export const dynamic = 'force-dynamic'
 
+const audioSyncNavbatMap = new Map()
+
+async function audioQulfiBilan(kalit, vazifa) {
+  const oldingi = audioSyncNavbatMap.get(kalit) || Promise.resolve()
+  let yakunla
+  const joriy = new Promise((resolve) => {
+    yakunla = resolve
+  })
+  const zanjir = oldingi.then(() => joriy)
+  audioSyncNavbatMap.set(kalit, zanjir)
+  try {
+    await oldingi
+    return await vazifa()
+  } finally {
+    yakunla()
+    if (audioSyncNavbatMap.get(kalit) === zanjir) {
+      audioSyncNavbatMap.delete(kalit)
+    }
+  }
+}
+
 function tinglashXulosasi(audio, tinglash) {
   const jami = Math.max(Number(audio?.davomiylikSoniya) || 0, Number(tinglash?.jamiSoniya) || 0)
   const oxirgi = Math.max(0, Number(tinglash?.oxirgiSoniya) || 0)
@@ -233,34 +254,56 @@ export async function POST(request) {
     const joriy = jami > 0 ? Math.min(xomJoriy, jami) : Math.min(xomJoriy, 36000)
     // Talaba hech qachon global KursAudio jadvalini o'zgartira olmaydi (davomiylik faqat o'qituvchi/admin tomonidan o'rnatiladi).
 
-    const old = await prisma.kursAudioTinglash.findUnique({
-      where: { audioId_userId: { audioId: audio.id, userId: dbUser.id } },
-    })
+    const hozirMs = Date.now()
+    const xomHodisaMs = Number(body.hodisaVaqtiMs)
+    const hodisaMsYaroqli =
+      Number.isFinite(xomHodisaMs) && xomHodisaMs >= hozirMs - 300_000 && xomHodisaMs <= hozirMs + 5_000
+    const hodisaSana = hodisaMsYaroqli ? new Date(Math.min(hozirMs, Math.floor(xomHodisaMs))) : new Date(hozirMs)
+    const avtoHeartbeat = body.avtoHeartbeat === true
 
-    const tugadi = Boolean(old?.tinglandi) || (jami > 0 && joriy >= Math.floor(jami * 0.9))
+    const natija = await audioQulfiBilan(`${dbUser.id}:${audio.id}`, async () => {
+      const old = await prisma.kursAudioTinglash.findUnique({
+        where: { audioId_userId: { audioId: audio.id, userId: dbUser.id } },
+      })
 
-    const saqlangan = await prisma.kursAudioTinglash.upsert({
-      where: { audioId_userId: { audioId: audio.id, userId: dbUser.id } },
-      create: {
-        audioId: audio.id,
-        userId: dbUser.id,
-        oxirgiSoniya: joriy,
-        jamiSoniya: jami,
-        tinglandi: tugadi,
-      },
-      update: {
-        oxirgiSoniya: joriy,
-        jamiSoniya: Math.max(old?.jamiSoniya || 0, jami),
-        tinglandi: tugadi,
-        oxirgiTinglanganAt: new Date(),
-      },
+      const eskiVaqtMs = old?.oxirgiTinglanganAt ? new Date(old.oxirgiTinglanganAt).getTime() : 0
+      // Tarmoqda ushlanib qolgan eski so'rov yangi pauza yoki ataylab siljitilgan vaqtni buzmasligi shart
+      if (old && hodisaMsYaroqli && hodisaSana.getTime() < eskiVaqtMs) {
+        return { saqlangan: old, old, eskirganSorov: true }
+      }
+      if (old && !hodisaMsYaroqli && avtoHeartbeat && hozirMs - eskiVaqtMs < 3000 && Number(old.oxirgiSoniya) > joriy) {
+        return { saqlangan: old, old, eskirganSorov: true }
+      }
+
+      const tugadi = Boolean(old?.tinglandi) || (jami > 0 && joriy >= Math.floor(jami * 0.9))
+
+      const saqlangan = await prisma.kursAudioTinglash.upsert({
+        where: { audioId_userId: { audioId: audio.id, userId: dbUser.id } },
+        create: {
+          audioId: audio.id,
+          userId: dbUser.id,
+          oxirgiSoniya: joriy,
+          jamiSoniya: jami,
+          tinglandi: tugadi,
+          oxirgiTinglanganAt: hodisaSana,
+        },
+        update: {
+          oxirgiSoniya: joriy,
+          jamiSoniya: Math.max(old?.jamiSoniya || 0, jami),
+          tinglandi: tugadi,
+          oxirgiTinglanganAt: new Date(Math.max(eskiVaqtMs, hodisaSana.getTime())),
+        },
+      })
+
+      return { saqlangan, old, eskirganSorov: false }
     })
 
     return NextResponse.json(
       {
         success: true,
-        tinglash: tinglashXulosasi(audio, saqlangan),
-        yangiTinglandi: !old?.tinglandi && saqlangan.tinglandi,
+        ...(natija.eskirganSorov ? { eskirganSorov: true } : {}),
+        tinglash: tinglashXulosasi(audio, natija.saqlangan),
+        yangiTinglandi: !natija.eskirganSorov && !natija.old?.tinglandi && natija.saqlangan.tinglandi,
       },
       { headers: ILOVA_ROBOTS_SARLAVHA },
     )

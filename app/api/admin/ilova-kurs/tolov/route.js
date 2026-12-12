@@ -15,17 +15,44 @@ export async function GET() {
       return NextResponse.json({ error: "Ruxsat yo'q" }, { status: 403 })
     }
 
-    const tolovlar = await prisma.tolov.findMany({
-      orderBy: [{ holat: 'asc' }, { createdAt: 'desc' }],
-      take: 100,
-      include: {
-        user: { select: { id: true, username: true, fullName: true, email: true } },
-        kurs: { select: { id: true, nomi: true, slug: true, obunaKun: true } },
-      },
+    const includeBoglam = {
+      user: { select: { id: true, username: true, fullName: true, email: true } },
+      kurs: { select: { id: true, nomi: true, slug: true, obunaKun: true } },
+    }
+    // Alifbo tartibida 'bekor' < 'kutilmoqda' bo'lgani uchun kutilayotgan cheklarni alohida birinchi o'rinda olamiz
+    const [kutilayotganlar, songgiBoshqalar] = await Promise.all([
+      prisma.tolov.findMany({
+        where: { holat: 'kutilmoqda' },
+        orderBy: { createdAt: 'desc' },
+        include: includeBoglam,
+      }),
+      prisma.tolov.findMany({
+        where: { holat: { not: 'kutilmoqda' } },
+        orderBy: { createdAt: 'desc' },
+        take: 100,
+        include: includeBoglam,
+      }),
+    ])
+
+    kutilayotganlar.sort((a, b) => {
+      const aChek = a.chekRasmUrl ? 1 : 0
+      const bChek = b.chekRasmUrl ? 1 : 0
+      if (bChek !== aChek) return bChek - aChek
+      return new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
     })
+
+    const birlashganMap = new Map()
+    for (const t of [...kutilayotganlar, ...songgiBoshqalar]) {
+      if (t?.id && !birlashganMap.has(t.id)) birlashganMap.set(t.id, t)
+    }
+
     return NextResponse.json({
       success: true,
-      tolovlar: tolovlar.map((t) => ({ ...t, chekRasmUrl: chekRasmImzola(t.chekRasmUrl) })),
+      tolovlar: [...birlashganMap.values()].map((t) => ({
+        ...t,
+        chekYuklangan: Boolean(t.chekRasmUrl),
+        chekRasmUrl: chekRasmImzola(t.chekRasmUrl),
+      })),
     })
   } catch (e) {
     console.error('[admin tolov GET]', e)

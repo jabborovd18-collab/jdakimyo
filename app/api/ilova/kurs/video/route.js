@@ -314,6 +314,9 @@ export async function POST(request) {
         const oldinTugagan = Boolean(avvalgi?.tugallandi)
         const yt = !oldinTugagan && h.tugallandi
 
+        const yangiHeartbeatVaqt =
+          deltaWallSoniya >= 4 || yt || !avvalgi?.oxirgiHeartbeatAt ? hozir : avvalgi.oxirgiHeartbeatAt
+
         await tx.kursVideoKorish.upsert({
           where: { videoId_userId: { videoId: video.id, userId: dbUser.id } },
           update: {
@@ -321,7 +324,7 @@ export async function POST(request) {
             yigilganSoniya: h.yigilganSoniya,
             jamiSoniya: h.jamiSoniya,
             tugallandi: h.tugallandi,
-            oxirgiHeartbeatAt: hozir,
+            oxirgiHeartbeatAt: yangiHeartbeatVaqt,
             tugallanganAt: yt ? hozir : avvalgi?.tugallanganAt || null,
           },
           create: {

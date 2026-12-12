@@ -15,8 +15,20 @@ import { top5MukofotlarniHisobla } from '@/lib/ilova-kurs-reyting'
 import { yettiKategoriyaTaminla } from '@/lib/ilova-daraxt'
 import { toshkentSanaParsla } from '@/lib/sana'
 import { adminCsrfTekshir, xavfsizPublicHavola } from '@/lib/xavfsiz'
+import { xabarYubor } from '@/lib/bildirishnoma'
+import { telegramYubor, tgHimoyala } from '@/lib/telegram'
 
 export const dynamic = 'force-dynamic'
+
+function ixtiyoriyMetodOl(obyekt, metod) {
+  if (!obyekt) return null
+  try {
+    const fn = obyekt[metod]
+    return typeof fn === 'function' ? fn.bind(obyekt) : null
+  } catch {
+    return null
+  }
+}
 
 function xavfsizHavola(qiymat, maxLen = 1000) {
   return xavfsizPublicHavola(qiymat, { maxLen, ruxsatHttp: false })
@@ -73,7 +85,14 @@ export async function GET(request) {
           role: true,
           totalPoints: true,
           telegramUlanish: { select: { username: true } },
-          kursAzoliklar: { where: { holat: 'faol' }, select: { kursId: true } },
+          kursAzoliklar: {
+            where: {
+              holat: 'faol',
+              manba: { not: 'trial' },
+              OR: [{ tugashAt: null }, { tugashAt: { gt: new Date() } }],
+            },
+            select: { kursId: true, manba: true, tugashAt: true },
+          },
         },
         take: 20,
         orderBy: { createdAt: 'desc' },
@@ -164,6 +183,7 @@ export async function GET(request) {
       duelSum,
       kutilayotganTolovlarSoni,
       yangiShikoyatlarSoni,
+      kutilayotganMasalalarSoni,
     ] = await Promise.all([
       prisma.ilovaSozlama.findUnique({ where: { id: 'asosiy' } }),
       prisma.kurs.findMany({
@@ -256,6 +276,13 @@ export async function GET(request) {
       prisma.ilovaSavolShikoyat?.count
         ? prisma.ilovaSavolShikoyat.count({ where: { holat: 'yangi' } })
         : Promise.resolve(0),
+      (async () => {
+        try {
+          return await prisma.kursMasalaTopshiriq.count({ where: { holat: 'tekshirilmoqda' } })
+        } catch {
+          return 0
+        }
+      })(),
     ])
 
     // Ketma-ket 3+ marta 80% dan past olgan (hali >=80% ga chiqmagan) o'quvchilar ro'yxati
@@ -351,6 +378,7 @@ export async function GET(request) {
         topMukofotSoni: topMukofotSum._count.id || 0,
         kutilayotganTolovlarSoni,
         yangiShikoyatlarSoni,
+        kutilayotganMasalalarSoni,
         tarqatilganXp:
           (yakunlanganSum._sum.yakunlandiXP || 0) +
           (topMukofotSum._sum.xp || 0) +
@@ -570,13 +598,34 @@ export async function POST(request) {
       }
       const kurs = await prisma.kurs.findUnique({
         where: { id: kursId },
-        select: { id: true, obunaKun: true },
+        select: { id: true, nomi: true, obunaKun: true },
       })
       if (!kurs) {
         return NextResponse.json({ error: 'Kurs topilmadi' }, { status: 404 })
       }
-      const kun = Math.max(0, Number(kurs.obunaKun) || 0)
-      const tugashAt = kun > 0 ? new Date(Date.now() + kun * 86400000) : null
+      const kiruvchiKun = tana.obunaKun ?? tana.kun
+      const kun =
+        kiruvchiKun !== undefined && kiruvchiKun !== null && Number.isFinite(Number(kiruvchiKun))
+          ? Math.max(0, Math.min(3650, Math.floor(Number(kiruvchiKun))))
+          : Math.max(0, Number(kurs.obunaKun) || 0)
+      const hozir = new Date()
+      let boshlanish = hozir
+      if (tana.uzaytir === true) {
+        const azolikFindUnique = ixtiyoriyMetodOl(prisma.kursAzolik, 'findUnique')
+        const mavjud = azolikFindUnique
+          ? await azolikFindUnique({ where: { kursId_userId: { kursId, userId } } })
+          : null
+        if (
+          mavjud &&
+          mavjud.holat === 'faol' &&
+          mavjud.manba !== 'trial' &&
+          mavjud.tugashAt &&
+          new Date(mavjud.tugashAt).getTime() > hozir.getTime()
+        ) {
+          boshlanish = new Date(mavjud.tugashAt)
+        }
+      }
+      const tugashAt = kun > 0 ? new Date(boshlanish.getTime() + kun * 86400000) : null
       const izoh = String(tana.izoh || '').trim().slice(0, 200) || null
       const azolik = await prisma.kursAzolik.upsert({
         where: { kursId_userId: { kursId, userId } },
@@ -599,6 +648,48 @@ export async function POST(request) {
           ...(izoh !== null ? { izoh } : {}),
         },
       })
+
+      // O'quvchi qo'lda kursga qo'shilgach, chek yuklanmagan eski kutilayotgan qoralama buyurtmalarini yopamiz
+      const tolovUpdateMany = ixtiyoriyMetodOl(prisma.tolov, 'updateMany')
+      if (tolovUpdateMany) {
+        await tolovUpdateMany({
+          where: { userId, kursId, holat: 'kutilmoqda', chekRasmUrl: null },
+          data: {
+            holat: 'bekor',
+            adminIzoh: '[ichki] Admin tomonidan kursga qo‘lda qo‘shilgani sababli qoralama yopildi',
+          },
+        }).catch(() => {})
+      }
+
+      if (tana.xabarYuborma !== true) {
+        const kursNomi = kurs.nomi || 'Kurs'
+        await xabarYubor(userId, {
+          turi: 'muvaffaqiyat',
+          sarlavha: `Kurs ochildi: ${kursNomi}`,
+          matn:
+            kun > 0
+              ? `Ustoz tomonidan "${kursNomi}" kursiga ${kun} kunlik ruxsat ochildi. Darslarni boshlashingiz mumkin!`
+              : `Ustoz tomonidan "${kursNomi}" kursiga doimiy ruxsat ochildi. Darslarni boshlashingiz mumkin!`,
+          havola: '/ilova/kurs',
+          icon: '🎓',
+        }).catch(() => {})
+
+        const userFindUnique = ixtiyoriyMetodOl(prisma.user, 'findUnique')
+        if (userFindUnique) {
+          const talaba = await userFindUnique({
+            where: { id: userId },
+            select: { telegramUlanish: { select: { chatId: true } } },
+          }).catch(() => null)
+          if (talaba?.telegramUlanish?.chatId) {
+            await telegramYubor(
+              talaba.telegramUlanish.chatId,
+              `✅ <b>Kursingiz ochildi!</b>\n\n📚 Kurs: <b>${tgHimoyala(kursNomi)}</b>\n${kun > 0 ? `⏳ Muddat: <b>${kun} kun</b>` : '🔓 Muddat: <b>Cheksiz</b>'}\nIlovaga kirib darslarni boshlashingiz mumkin.`,
+              { havola: { matn: '📱 Ilovani ochish', url: 'https://www.jdakimyo.uz/ilova/kurs' } },
+            ).catch(() => {})
+          }
+        }
+      }
+
       await prisma.auditLog
         .create({
           data: {
@@ -623,7 +714,25 @@ export async function POST(request) {
         await prisma.kursAzolik.delete({ where: { id } })
       } else {
         const holat = tana.holat === 'nofaol' ? 'nofaol' : 'faol'
-        await prisma.kursAzolik.update({ where: { id }, data: { holat } })
+        const yangiData = { holat }
+        if (holat === 'faol') {
+          const azolikFindUnique = ixtiyoriyMetodOl(prisma.kursAzolik, 'findUnique')
+          const mavjud = azolikFindUnique
+            ? await azolikFindUnique({
+                where: { id },
+                include: { kurs: { select: { obunaKun: true } } },
+              }).catch(() => null)
+            : null
+          if (mavjud?.tugashAt && new Date(mavjud.tugashAt).getTime() <= Date.now()) {
+            const kun = Math.max(0, Number(mavjud.kurs?.obunaKun) || 30)
+            yangiData.tugashAt = kun > 0 ? new Date(Date.now() + kun * 86400000) : null
+            if (mavjud.manba === 'trial') {
+              yangiData.manba = 'admin'
+              yangiData.sinovDarsChegarasi = null
+            }
+          }
+        }
+        await prisma.kursAzolik.update({ where: { id }, data: yangiData })
       }
       await prisma.auditLog
         .create({

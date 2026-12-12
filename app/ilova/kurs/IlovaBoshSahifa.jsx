@@ -12,6 +12,8 @@ export default function IlovaBoshSahifa({
   tema = 'dark',
   maqsadKurs = 'kimyo-0-dan',
   ichkiKursOchiq,
+  faolKursId,
+  setFaolKursId,
   pushTaklifKorinadi,
   pushYoqilmoqda,
   onPushYoqish,
@@ -46,27 +48,30 @@ export default function IlovaBoshSahifa({
   const kimyo0 = (holat.kursDaraxti || []).find((k) => k.slug === 'kimyo-0-dan') || (holat.kursDaraxti || [])[0]
   const organika = (holat.kursDaraxti || []).find((k) => k.slug === 'organik-kimyo-0-dan')
   const maqsadTugun = maqsadKurs === 'organik-kimyo-0-dan' && organika ? organika : kimyo0
-  const birinchiChorak = kimyo0?.bolalar?.[0] || kimyo0
-
-  let holatYorliq = 'ASOSIY KURS'
-  let heroSarlavha = maqsadTugun?.nomi || 'Kimyo 0 dan'
-  let heroIzoh = 'Kimyoni noldan, ilmiy va sodda tarzda o‘rganing.'
-  let ctaMatn = holat.sinovHuquqi?.mumkin
-    ? `${holat.sinovHuquqi.sinovKun || 3} kunlik sinovni boshlash`
-    : 'Darsni davom ettirish'
+  const birinchiChorak = kimyo0?.bolalar?.find((k) => k.slug === 'kimyo-0-dan-1-chorak')
+  const testMaqsad = maqsadKurs === 'testlar'
+  const sinov = !testMaqsad && maqsadTugun === kimyo0 && birinchiChorak && holat.sinovHuquqi
+  const taklif = sinov?.mumkin || sinov?.sabab === 'tg_ulanmagan'
+  let holatYorliq = taklif ? 'BEPUL SINOV' : 'TANLANGAN YO‘NALISH'
+  let heroSarlavha = testMaqsad ? 'Test va Duel' : maqsadTugun?.nomi || 'Kurslar'
+  let heroIzoh = testMaqsad ? 'Mavzuni tanlang va bilimingizni sinang.' : 'Chorakni tanlang va darslar bilan tanishing.'
+  let ctaMatn = testMaqsad ? 'Testlarga o‘tish' : 'Kursni ko‘rish'
   let ctaBosish = () => {
-    if (holat.sinovHuquqi?.mumkin && birinchiChorak) {
-      onTolovOch?.(birinchiChorak)
-    } else {
-      onTabTanla('testlar')
-    }
+    if (testMaqsad) return onTabTanla('testlar')
+    if (maqsadTugun?.bolalar?.length) setFaolKursId(maqsadTugun.id)
+    else document.getElementById('jda-kurs-bolimi')?.scrollIntoView()
+  }
+  if (taklif) {
+    heroIzoh = `1-chorakning dastlabki ${sinov.sinovDarsSoni} ta darsini ${sinov.sinovKun} kun bepul sinab ko‘ring.`
+    ctaMatn = 'Sinov shartlarini ko‘rish'
+    ctaBosish = () => onTolovOch?.(birinchiChorak)
   }
   let videoProgressFoiz = null
 
   if (qizilSoni > 0) {
     holatYorliq = `${qizilSoni} TA QIZIL MAVZU`
-    heroSarlavha = `${qizilSoni} ta mavzuda 80% dan past natija`
-    heroIzoh = 'Qayta yechib 80%+ oling (+10 XP) va keyingi darslarni oching.'
+    heroSarlavha = `${qizilSoni} ta mavzuni takrorlang`
+    heroIzoh = 'Xatolarni ko‘rib chiqing va testni qayta yeching.'
     ctaMatn = 'Qizil mavzularni tuzatish'
     ctaBosish = () => onTabTanla('testlar')
   } else if (holat.oxirgiFaolVideo) {
@@ -78,9 +83,9 @@ export default function IlovaBoshSahifa({
     ctaMatn = `Darsni davom ettirish (${vid.korish?.foiz || 0}%)`
     ctaBosish = () => onVideoOch(vid.id)
   } else if (qaytaSoni > 0) {
-    holatYorliq = `+10 XP BONUS · ${qaytaSoni} TA MAVZU`
-    heroSarlavha = 'Natijangizni 80%+ ga ko‘taring'
-    heroIzoh = 'Qayta yechish orqali bonus XP va keyingi mavzularni oching.'
+    holatYorliq = `TAKRORLASH · ${qaytaSoni} TA MAVZU`
+    heroSarlavha = 'Bilimingizni mustahkamlang'
+    heroIzoh = 'Har bir mavzu uchun o‘zlashtirish shartini tekshiring.'
     ctaMatn = 'Mavzularga o‘tish'
     ctaBosish = () => onTabTanla('testlar')
   }
@@ -143,7 +148,7 @@ export default function IlovaBoshSahifa({
             <div className="min-w-0">
               <div className="text-sm sm:text-base font-extrabold text-white">24 soatlik TOP-5</div>
               <div className="text-xs text-zinc-400 leading-snug mt-0.5">
-                Tezroq o‘rgan, reytingga kir va +100 XP gacha bonus ol!
+                Birinchi urinishda 60% yoki undan yuqori natija bilan reytingga kiring.
               </div>
             </div>
           </div>
@@ -162,7 +167,7 @@ export default function IlovaBoshSahifa({
             <div className="min-w-0">
               <div className="text-sm sm:text-base font-extrabold text-white">Do‘stlar bilan duel</div>
               <div className="text-xs text-zinc-400 leading-snug mt-0.5">
-                Bilimingizni sinang va har g‘alabada +15 XP yig‘ing!
+                G‘alaba uchun 15 XP olish mumkin. Kunlik limit bor.
               </div>
             </div>
           </div>
@@ -207,10 +212,10 @@ export default function IlovaBoshSahifa({
                 </button>
               )}
             </div>
-            <div className={uslub.olchov} aria-label="O‘zlashtirish">
+            {holat.obunaliRuxsat && <div className={uslub.olchov} aria-label="O‘zlashtirish">
               <b>{videoProgressFoiz ?? asosiyFoiz}%</b>
               <div><span style={{ width: `${videoProgressFoiz ?? asosiyFoiz}%` }} /></div>
-            </div>
+            </div>}
           </section>
           <div className={uslub.tezkor}>
             {tezkorAmallar.map((t) => (
@@ -219,33 +224,11 @@ export default function IlovaBoshSahifa({
               </button>
             ))}
           </div>
-          <dl className={uslub.raqamlar}>
+          {holat.obunaliRuxsat && <dl className={uslub.raqamlar}>
             <div><dt>Kurs XP</dt><dd>{holat.meningKursReyting?.kursXp || 0}</dd></div>
             <div><dt>O‘zlashtirish</dt><dd>{videoProgressFoiz ?? asosiyFoiz}%</dd></div>
             <div><dt>Kurs o‘rni</dt><dd>{holat.meningKursReyting?.orin ? `#${holat.meningKursReyting.orin}` : '—'}</dd></div>
-          </dl>
-          {holat.sinovHuquqi?.mumkin && (
-            <div className="jda-glass rounded-2xl px-4 py-3 flex items-center justify-between gap-3 border-emerald-400/35">
-              <div className="min-w-0">
-                <div className="text-xs font-extrabold text-emerald-400">
-                  Bepul {holat.sinovHuquqi.sinovKun || 3} kunlik sinov tayyor!
-                </div>
-                <div className="text-xs text-zinc-400 mt-0.5">
-                  Kimyo 0 dan (1–3-darslar) ni hoziroq bepul oching
-                </div>
-              </div>
-              {birinchiChorak && (
-                <button
-                  type="button"
-                  onClick={() => onTolovOch?.(birinchiChorak)}
-                  className="jda-bosish jda-oq-qolsin shrink-0 min-h-[44px] rounded-full bg-emerald-500 px-4 py-1.5 text-xs font-extrabold text-white shadow"
-                >
-                  Yoqish
-                </button>
-              )}
-            </div>
-          )}
-
+          </dl>}
           {pushMumkin && (
             <div className="jda-glass rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2.5">
               <div className="min-w-0">
@@ -281,6 +264,8 @@ export default function IlovaBoshSahifa({
         <IlovaKursDaraxtBolimi
           kursDaraxti={holat.kursDaraxti || []}
           maqsadKurs={maqsadKurs}
+          faolKursId={faolKursId}
+          setFaolKursId={setFaolKursId}
           tema={tema}
           darsZanjirlari={holat.darsZanjirlari || {}}
           qollanmalar={holat.qollanmalar || []}

@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
 import Ikon from '@/components/Ikon'
+import shisha from './ProfilShisha.module.css'
 import { qachon, sana } from '@/lib/sana'
 import { ilovaFetch } from '@/lib/ilova-fetch'
 import { IlovaProfilPushSozlama, IlovaProfilTahrirModal, rasmniKichraytir } from './IlovaProfilModalVaTelegram'
@@ -20,7 +21,7 @@ function soatDaqiqaFormat(soniya) {
   const s = Math.max(0, Number(soniya) || 0)
   const soat = Math.floor(s / 3600)
   const daq = Math.floor((s % 3600) / 60)
-  return `${soat}s ${daq}d`
+  return soat ? `${soat} soat ${daq} daq` : daq ? `${daq} daq` : `${s} soniya`
 }
 
 export default function IlovaProfilBolimi({
@@ -86,7 +87,7 @@ export default function IlovaProfilBolimi({
   }, [tahrirModal])
 
   const pushObunaSoni = user?._count?.ilovaPushObunalar || 0
-  const obunachimi = Boolean(holat?.obunaliRuxsat || holat?.kirishRuxsati)
+  const obunachimi = Boolean(holat?.bildirishnomaRuxsati ?? holat?.obunaliRuxsat)
 
   const pushYoqish = async () => {
     setPushYuklanmoqda(true)
@@ -245,7 +246,7 @@ export default function IlovaProfilBolimi({
   return (
     <div className="space-y-4">
       {/* 1. Zamonaviy 3D Shisha Profil Hero Kartasi */}
-      <section className="jda-oq-qolsin jda-shisha-hero rounded-[28px] p-5 space-y-4">
+      <section className={`jda-oq-qolsin jda-shisha-hero rounded-[28px] p-5 space-y-4 ${shisha.profil}`}>
         {/* Shisha yuqori diagonal yaltirash */}
         <div
           aria-hidden="true"
@@ -308,15 +309,15 @@ export default function IlovaProfilBolimi({
             </label>
 
             <div className="min-w-0">
-              <div className="text-lg font-black text-white truncate tracking-tight">
+              <div className="text-lg font-black text-white [overflow-wrap:anywhere] tracking-tight">
                 {user.fullName || user.username}
               </div>
               <button
                 type="button"
                 onClick={usernameNusxala}
-                className="inline-flex items-center gap-1.5 py-0.5 text-xs text-emerald-300 font-semibold hover:underline"
+                className="inline-flex max-w-full min-h-[44px] items-center gap-1.5 text-xs text-emerald-300 font-semibold hover:underline"
               >
-                <span>@{user.username}</span>
+                <span className="truncate">@{user.username}</span>
                 <Ikon nom="nusxa" olcham={12} />
               </button>
               <div className="mt-0.5 flex items-start gap-1.5 text-xs text-slate-300 leading-snug">
@@ -332,7 +333,7 @@ export default function IlovaProfilBolimi({
           <button
             type="button"
             onClick={tahrirniOch}
-            className="jda-bosish min-h-[38px] shrink-0 inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3.5 py-1.5 text-xs font-bold text-white backdrop-blur"
+            className="jda-bosish min-h-[44px] shrink-0 inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3.5 py-1.5 text-xs font-bold text-white backdrop-blur"
           >
             <Ikon nom="tahrir" olcham={13} />
             Tahrir
@@ -351,26 +352,26 @@ export default function IlovaProfilBolimi({
         )}
 
         <div className="relative z-10 grid grid-cols-3 gap-2.5 text-center">
-          <div className="jda-plita rounded-2xl px-2.5 py-3 space-y-0.5">
+          <div className={shisha.stat}>
             <div className="mx-auto flex h-6 w-6 items-center justify-center text-emerald-300 drop-shadow-[0_0_8px_rgba(16,185,129,0.6)]">
               <Ikon nom="olmos" olcham={16} />
             </div>
             <div className="text-base font-black text-emerald-300">{stat.kursXp ?? 0}</div>
             <div className="text-[11px] font-medium text-slate-300">Kurs XP</div>
           </div>
-          <div className="jda-plita rounded-2xl px-2.5 py-3 space-y-0.5">
+          <div className={shisha.stat}>
             <div className="mx-auto flex h-6 w-6 items-center justify-center text-amber-300 drop-shadow-[0_0_8px_rgba(251,191,36,0.55)]">
               <Ikon nom="kubok" olcham={16} />
             </div>
             <div className="text-base font-black text-amber-300">#{reyting?.orin || '—'}</div>
             <div className="text-[11px] font-medium text-slate-300">Kurs o‘rni</div>
           </div>
-          <div className="jda-plita rounded-2xl px-2.5 py-3 space-y-0.5">
+          <div className={shisha.stat}>
             <div className="mx-auto flex h-6 w-6 items-center justify-center text-emerald-400 drop-shadow-[0_0_8px_rgba(52,211,153,0.6)]">
               <Ikon nom="olov" olcham={16} />
             </div>
             <div className="text-base font-black text-emerald-300">{user.currentStreak || 0} kun</div>
-            <div className="text-[11px] font-medium text-slate-300">Faol streak</div>
+            <div className="text-[11px] font-medium text-slate-300">Ketma-ket</div>
           </div>
         </div>
       </section>
@@ -470,7 +471,7 @@ export default function IlovaProfilBolimi({
           <div className="jda-plita rounded-xl px-2.5 py-2.5 flex items-center justify-between gap-1.5 min-w-0">
             <span className="flex items-center gap-1.5 text-slate-300 min-w-0">
               <Ikon nom="chaqmoq" olcham={13} className="shrink-0 text-amber-400" />
-              <span className="truncate">24s TOP-5</span>
+              <span className="truncate">TOP-5 XP</span>
             </span>
             <strong className="shrink-0 text-amber-300">+{stat.top5Xp || 0}</strong>
           </div>
@@ -494,7 +495,7 @@ export default function IlovaProfilBolimi({
       {stat.kutilayotganTop?.length > 0 && (
         <div className="rounded-[22px] border border-amber-400/30 bg-amber-400/10 p-4 space-y-2.5">
           <div className="flex items-center justify-between text-xs font-bold text-amber-200">
-            <span>24 soatlik taymer ketmoqda</span>
+            <span>TOP-5 tekshiruvi</span>
             <span>{stat.kutilayotganTop.length} ta test</span>
           </div>
           <div className="space-y-2">
@@ -503,7 +504,7 @@ export default function IlovaProfilBolimi({
                 <div className="min-w-0">
                   <div className="font-bold text-white truncate">{k.nomi}</div>
                   <div className="text-xs text-amber-200">
-                    Hozir: #{k.orin || '—'} · {k.kutilayotganXp > 0 ? `+${k.kutilayotganXp} XP kutilmoqda` : 'TOP-5 dan tashqarida'}
+                    Natija tekshiriladi
                   </div>
                 </div>
                 <span className="shrink-0 font-mono text-xs font-bold text-cyan-300">
@@ -608,6 +609,7 @@ export default function IlovaProfilBolimi({
       />
 
       <IlovaProfilTahrirModal
+        tema={tema}
         ochiq={tahrirModal}
         onYop={() => setTahrirModal(false)}
         forma={forma}

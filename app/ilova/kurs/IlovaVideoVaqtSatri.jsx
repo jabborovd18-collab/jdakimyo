@@ -94,7 +94,7 @@ const IlovaVideoVaqtSatri = forwardRef(function IlovaVideoVaqtSatri(
   return (
     <div
       onClick={(e) => e.stopPropagation()}
-      className="px-3 pb-2.5 pt-5 space-y-2"
+      className="shrink-0 px-2 pb-1 sm:px-3 sm:pb-2"
       style={{ background: 'linear-gradient(to top, rgba(0,0,0,0.95), rgba(0,0,0,0.75) 60%, transparent)' }}
     >
       <div
@@ -177,10 +177,11 @@ const IlovaVideoVaqtSatri = forwardRef(function IlovaVideoVaqtSatri(
         <div className="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
+            aria-label={`Ijro tezligi ${tezlik}×, almashtirish`}
             onClick={onTezlikAlmashtir}
             className="jda-bosish min-h-[44px] rounded-lg border border-white/15 bg-white/10 px-3 py-1 font-mono text-xs font-extrabold text-cyan-200 hover:bg-white/20"
           >
-            {tezlik}x
+            {tezlik}×
           </button>
 
           <button

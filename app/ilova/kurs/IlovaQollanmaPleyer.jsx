@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import shisha from './IlovaMasalaShishasi.module.css'
 import toast from 'react-hot-toast'
 import Ikon from '@/components/Ikon'
 import { ilovaFetch } from '@/lib/ilova-fetch'
@@ -11,6 +12,7 @@ import { ilovaFetch } from '@/lib/ilova-fetch'
  */
 export default function IlovaQollanmaPleyer({
   qollanma,
+  masalaOquvchisi = false,
   pdfStreamUrl = null,
   faqatKorish = false,
   inline = false,
@@ -110,7 +112,7 @@ export default function IlovaQollanmaPleyer({
       360
     const containerWidth = Math.max(280, rawContainer - 16)
     const baseVp = page.getViewport({ scale: 1 })
-    const scale = Math.max(0.6, Math.min(3.5, (containerWidth / baseVp.width) * zoom))
+    const scale = Math.min(3.5, (containerWidth / baseVp.width) * zoom)
     const dpr = Math.min(2, window.devicePixelRatio || 1)
     const viewport = page.getViewport({ scale: scale * dpr })
 
@@ -250,36 +252,12 @@ export default function IlovaQollanmaPleyer({
   const belgi = username ? `@${username}${userId ? ` · #${userId}` : ''}` : 'JDA KIMYO'
   const qolganSoniya = Math.max(0, minSoniya - (oqish.yigilganSoniya || 0))
 
-  return (
-    <div
-      role={inline ? undefined : 'dialog'}
-      aria-modal={inline ? undefined : 'true'}
-      aria-label={qollanma?.nomi || 'PDF qo‘llanma'}
-      onContextMenu={(e) => {
-        e.preventDefault()
-        toast('Hujjat yuklab olishdan himoyalangan', { id: 'jda-pdf-lock', duration: 1500 })
-      }}
-      className={
-        inline
-          ? 'flex flex-col rounded-2xl border border-[var(--ilova-border)] overflow-hidden bg-[var(--ilova-bg)] text-slate-100 select-none min-h-[58dvh] max-h-[76dvh]'
-          : 'jda-ekran-kirish fixed inset-0 z-[92] flex flex-col bg-[var(--ilova-bg)] text-slate-100 select-none'
-      }
-    >
-      <div className="flex items-center justify-between gap-2 border-b border-[var(--ilova-border)] bg-[var(--ilova-surface)] px-3 py-2.5">
-        <div className="min-w-0">
-          <div className="text-xs font-extrabold text-white truncate">{qollanma?.nomi || 'Masalalar to‘plami'}</div>
-          <div className="text-xs text-cyan-300 font-semibold">
-            {faqatKorish
-              ? `Himoyalangan PDF · ${jamiBet} bet (${joriyBet}-bet)`
-              : oqish.tugallandi
-                ? '✓ To‘liq o‘qildi'
-                : `Mutolaa: ${oqish.foiz}% · ${oqish.korilganBetlar?.length || 0}/${jamiBet} bet · yana ${qolganSoniya}s`}
-          </div>
-        </div>
-        <div className="flex items-center gap-1.5 shrink-0">
+  const masshtabTugmalari = (
+        <div className={masalaOquvchisi ? shisha.masshtab : "flex items-center gap-1.5 shrink-0"}>
           <button
             type="button"
             onClick={() => setZoom((z) => Math.max(0.75, Math.round((z - 0.25) * 100) / 100))}
+            disabled={zoom <= 0.75}
             aria-label="Kichiklashtirish"
             className="flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--ilova-border)] bg-white/5 text-sm font-bold text-white"
           >
@@ -296,11 +274,43 @@ export default function IlovaQollanmaPleyer({
           <button
             type="button"
             onClick={() => setZoom((z) => Math.min(2.5, Math.round((z + 0.25) * 100) / 100))}
+            disabled={zoom >= 2.5}
             aria-label="Kattalashtirish"
             className="flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--ilova-border)] bg-white/5 text-sm font-bold text-white"
           >
             +
           </button>
+        </div>
+  )
+
+  return (
+    <div
+      role={inline ? undefined : 'dialog'}
+      aria-modal={inline ? undefined : 'true'}
+      aria-label={qollanma?.nomi || 'PDF qo‘llanma'}
+      onContextMenu={(e) => {
+        e.preventDefault()
+        toast('Hujjat yuklab olishdan himoyalangan', { id: 'jda-pdf-lock', duration: 1500 })
+      }}
+      className={
+        inline
+          ? `${masalaOquvchisi ? shisha.oquvchi : ''} flex flex-col rounded-2xl border border-[var(--ilova-border)] overflow-hidden bg-[var(--ilova-bg)] text-slate-100 select-none min-h-[58dvh] max-h-[76dvh]`
+          : 'jda-ekran-kirish fixed inset-0 z-[92] flex flex-col bg-[var(--ilova-bg)] text-slate-100 select-none'
+      }
+    >
+      {(!masalaOquvchisi || onYopish) && <div className="flex items-center justify-between gap-2 border-b border-[var(--ilova-border)] bg-[var(--ilova-surface)] px-3 py-2.5">
+        <div className="min-w-0">
+          <div className="text-xs font-extrabold text-white truncate">{masalaOquvchisi ? 'Masala varag‘i' : qollanma?.nomi || 'Masalalar to‘plami'}</div>
+          <div className="text-xs text-cyan-300 font-semibold">
+            {faqatKorish
+              ? `Himoyalangan PDF · ${jamiBet} bet (${joriyBet}-bet)`
+              : oqish.tugallandi
+                ? '✓ To‘liq o‘qildi'
+                : `Mutolaa: ${oqish.foiz}% · ${oqish.korilganBetlar?.length || 0}/${jamiBet} bet · yana ${qolganSoniya}s`}
+          </div>
+        </div>
+        <div className="flex items-center gap-1.5 shrink-0">
+          {!masalaOquvchisi && masshtabTugmalari}
           {onYopish && (
             <button
               type="button"
@@ -314,10 +324,11 @@ export default function IlovaQollanmaPleyer({
             </button>
           )}
         </div>
-      </div>
+      </div>}
 
       <div
         ref={scrollContainerRef}
+        data-varaq={masalaOquvchisi || undefined}
         onTouchStart={(e) => {
           if (e.touches.length === 2) {
             const dx = e.touches[0].clientX - e.touches[1].clientX
@@ -347,8 +358,8 @@ export default function IlovaQollanmaPleyer({
           </div>
         )}
         {xato && !yuklanmoqda && (
-          <div className="my-auto max-w-sm rounded-2xl border border-rose-400/40 bg-rose-500/10 p-4 text-center space-y-2.5">
-            <p className="text-xs text-rose-200 font-bold">{xato}</p>
+          <div className="my-auto max-w-sm rounded-2xl border border-cyan-400/35 bg-cyan-500/10 p-4 text-center space-y-2.5">
+            <p className="text-xs text-cyan-100 font-bold">{xato}</p>
             <button
               type="button"
               onClick={() => setQaytaUrindi((c) => c + 1)}
@@ -375,13 +386,15 @@ export default function IlovaQollanmaPleyer({
         className="flex items-center justify-between gap-2 border-t border-[var(--ilova-border)] bg-[var(--ilova-surface)] px-4 py-2.5"
         style={inline ? undefined : { paddingBottom: 'max(10px, env(safe-area-inset-bottom))' }}
       >
+        {masalaOquvchisi && masshtabTugmalari}
         <button
+          aria-label="Oldingi bet"
           type="button"
           disabled={joriyBet <= 1 || yuklanmoqda}
           onClick={() => betAlmashtir(-1)}
           className="jda-bosish min-h-[42px] inline-flex items-center gap-1 rounded-xl border border-[var(--ilova-border)] bg-white/10 px-3.5 py-2 text-xs font-bold text-white disabled:opacity-35"
         >
-          <Ikon nom="chap" olcham={13} /> Oldingi bet
+          <Ikon nom="chap" olcham={13} /> <span className={masalaOquvchisi ? "sr-only" : undefined}>Oldingi bet</span>
         </button>
 
         <span className="font-mono text-xs font-bold text-cyan-200">
@@ -390,11 +403,12 @@ export default function IlovaQollanmaPleyer({
 
         <button
           type="button"
+          aria-label="Keyingi bet"
           disabled={joriyBet >= jamiBet || yuklanmoqda}
           onClick={() => betAlmashtir(1)}
           className="jda-bosish min-h-[42px] inline-flex items-center gap-1 rounded-xl bg-[var(--ilova-accent)] px-3.5 py-2 text-xs font-extrabold text-slate-950 disabled:opacity-35"
         >
-          Keyingi bet <Ikon nom="ong" olcham={13} />
+          <span className={masalaOquvchisi ? "sr-only" : undefined}>Keyingi bet</span> <Ikon nom="ong" olcham={13} />
         </button>
       </div>
     </div>

@@ -1,5 +1,6 @@
 'use client'
 
+import { useCallback, useEffect, useState } from 'react'
 import dynamic from 'next/dynamic'
 import Ikon from '@/components/Ikon'
 import KimyoIkon from '@/components/ilova/KimyoIkonlar'
@@ -34,7 +35,37 @@ const NAV = [
 
 export default function IlovaKursIlova() {
   const s = useIlovaKursHolat()
-  const { holat, setHolat } = s
+  const { holat } = s
+
+  const [ovozBilan, setOvozBilan] = useState(false)
+  const { setKirishKorinmoqda } = s
+  const kirishTugadi = useCallback(() => {
+    setKirishKorinmoqda(false)
+    setOvozBilan(false)
+  }, [setKirishKorinmoqda])
+  const [faolKursId, setFaolKursId] = useState(null)
+  const [tanlov, setTanlov] = useState(null)
+  const [avvalgiHisob] = useState(() => {
+    try {
+      return window.localStorage.getItem('jda_ilova_uid_v1')
+    } catch {
+      return null
+    }
+  })
+  const hisob = holat?.user?.id || holat?.user?.userId
+  const kalit = hisob && `jda_ilova_yonalish_${hisob}`
+  const eskiMaqsad = hisob && String(holat.user.userId || hisob) === avvalgiHisob ? s.maqsadKurs : 'kimyo-0-dan'
+  const maqsadKurs = tanlov && tanlov.kalit === kalit ? tanlov.maqsad : eskiMaqsad
+  const { setMoslashOchiq } = s
+
+  useEffect(() => {
+    if (!kalit) return
+    try {
+      const maqsad = localStorage.getItem(kalit)
+      if (maqsad) setTanlov({ kalit, maqsad })
+      else if (!holat.obunaliRuxsat) setMoslashOchiq(true)
+    } catch {}
+  }, [kalit, holat?.obunaliRuxsat, setMoslashOchiq])
 
   const videoniOch = (vidId, qism = null) => {
     s.setFokusVideoId(vidId)
@@ -46,6 +77,8 @@ export default function IlovaKursIlova() {
 
   const tabniTanla = (yangiTab) => {
     s.setAktivVideolar(false)
+    s.setQaytishMasalaToplamId(null)
+    if (yangiTab !== 'markaz') setFaolKursId(null)
     if (s.tab !== yangiTab) {
       if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(6)
       s.setTab(yangiTab)
@@ -53,23 +86,23 @@ export default function IlovaKursIlova() {
     }
   }
 
-  const xpQosh = (xp) => {
-    if (xp > 0) {
-      setHolat((prev) =>
-        prev?.user
-          ? {
-              ...prev,
-              user: {
-                ...prev.user,
-                totalPoints: (prev.user.totalPoints || 0) + xp,
-                experience: (prev.user.experience || 0) + xp,
-              },
-            }
-          : prev,
-      )
+  const moslashniYakunla = ({ yangiTema, yangiMaqsad } = {}) => {
+    const maqsad = yangiMaqsad || maqsadKurs
+    if (kalit) {
+      setTanlov({ kalit, maqsad })
+      try {
+        localStorage.setItem(kalit, maqsad)
+      } catch {}
     }
-    s.yukla()
+    s.moslashniSaqla({ yangiTema })
+    if (!yangiMaqsad) return
+    tabniTanla(maqsad === 'testlar' ? 'testlar' : 'markaz')
+    const kurs = holat.kursDaraxti?.find((k) => k.slug === maqsad)
+    setFaolKursId(kurs?.bolalar?.length ? kurs.id : null)
   }
+
+  // Tarixiy mukofot qayta ko‘rsatilganda balansga ikkinchi marta qo‘shilmasin.
+  const xpYangila = () => s.yukla()
 
   return (
     <div
@@ -85,7 +118,7 @@ export default function IlovaKursIlova() {
         <div className="absolute top-[36%] left-[12%] h-44 w-[90%] -rotate-12 rounded-full bg-gradient-to-r from-emerald-400/20 via-cyan-400/18 to-teal-300/20 blur-[68px]" />
       </div>
       {s.kirishKorinmoqda && (
-        <IlovaKirishAnimatsiya onTugadi={() => s.setKirishKorinmoqda(false)} />
+        <IlovaKirishAnimatsiya ovozBilan={ovozBilan} onTugadi={kirishTugadi} />
       )}
 
       {holat?.authenticated && holat?.kirishRuxsati && (
@@ -155,7 +188,7 @@ export default function IlovaKursIlova() {
             s.setAktivTest(null)
             s.yukla()
           }}
-          onYakunlandi={xpQosh}
+          onYakunlandi={xpYangila}
           onQaytaYech={() => s.testniOch(s.aktivTest.test.id)}
           onShikoyatYubor={s.savolShikoyatYubor}
         />
@@ -167,6 +200,7 @@ export default function IlovaKursIlova() {
                 type="button"
                 onClick={() => {
                   s.setAktivVideolar(false)
+                  setFaolKursId(null)
                   s.setIchkiKursOchiq(false)
                   s.setTab('markaz')
                 }}
@@ -262,11 +296,13 @@ export default function IlovaKursIlova() {
           <main className="relative z-10 jda-silliq-ekran mx-auto max-w-lg md:max-w-3xl lg:max-w-5xl px-4 pt-4 pb-32 lg:pb-12 space-y-5">
             {s.tab === 'markaz' && s.aktivVideolar && (
               <IlovaVideolarBolimi
+                darsgaQaytish={Boolean(faolKursId)}
                 videolar={holat.videolar || []}
                 username={holat.user?.username || ''}
                 userId={holat.user?.userId || ''}
                 fokusVideoId={s.fokusVideoId}
                 fokusVideoQism={s.fokusVideoQism}
+                masalagaQaytish={Boolean(s.qaytishMasalaToplamId)}
                 onTugallandi={s.yukla}
                 onOrqaga={() => {
                   s.setAktivVideolar(false)
@@ -285,8 +321,10 @@ export default function IlovaKursIlova() {
               <IlovaBoshSahifa
                 holat={holat}
                 tema={s.tema}
-                maqsadKurs={s.maqsadKurs}
+                maqsadKurs={maqsadKurs}
                 ichkiKursOchiq={s.ichkiKursOchiq}
+                faolKursId={faolKursId}
+                setFaolKursId={setFaolKursId}
                 pushTaklifKorinadi={s.pushTaklifKorinadi}
                 pushYoqilmoqda={s.pushYoqilmoqda}
                 onPushYoqish={s.pushTaklifniYoqish}
@@ -321,7 +359,7 @@ export default function IlovaKursIlova() {
                 joriyUserId={holat.user?.id}
                 boshlangichDuelKod={s.duelKod}
                 onDuelKodIshlatildi={() => s.setDuelKod('')}
-                onXpQoshildi={xpQosh}
+                onXpQoshildi={xpYangila}
               />
             )}
 
@@ -336,7 +374,7 @@ export default function IlovaKursIlova() {
               <IlovaProfilBolimi
                 holat={holat}
                 tema={s.tema}
-                maqsadKurs={s.maqsadKurs}
+                maqsadKurs={maqsadKurs}
                 onTemaTanla={s.temaTanla}
                 onMoslashOch={() => s.setMoslashOchiq(true)}
                 onElonlarOch={() => s.setElonModal(true)}
@@ -344,7 +382,10 @@ export default function IlovaKursIlova() {
                 onTestTahlil={(testId, urinishId) => s.testniOch(testId, urinishId)}
                 onMashq={(turi) => s.setAktivMashq(turi)}
                 onOrnatish={s.ornatishBosildi}
-                onKirishQayta={() => s.setKirishKorinmoqda(true)}
+                onKirishQayta={() => {
+                  setOvozBilan(true)
+                  s.setKirishKorinmoqda(true)
+                }}
                 onQrSkanerOch={() => s.setQrSkanerModal(true)}
                 standalone={s.standalone}
               />
@@ -398,7 +439,17 @@ export default function IlovaKursIlova() {
           kurs={s.tolovKurs}
           sinovHuquqi={holat?.sinovHuquqi || null}
           onYopish={() => s.setTolovKurs(null)}
-          onTelegramgaOtish={() => s.setTab('profil')}
+          onKursOch={(id) => {
+            const ota = holat.kursDaraxti?.find((k) => k.bolalar?.some((b) => b.id === id))
+            s.setTolovKurs(null)
+            tabniTanla('markaz')
+            const kurs = holat.kursDaraxti?.find((k) => k.id === id) || ota?.bolalar.find((k) => k.id === id)
+            setFaolKursId(ota?.turkumTuri === 'nazariy' ? ota.id : kurs?.ochiq ? kurs.id : null)
+            window.scrollTo(0, 0)
+          }}
+          ochiq={holat.kursDaraxti?.some((k) =>
+            [k, ...(k.bolalar || [])].some((b) => b.id === s.tolovKurs.id && b.ochiq && !b.sinovmi)
+          )}
           onYangila={s.yukla}
         />
       )}
@@ -413,9 +464,11 @@ export default function IlovaKursIlova() {
         />
       )}
 
-      {s.aktivMasalaToplamId && (
+      {(s.aktivMasalaToplamId || s.qaytishMasalaToplamId) && (
         <IlovaMasalaBolimi
-          toplamId={s.aktivMasalaToplamId}
+          key={s.aktivMasalaToplamId || s.qaytishMasalaToplamId}
+          toplamId={s.aktivMasalaToplamId || s.qaytishMasalaToplamId}
+          videoOchiq={!s.aktivMasalaToplamId}
           username={holat?.user?.username || ''}
           userId={holat?.user?.userId || ''}
           onYopish={() => s.setAktivMasalaToplamId(null)}
@@ -433,10 +486,10 @@ export default function IlovaKursIlova() {
       {s.moslashOchiq && holat?.authenticated && holat?.kirishRuxsati && !s.kirishKorinmoqda && (
         <IlovaMoslashModal
           boshlangichTema={s.tema}
-          boshlangichMaqsad={s.maqsadKurs}
+          boshlangichMaqsad={maqsadKurs}
           onTemaTanla={s.temaTanla}
-          onSaqlash={s.moslashniSaqla}
-          onYopish={() => s.moslashniSaqla({})}
+          onSaqlash={moslashniYakunla}
+          onYopish={() => moslashniYakunla()}
         />
       )}
 

@@ -25,6 +25,7 @@ import {
 import { sinovHuquqiniTekshir } from '@/lib/ilova-daraxt'
 import { darsZanjiriniHisobla } from '@/lib/ilova-zanjir'
 import { pushKonfigOl } from '@/lib/ilova-bildirishnoma'
+import { telegramSozlanganmi } from '@/lib/telegram'
 
 export const dynamic = 'force-dynamic'
 
@@ -131,7 +132,7 @@ export async function GET(request) {
         ? prisma.kursMavzuTest.findMany({
             where: {
               kursId: { in: biriktirilganKursIds },
-              ...(azolik.adminmi ? {} : { holat: 'faol' }),
+              ...(azolik.adminmi ? {} : { holat: { not: 'qoralama' } }),
             },
             orderBy: [{ tartib: 'asc' }, { createdAt: 'desc' }],
             select: {
@@ -358,6 +359,7 @@ export async function GET(request) {
     }
     const mukofotByTest = new Map(foydalanuvchiMukofotlari.map((m) => [m.testId, m]))
 
+    const korinadiganTestlar = azolik.adminmi ? testlar : testlar.filter((t) => t.holat === 'faol')
     // Har bir ochiq kurs uchun avtomatik dars zanjirini (1-bosqich: Video+PDF -> 2-bosqich: 3x80% Quiz + Masala) hisoblaymiz
     const darsZanjirlari = {}
     const darsByTestId = new Map()
@@ -367,7 +369,7 @@ export async function GET(request) {
         kurs: k,
         videolar,
         qollanmalar,
-        testlar,
+        testlar: korinadiganTestlar,
         masalaToplamlar,
         videoKorishMap: videoKorishPlain,
         qollanmaOqishMap: qollanmaOqishPlain,
@@ -385,7 +387,7 @@ export async function GET(request) {
     }
 
     const kursById = new Map(azolik.biriktirilganKurslar.map((k) => [k.id, k]))
-    const tayyorTestlar = testlar.map((t) => {
+    const tayyorTestlar = korinadiganTestlar.map((t) => {
       const list = urinishMap.get(t.id) || []
       const birinchi = list.find((u) => u.urinishRaqami === 1 && u.holat === 'yakunlandi') || null
       const jarayonda = list.find((u) => u.holat === 'jarayonda') || null
@@ -468,12 +470,13 @@ export async function GET(request) {
 
     // Umumiy reyting to'liq ro'yxatini holat GET da 500 kishiga hisoblamasdan, faqat joriy o'quvchi statistikasini beramiz (J15)
     // Kurs profil statistikasi (faqat kursga tegishli o'zlashtirish, XP tarkibi, 24s taymerlar)
+    const hisobTestById = new Map(testlar.map((t) => [t.id, t]))
     const testById = new Map(tayyorTestlar.map((t) => [t.id, t]))
     const birinchiTugaganlar = foydalanuvchiUrinishlari.filter(
-      (u) => u.urinishRaqami === 1 && u.holat === 'yakunlandi' && testById.has(u.testId),
+      (u) => u.urinishRaqami === 1 && u.holat === 'yakunlandi' && hisobTestById.has(u.testId),
     )
     const qaytaBonuslar = foydalanuvchiUrinishlari.filter(
-      (u) => u.urinishRaqami > 1 && u.holat === 'yakunlandi' && (u.yakunlandiXP || 0) > 0 && testById.has(u.testId),
+      (u) => u.urinishRaqami > 1 && u.holat === 'yakunlandi' && (u.yakunlandiXP || 0) > 0 && hisobTestById.has(u.testId),
     )
 
     let asosiyXp = 0
@@ -517,14 +520,15 @@ export async function GET(request) {
         ? Math.round((foizYigindi / birinchiTugaganlar.length) * 10) / 10
         : 0
 
-    // Hozir 24 soatlik taymeri ketayotgan 1-urinishlar (jonli o'rin bilan)
+    // Hozir 24 soatlik taymeri ketayotgan va TOP-5 mezoniga (>= 60%, >= 1 ball) kiradigan 1-urinishlar
     const hozirMs = Date.now()
-    const kutishdagilar = birinchiTugaganlar.filter(
-      (u) =>
-        !u.mukofotTekshirildi &&
-        u.yakunlanganVaqt &&
-        new Date(u.yakunlanganVaqt).getTime() + YIGIRMA_TORT_SOAT_MS > hozirMs,
-    )
+    const kutishdagilar = birinchiTugaganlar.filter((u) => {
+      if (u.mukofotTekshirildi || !u.yakunlanganVaqt || (u.ball ?? 0) < 1) return false
+      if (new Date(u.yakunlanganVaqt).getTime() + YIGIRMA_TORT_SOAT_MS <= hozirMs) return false
+      const hasFoiz = u.foiz !== null && u.foiz !== undefined && Number.isFinite(Number(u.foiz))
+      const f = hasFoiz ? Number(u.foiz) : Number(u.jamiSavollar) > 0 ? ((u.ball ?? 0) / Number(u.jamiSavollar)) * 100 : null
+      return f !== null && f >= 60
+    })
 
     let kutilayotganTop = []
     if (kutishdagilar.length > 0) {
@@ -544,6 +548,8 @@ export async function GET(request) {
           urinishRaqami: true,
           holat: true,
           ball: true,
+          jamiSavollar: true,
+          foiz: true,
           sarflanganSoniya: true,
           yakunlanganVaqt: true,
         },
@@ -555,30 +561,33 @@ export async function GET(request) {
         byTest.get(r.testId).push(r)
       }
 
-      kutilayotganTop = kutishdagilar.map((u) => {
-        const tartibli = reytingTartibla(byTest.get(u.testId) || [])
-        const idx = tartibli.findIndex((x) => x.userId === user.id)
-        const orin = idx >= 0 ? idx + 1 : null
-        const kutilayotganXp = idx >= 0 && idx < TOP5_MUKOFOTLAR.length ? TOP5_MUKOFOTLAR[idx] : 0
-        const kesimMs = new Date(u.yakunlanganVaqt).getTime() + YIGIRMA_TORT_SOAT_MS
-        const t = testById.get(u.testId)
-        return {
-          testId: u.testId,
-          urinishId: u.id,
-          nomi: t?.nomi || 'Test',
-          mavzuNomi: t?.mavzuNomi || '',
-          orin,
-          kutilayotganXp,
-          qolganSoniya: Math.max(0, Math.ceil((kesimMs - hozirMs) / 1000)),
-        }
-      })
+      kutilayotganTop = kutishdagilar
+        .map((u) => {
+          const tartibli = reytingTartibla(byTest.get(u.testId) || [])
+          const idx = tartibli.findIndex((x) => x.userId === user.id)
+          if (idx < 0) return null
+          const orin = idx + 1
+          const kutilayotganXp = idx < TOP5_MUKOFOTLAR.length ? TOP5_MUKOFOTLAR[idx] : 0
+          const kesimMs = new Date(u.yakunlanganVaqt).getTime() + YIGIRMA_TORT_SOAT_MS
+          const t = hisobTestById.get(u.testId)
+          return {
+            testId: u.testId,
+            urinishId: u.id,
+            nomi: t?.nomi || 'Test',
+            mavzuNomi: t?.mavzuNomi || '',
+            orin,
+            kutilayotganXp,
+            qolganSoniya: Math.max(0, Math.ceil((kesimMs - hozirMs) / 1000)),
+          }
+        })
+        .filter(Boolean)
     }
 
     const oxirgiTestlar = [...birinchiTugaganlar]
       .sort((a, b) => new Date(b.yakunlanganVaqt || 0) - new Date(a.yakunlanganVaqt || 0))
       .slice(0, 12)
       .map((u) => {
-        const t = testById.get(u.testId)
+        const t = hisobTestById.get(u.testId)
         const m = mukofotByTest.get(u.testId) || null
         return {
           testId: u.testId,
@@ -693,14 +702,29 @@ export async function GET(request) {
         )[0] || null
 
     const korinadiganKurslar = azolik.biriktirilganKurslar.filter((k) => k.manba !== 'kurs_azo')
+    const obunaliRuxsat = azolik.adminmi || korinadiganKurslar.length > 0
+    const pushKonfig = pushKonfigOl()
+    const pushObunaSoni = user._count?.ilovaPushObunalar || 0
+    const telegramUlangan = Boolean(user.telegramUlanish?.chatId)
+    const telegramXabarlar = Boolean(telegramUlangan && user.telegramUlanish?.xabarlar)
+    const pushFaol = Boolean(pushKonfig.sozlangan && pushObunaSoni > 0)
+    const tgKanalFaol = Boolean(telegramSozlanganmi() && telegramXabarlar)
 
     return NextResponse.json(
       {
         authenticated: true,
         kirishRuxsati: true,
-        obunaliRuxsat: azolik.adminmi || korinadiganKurslar.length > 0,
+        obunaliRuxsat,
+        bildirishnomaRuxsati: obunaliRuxsat,
+        bildirishnomaKanallari: {
+          pushFaol,
+          pushObunaSoni,
+          telegramUlangan,
+          telegramXabarlar,
+          sinovYuborishMumkin: Boolean(obunaliRuxsat && (pushFaol || tgKanalFaol)),
+        },
         adminmi: azolik.adminmi,
-        pushSozlangan: pushKonfigOl().sozlangan,
+        pushSozlangan: pushKonfig.sozlangan,
         user,
         sozlama,
         sinovHuquqi,

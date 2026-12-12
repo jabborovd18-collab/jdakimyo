@@ -96,7 +96,7 @@ export default function IlovaVideoPleyer({ video, username = '', userId = '', av
           ? { position: 'fixed', top: '50%', left: '50%', margin: 0, width: '100dvh', height: '100dvw', paddingLeft: 'env(safe-area-inset-bottom, 0px)', paddingRight: 'env(safe-area-inset-top, 0px)', transform: 'translate(-50%, -50%) rotate(90deg)', zIndex: 98 }
           : undefined
       }
-      className={
+      className={'jda-oq-qolsin ' + (
         v.cssKengEkran
           ? v.yotqizilganFallback
             ? 'bg-black flex flex-col overflow-hidden'
@@ -104,7 +104,7 @@ export default function IlovaVideoPleyer({ video, username = '', userId = '', av
           : v.kengEkran
             ? 'w-full h-full bg-black flex flex-col justify-center'
             : 'rounded-2xl overflow-hidden border border-[var(--ilova-border)] bg-black shadow-xl'
-      }
+      )}
     >
       <div
         onClick={v.sahnaBosildi}
@@ -188,7 +188,7 @@ export default function IlovaVideoPleyer({ video, username = '', userId = '', av
             {v.qulflanganRejim && (!v.driveFaolBoshlandi || v.driveNofaolToxtadi) && (
               <div
                 onClick={(e) => e.stopPropagation()}
-                className="absolute inset-0 z-25 flex flex-col items-center justify-center gap-3 bg-black/75 p-4 text-center"
+                className="absolute inset-0 z-25 flex flex-col items-center justify-center gap-3 jda-oq-qolsin bg-black/75 p-4 text-center"
               >
                 <p className="text-xs font-semibold text-slate-200 max-w-xs">
                   {v.driveNofaolToxtadi
@@ -222,7 +222,7 @@ export default function IlovaVideoPleyer({ video, username = '', userId = '', av
         {v.sakrashBelgi && (
           <div
             key={v.sakrashBelgi.id}
-            className={`pointer-events-none absolute top-1/2 -translate-y-1/2 z-30 rounded-full bg-black/85 border border-white/25 px-4 py-2 text-sm font-black text-white shadow-xl ${
+            className={`pointer-events-none absolute top-1/2 -translate-y-1/2 z-30 rounded-full jda-oq-qolsin bg-black/85 border border-white/25 px-4 py-2 text-sm font-black text-white shadow-xl ${
               v.sakrashBelgi.tomon === 'chap' ? 'left-8' : 'right-8'
             }`}
           >
@@ -231,7 +231,7 @@ export default function IlovaVideoPleyer({ video, username = '', userId = '', av
         )}
 
         {v.manba.manbaTuri === 'r2' && v.buferlanmoqda && (
-          <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-black/35">
+          <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center jda-oq-qolsin bg-black/35">
             <div className="h-11 w-11 rounded-full border-3 border-cyan-400 border-t-transparent animate-spin" />
           </div>
         )}
@@ -239,7 +239,7 @@ export default function IlovaVideoPleyer({ video, username = '', userId = '', av
         {v.manba.manbaTuri !== 'r2' && toliqRejim && (
           <div
             onClick={(e) => e.stopPropagation()}
-            className="absolute top-0 inset-x-0 z-30 flex items-center justify-between gap-2 bg-black/85 px-3 py-2"
+            className="absolute top-0 inset-x-0 z-30 flex items-center justify-between gap-2 jda-oq-qolsin bg-black/85 px-3 py-2"
           >
             <div className="min-w-0 flex items-center gap-2">
               <span className="truncate text-xs font-extrabold text-white">{video?.nomi || 'Dars videosi'}</span>
@@ -254,7 +254,7 @@ export default function IlovaVideoPleyer({ video, username = '', userId = '', av
                 <button
                   type="button"
                   onClick={v.yotqizishniAlmashtir}
-                  className="jda-bosish min-h-[44px] inline-flex items-center gap-1 rounded-lg bg-black/80 border border-white/20 px-3 py-1.5 text-xs font-bold text-cyan-200"
+                  className="jda-bosish min-h-[44px] inline-flex items-center gap-1 rounded-lg jda-oq-qolsin bg-black/80 border border-white/20 px-3 py-1.5 text-xs font-bold text-cyan-200"
                 >
                   <Ikon nom="ekranAylantir" olcham={14} />
                   <span>{v.yotqizilganFallback ? 'Tik' : '90°'}</span>
@@ -263,7 +263,7 @@ export default function IlovaVideoPleyer({ video, username = '', userId = '', av
               <button
                 type="button"
                 onClick={v.toliqEkrandanChiq}
-                className="jda-bosish min-h-[44px] inline-flex items-center gap-1 rounded-lg bg-black/80 border border-white/20 px-3 py-1.5 text-xs font-bold text-white"
+                className="jda-bosish min-h-[44px] inline-flex items-center gap-1 rounded-lg jda-oq-qolsin bg-black/80 border border-white/20 px-3 py-1.5 text-xs font-bold text-white"
               >
                 <Ikon nom="yopish" olcham={14} />
                 <span>Chiqish</span>
@@ -280,7 +280,7 @@ export default function IlovaVideoPleyer({ video, username = '', userId = '', av
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="flex items-center justify-between gap-2 px-3 pt-2.5 pb-6"
+              className={toliqRejim ? "flex items-center justify-between gap-2 px-3 pt-2.5 pb-6" : "hidden"}
               style={{ background: 'linear-gradient(to bottom, rgba(0,0,0,0.85), rgba(0,0,0,0.5) 55%, transparent)' }}
             >
               <div className="min-w-0 flex items-center gap-2">
@@ -304,7 +304,7 @@ export default function IlovaVideoPleyer({ video, username = '', userId = '', av
                     type="button"
                     onClick={v.yotqizishniAlmashtir}
                     aria-label="Ekran yo‘nalishini aylantirish"
-                    className="jda-bosish min-h-[44px] inline-flex items-center gap-1 rounded-lg bg-black/80 border border-white/20 px-3 py-1.5 text-xs font-bold text-cyan-200"
+                    className="jda-bosish min-h-[44px] inline-flex items-center gap-1 rounded-lg jda-oq-qolsin bg-black/80 border border-white/20 px-3 py-1.5 text-xs font-bold text-cyan-200"
                   >
                     <Ikon nom="ekranAylantir" olcham={14} />
                     <span>{v.yotqizilganFallback ? 'Tik' : '90°'}</span>
@@ -315,7 +315,7 @@ export default function IlovaVideoPleyer({ video, username = '', userId = '', av
                     type="button"
                     onClick={v.toliqEkrandanChiq}
                     aria-label="Katta ekrandan chiqish"
-                    className="jda-bosish flex h-11 w-11 items-center justify-center rounded-lg bg-black/80 border border-white/20 text-white"
+                    className="jda-bosish flex h-11 w-11 items-center justify-center rounded-lg jda-oq-qolsin bg-black/80 border border-white/20 text-white"
                   >
                     <Ikon nom="yopish" olcham={16} />
                   </button>
@@ -323,12 +323,12 @@ export default function IlovaVideoPleyer({ video, username = '', userId = '', av
               </div>
             </div>
 
-            <div onClick={(e) => e.stopPropagation()} className="flex items-center justify-center gap-6 sm:gap-9">
+            <div onClick={(e) => e.stopPropagation()} className="flex flex-1 items-center justify-center gap-6 sm:gap-9">
               <button
                 type="button"
                 onClick={() => v.vaqtniOzgartir(-10)}
                 aria-label="10 soniya orqaga"
-                className="jda-bosish flex h-12 w-12 flex-col items-center justify-center rounded-full bg-black/75 border border-white/25 text-white hover:bg-black/90"
+                className="jda-bosish flex h-12 w-12 flex-col items-center justify-center rounded-full jda-oq-qolsin bg-black/75 border border-white/25 text-white hover:bg-black/90"
               >
                 <span className="text-xs font-black leading-none">-10s</span>
               </button>
@@ -346,7 +346,7 @@ export default function IlovaVideoPleyer({ video, username = '', userId = '', av
                 type="button"
                 onClick={() => v.vaqtniOzgartir(10)}
                 aria-label="10 soniya oldinga"
-                className="jda-bosish flex h-12 w-12 flex-col items-center justify-center rounded-full bg-black/75 border border-white/25 text-white hover:bg-black/90"
+                className="jda-bosish flex h-12 w-12 flex-col items-center justify-center rounded-full jda-oq-qolsin bg-black/75 border border-white/25 text-white hover:bg-black/90"
               >
                 <span className="text-xs font-black leading-none">+10s</span>
               </button>
@@ -440,15 +440,16 @@ export default function IlovaVideoPleyer({ video, username = '', userId = '', av
       )}
 
       {!toliqRejim && (
-        <div className="flex flex-wrap items-center justify-between gap-2 bg-[var(--ilova-surface)] px-3 py-2 border-t border-[var(--ilova-border)] text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 bg-[#0b2023] px-3 py-2 border-t border-[var(--ilova-border)] text-xs">
           <div className="flex flex-wrap items-center gap-1.5">
             {v.manba.manbaTuri === 'r2' &&
               VIDEO_TEZLIKLAR.map((t) => (
                 <button
                   key={t}
                   type="button"
+                  aria-pressed={v.tezlik === t}
                   onClick={() => v.setTezlik(t)}
-                  className={`min-h-[44px] rounded-lg px-2.5 py-1 font-bold ${
+                  className={`min-h-[44px] min-w-[44px] rounded-lg px-2.5 py-1 font-bold ${
                     v.tezlik === t ? 'bg-cyan-500 text-slate-950' : 'bg-white/5 text-slate-300 hover:bg-white/10'
                   }`}
                 >
@@ -471,14 +472,16 @@ export default function IlovaVideoPleyer({ video, username = '', userId = '', av
             )}
           </div>
 
-          <button
-            type="button"
-            onClick={v.toliqEkranniAlmashtir}
-            className="jda-bosish min-h-[44px] inline-flex items-center gap-1.5 rounded-lg border border-cyan-400/35 bg-cyan-500/15 px-3 py-1 font-extrabold text-cyan-200 hover:bg-cyan-500/25"
-          >
-            <Ikon nom={v.mobilPortret ? 'ekranAylantir' : 'kengaytirish'} olcham={14} />
-            <span>{v.mobilPortret ? 'Yotqizib ko‘rish' : 'Katta ekran (F)'}</span>
-          </button>
+          {v.manba.manbaTuri !== 'r2' && (
+            <button
+              type="button"
+              onClick={v.toliqEkranniAlmashtir}
+              className="jda-bosish min-h-[44px] inline-flex items-center gap-1.5 rounded-lg border border-cyan-400/35 bg-cyan-500/15 px-3 py-1 font-extrabold text-cyan-200 hover:bg-cyan-500/25"
+            >
+              <Ikon nom={v.mobilPortret ? 'ekranAylantir' : 'kengaytirish'} olcham={14} />
+              <span>{v.mobilPortret ? 'Yotqizib ko‘rish' : 'Katta ekran (F)'}</span>
+            </button>
+          )}
         </div>
       )}
     </div>
