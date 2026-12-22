@@ -5,6 +5,7 @@ import shisha from './IlovaMasalaShishasi.module.css'
 import toast from 'react-hot-toast'
 import Ikon from '@/components/Ikon'
 import { ilovaFetch } from '@/lib/ilova-fetch'
+import { scrollQulfla } from '@/lib/scroll-qulf'
 
 /**
  * Ilova ichidagi himoyalangan PDF qo'llanma o'quvchisi (yuklab olishsiz canvas viewer).
@@ -13,6 +14,7 @@ import { ilovaFetch } from '@/lib/ilova-fetch'
 export default function IlovaQollanmaPleyer({
   qollanma,
   masalaOquvchisi = false,
+  onBet,
   pdfStreamUrl = null,
   faqatKorish = false,
   inline = false,
@@ -35,22 +37,24 @@ export default function IlovaQollanmaPleyer({
   }))
 
   const [zoom, setZoom] = useState(1)
+  const [pinchScale, setPinchScale] = useState(1)
   const pinchMasofaRef = useRef(null)
   const pinchBoshZoomRef = useRef(1)
+  const pinchYangiZoomRef = useRef(1)
   const scrollContainerRef = useRef(null)
   const canvasRef = useRef(null)
   const pdfDocRef = useRef(null)
   const renderTaskRef = useRef(null)
+  const renderSeqRef = useRef(0)
   const tugallandiRef = useRef(Boolean(qollanma?.oqish?.tugallandi))
   const oxirgiSyncMsRef = useRef(0)
 
   const minSoniya = Math.max(15, Number(qollanma?.minOqishSoniya) || 120)
 
-  // P-04: To'liq ekran PDF oynasida body scroll lock + Escape
+  // P-04: To'liq ekran PDF oynasida ref-counted body scroll lock + Escape
   useEffect(() => {
     if (inline || typeof document === 'undefined') return undefined
-    const oldOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
+    const qulfOch = scrollQulfla()
     const onKey = (e) => {
       if (e.key === 'Escape' && onYopish) {
         onYopish()
@@ -58,7 +62,7 @@ export default function IlovaQollanmaPleyer({
     }
     window.addEventListener('keydown', onKey)
     return () => {
-      document.body.style.overflow = oldOverflow
+      qulfOch()
       window.removeEventListener('keydown', onKey)
     }
   }, [inline, onYopish])
@@ -97,15 +101,21 @@ export default function IlovaQollanmaPleyer({
     const canvas = canvasRef.current
     if (!doc || !canvas) return
 
-    if (renderTaskRef.current) {
-      try {
-        renderTaskRef.current.cancel()
-      } catch {}
+    const seq = ++renderSeqRef.current
+    const oldingiTask = renderTaskRef.current
+    if (oldingiTask) {
       renderTaskRef.current = null
+      try {
+        oldingiTask.cancel()
+        await oldingiTask.promise.catch(() => {})
+      } catch {}
     }
+    if (seq !== renderSeqRef.current || pdfDocRef.current !== doc || !canvasRef.current) return
 
     const safePage = Math.max(1, Math.min(doc.numPages, betRaqam))
     const page = await doc.getPage(safePage)
+    if (seq !== renderSeqRef.current || pdfDocRef.current !== doc || !canvasRef.current) return
+
     const rawContainer =
       scrollContainerRef.current?.clientWidth ||
       canvas.parentElement?.parentElement?.clientWidth ||
@@ -113,14 +123,28 @@ export default function IlovaQollanmaPleyer({
     const containerWidth = Math.max(280, rawContainer - 16)
     const baseVp = page.getViewport({ scale: 1 })
     const scale = Math.min(3.5, (containerWidth / baseVp.width) * zoom)
-    const dpr = Math.min(2, window.devicePixelRatio || 1)
-    const viewport = page.getViewport({ scale: scale * dpr })
+    let dpr = Math.min(2, window.devicePixelRatio || 1)
+    let viewport = page.getViewport({ scale: scale * dpr })
+
+    // iOS Safari canvas xotira chegarasi (12MP / 4096px) dan oshmasin
+    const MAX_PIXELS = 12_000_000
+    const MAX_SIDE = 4096
+    const maxScaleFactor = Math.min(
+      1,
+      MAX_SIDE / Math.max(1, viewport.width, viewport.height),
+      Math.sqrt(MAX_PIXELS / Math.max(1, viewport.width * viewport.height)),
+    )
+    if (maxScaleFactor < 1) {
+      dpr = Math.max(0.5, dpr * maxScaleFactor)
+      viewport = page.getViewport({ scale: scale * dpr })
+    }
 
     const ctx = canvas.getContext('2d')
-    canvas.width = Math.floor(viewport.width)
-    canvas.height = Math.floor(viewport.height)
-    canvas.style.width = `${Math.floor(viewport.width / dpr)}px`
-    canvas.style.height = `${Math.floor(viewport.height / dpr)}px`
+    if (!ctx) return
+    canvas.width = Math.max(1, Math.floor(viewport.width))
+    canvas.height = Math.max(1, Math.floor(viewport.height))
+    canvas.style.width = `${Math.max(1, Math.floor(viewport.width / dpr))}px`
+    canvas.style.height = `${Math.max(1, Math.floor(viewport.height / dpr))}px`
 
     const task = page.render({ canvasContext: ctx, viewport })
     renderTaskRef.current = task
@@ -155,7 +179,10 @@ export default function IlovaQollanmaPleyer({
           disableStream: false,
         })
         const doc = await loadingTask.promise
-        if (bekor) return
+        if (bekor) {
+          doc.destroy?.().catch?.(() => {})
+          return
+        }
 
         pdfDocRef.current = doc
         setJamiBet(doc.numPages)
@@ -168,7 +195,11 @@ export default function IlovaQollanmaPleyer({
           const sabab =
             e?.name === 'AbortError'
               ? 'Internet juda sekin — PDF yuklash vaqti tugadi. Qayta urinib ko‘ring.'
-              : e?.message || 'Qo‘llanmani ochib bo‘lmadi'
+              : e?.status === 401 ? 'Hisobga qayta kirib, hujjatni oching.'
+                : e?.status === 403 ? 'Kursga kirish muddatini tekshiring yoki ustozga murojaat qiling.'
+                  : e?.status === 404 || e?.name === 'InvalidPDFException'
+                    ? 'Hujjat ochilmadi. Dars nomini ustozga yuboring.'
+                    : 'PDF yuklanmadi. Aloqani tekshirib, «Qayta yuklash»ni bosing.'
           setXato(sabab)
         }
       } finally {
@@ -180,22 +211,36 @@ export default function IlovaQollanmaPleyer({
 
     return () => {
       bekor = true
+      renderSeqRef.current += 1
+      if (renderTaskRef.current) {
+        try { renderTaskRef.current.cancel() } catch {}
+        renderTaskRef.current = null
+      }
       if (loadingTask) loadingTask.destroy().catch(() => {})
-      pdfDocRef.current = null
+      if (pdfDocRef.current) {
+        pdfDocRef.current.destroy?.().catch?.(() => {})
+        pdfDocRef.current = null
+      }
+      if (canvasRef.current) {
+        canvasRef.current.width = 0
+        canvasRef.current.height = 0
+      }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [qollanma?.id, pdfStreamUrl, qaytaUrindi])
 
   useEffect(() => {
-    if (pdfDocRef.current && !yuklanmoqda) {
-      betniChiz(joriyBet).catch(() => {})
-    }
+    let bekor = false
+    const chiz = () => betniChiz(joriyBet).catch(() => {
+      if (!bekor) setXato('Bu bet ko‘rinmadi. Aloqani tekshirib, «Qayta yuklash»ni bosing.')
+    })
+    if (pdfDocRef.current && !yuklanmoqda) chiz()
     let resizeTimer = null
     const qaytaChiz = () => {
       if (resizeTimer) clearTimeout(resizeTimer)
       resizeTimer = setTimeout(() => {
         if (pdfDocRef.current && !yuklanmoqda) {
-          betniChiz(joriyBet).catch(() => {})
+          chiz()
         }
       }, 200)
     }
@@ -219,6 +264,7 @@ export default function IlovaQollanmaPleyer({
     window.addEventListener('resize', qaytaChiz)
     window.addEventListener('keydown', klaviatura)
     return () => {
+      bekor = true
       if (resizeTimer) clearTimeout(resizeTimer)
       window.removeEventListener('resize', qaytaChiz)
       window.removeEventListener('keydown', klaviatura)
@@ -244,6 +290,7 @@ export default function IlovaQollanmaPleyer({
   const betAlmashtir = (delta) => {
     const yangi = Math.max(1, Math.min(jamiBet, joriyBet + delta))
     if (yangi === joriyBet) return
+    onBet?.(yangi)
     setJoriyBet(yangi)
     oxirgiSyncMsRef.current = Date.now()
     progressYubor(yangi, jamiBet)
@@ -298,7 +345,11 @@ export default function IlovaQollanmaPleyer({
           : 'jda-ekran-kirish fixed inset-0 z-[92] flex flex-col bg-[var(--ilova-bg)] text-slate-100 select-none'
       }
     >
-      {(!masalaOquvchisi || onYopish) && <div className="flex items-center justify-between gap-2 border-b border-[var(--ilova-border)] bg-[var(--ilova-surface)] px-3 py-2.5">
+      {(!masalaOquvchisi || onYopish) && (
+        <div
+          className="flex items-center justify-between gap-2 border-b border-[var(--ilova-border)] bg-[var(--ilova-surface)] px-3 py-2.5"
+          style={inline ? undefined : { paddingTop: 'max(10px, env(safe-area-inset-top))' }}
+        >
         <div className="min-w-0">
           <div className="text-xs font-extrabold text-white truncate">{masalaOquvchisi ? 'Masala varag‘i' : qollanma?.nomi || 'Masalalar to‘plami'}</div>
           <div className="text-xs text-cyan-300 font-semibold">
@@ -324,7 +375,7 @@ export default function IlovaQollanmaPleyer({
             </button>
           )}
         </div>
-      </div>}
+      </div>)}
 
       <div
         ref={scrollContainerRef}
@@ -335,6 +386,7 @@ export default function IlovaQollanmaPleyer({
             const dy = e.touches[0].clientY - e.touches[1].clientY
             pinchMasofaRef.current = Math.hypot(dx, dy)
             pinchBoshZoomRef.current = zoom
+            pinchYangiZoomRef.current = zoom
           }
         }}
         onTouchMove={(e) => {
@@ -343,11 +395,22 @@ export default function IlovaQollanmaPleyer({
             const dy = e.touches[0].clientY - e.touches[1].clientY
             const yangi = Math.hypot(dx, dy)
             const ratio = yangi / pinchMasofaRef.current
-            setZoom(Math.max(0.75, Math.min(2.5, Math.round(pinchBoshZoomRef.current * ratio * 10) / 10)))
+            const target = Math.max(0.75, Math.min(2.5, Math.round(pinchBoshZoomRef.current * ratio * 20) / 20))
+            pinchYangiZoomRef.current = target
+            setPinchScale(target / Math.max(0.25, pinchBoshZoomRef.current))
           }
         }}
         onTouchEnd={() => {
+          if (pinchMasofaRef.current) {
+            const yakuniy = pinchYangiZoomRef.current
+            pinchMasofaRef.current = null
+            setPinchScale(1)
+            setZoom(yakuniy)
+          }
+        }}
+        onTouchCancel={() => {
           pinchMasofaRef.current = null
+          setPinchScale(1)
         }}
         className="jda-scroll relative flex-1 overflow-auto flex items-start justify-center p-2 bg-[#040713]"
       >
@@ -363,13 +426,16 @@ export default function IlovaQollanmaPleyer({
             <button
               type="button"
               onClick={() => setQaytaUrindi((c) => c + 1)}
-              className="rounded-xl bg-white/15 px-3.5 py-1.5 text-xs font-bold text-white"
+              className="min-h-[44px] rounded-xl bg-white/15 px-3.5 py-1.5 text-xs font-bold text-white"
             >
               Qayta yuklash
             </button>
           </div>
         )}
-        <div className={yuklanmoqda || xato ? 'hidden' : 'relative inline-block rounded-lg overflow-hidden shadow-2xl'}>
+        <div
+          className={yuklanmoqda || xato ? 'hidden' : 'relative inline-block rounded-lg overflow-hidden shadow-2xl'}
+          style={pinchScale !== 1 ? { transform: `scale(${pinchScale})`, transformOrigin: 'top center' } : undefined}
+        >
           <canvas ref={canvasRef} className="block bg-white" />
           <div
             aria-hidden="true"

@@ -64,13 +64,15 @@ export function useIlovaVideoNazorat({
   const avtoTiklashUrindiRef = useRef(false)
   const panelTimerRef = useRef(null)
   const sakrashTimerRef = useRef(null)
-  const oxirgiTapRef = useRef({ vaqt: 0, tomon: null, timer: null })
+  const oxirgiTapRef = useRef({ vaqt: 0, tomon: null })
   const skrabQilinmoqdaRef = useRef(false)
   const manbaRef = useRef(null)
   const videoIdRef = useRef(video?.id || null)
   const jamiSoniyaRef = useRef(Number(video?.davomiylikSoniya || video?.korish?.jamiSoniya || 0))
   const oxirgiBeaconMsRef = useRef(0)
   const oxirgiFaollikMsRef = useRef(Date.now())
+  const havolaAbortRef = useRef(null)
+  const havolaReqIdRef = useRef(0)
 
   const majburiyRejim = Boolean(video?.majburiyKorish || video?.bolim === 'dars')
   const qulflanganRejim = majburiyRejim && !korish.tugallandi
@@ -171,6 +173,14 @@ export function useIlovaVideoNazorat({
   const havolaniOl = useCallback(
     async ({ saqlanganVaqt = null, userTasdiq = false } = {}) => {
       if (!video?.id) return
+      if (havolaAbortRef.current) {
+        try { havolaAbortRef.current.abort() } catch {}
+      }
+      const controller = new AbortController()
+      havolaAbortRef.current = controller
+      const reqId = ++havolaReqIdRef.current
+      const kutilganVideoId = video.id
+
       setYuklanmoqda(true)
       setXato('')
       oxirgiFaollikMsRef.current = Date.now()
@@ -182,8 +192,10 @@ export function useIlovaVideoNazorat({
           cache: 'no-store',
           timeoutMs: 14000,
           retry: 1,
+          signal: controller.signal,
         })
         const data = await res.json().catch(() => ({}))
+        if (reqId !== havolaReqIdRef.current || videoIdRef.current !== kutilganVideoId) return
         if (!res.ok || !data?.url) {
           setXato(data.error || 'Videoni ochib bo‘lmadi')
           return
@@ -205,16 +217,24 @@ export function useIlovaVideoNazorat({
           setDriveNofaolToxtadi(false)
         }
         panelniKorsatVaRejala(false)
-      } catch {
+      } catch (err) {
+        if (err?.name === 'AbortError' || reqId !== havolaReqIdRef.current) return
         setXato('Internet sekin yoki serverga ulanib bo‘lmadi')
       } finally {
-        setYuklanmoqda(false)
+        if (havolaAbortRef.current === controller) havolaAbortRef.current = null
+        if (reqId === havolaReqIdRef.current) setYuklanmoqda(false)
       }
     },
     [video?.id, panelniKorsatVaRejala],
   )
 
   useEffect(() => {
+    havolaReqIdRef.current += 1
+    if (havolaAbortRef.current) {
+      try { havolaAbortRef.current.abort() } catch {}
+      havolaAbortRef.current = null
+    }
+    setYuklanmoqda(false)
     setManba(null)
     setOynatilmoqda(false)
     setXato('')
@@ -289,7 +309,6 @@ export function useIlovaVideoNazorat({
       beaconFlush(false)
       if (panelTimerRef.current) clearTimeout(panelTimerRef.current)
       if (sakrashTimerRef.current) clearTimeout(sakrashTimerRef.current)
-      if (oxirgiTapRef.current?.timer) clearTimeout(oxirgiTapRef.current.timer)
       document.removeEventListener('visibilitychange', fonYokiYopilish)
       window.removeEventListener('pagehide', sahifaYopilmoqda)
     }
@@ -458,25 +477,22 @@ export function useIlovaVideoNazorat({
           ? (e.clientX - rect.left) / rect.width
           : 0.5
       const tomon = nisbat < 0.36 ? 'chap' : nisbat > 0.64 ? 'ong' : 'markaz'
+      if (tomon === 'markaz') {
+        oxirgiTapRef.current = { vaqt: 0, tomon: null }
+        ijroniAlmashtir()
+        return
+      }
       const hozir = Date.now()
       const eski = oxirgiTapRef.current
-      if (tomon !== 'markaz' && eski.tomon === tomon && hozir - eski.vaqt < 310) {
-        if (eski.timer) clearTimeout(eski.timer)
-        oxirgiTapRef.current = { vaqt: 0, tomon: null, timer: null }
+      if (eski.tomon === tomon && hozir - eski.vaqt < 310) {
+        oxirgiTapRef.current = { vaqt: 0, tomon: null }
         vaqtniOzgartir(tomon === 'chap' ? -10 : 10)
         return
       }
-      if (eski.timer) clearTimeout(eski.timer)
-      const timer = setTimeout(() => {
-        setPanelKorinmoqda((old) => {
-          const yangi = !old
-          if (yangi) panelniKorsatVaRejala(false)
-          return yangi
-        })
-      }, 220)
-      oxirgiTapRef.current = { vaqt: hozir, tomon, timer }
+      oxirgiTapRef.current = { vaqt: hozir, tomon }
+      panelniKorsatVaRejala(false)
     },
-    [manba?.manbaTuri, panelniKorsatVaRejala, vaqtniOzgartir],
+    [manba?.manbaTuri, ijroniAlmashtir, panelniKorsatVaRejala, vaqtniOzgartir, yotqizilganRef],
   )
 
   return {

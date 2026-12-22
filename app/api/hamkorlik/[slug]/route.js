@@ -4,6 +4,7 @@ import { getServerSession } from 'next-auth'
 import { authOptions } from '@/app/api/auth/[...nextauth]/route'
 import { prisma } from '@/lib/prisma'
 import { isAdminRole } from '@/lib/roles'
+import { reytingQatoriniTozala } from '@/lib/maxfiylik'
 import { normallashtirHamkorLogoUrl } from '@/lib/sertifikat-tahlil'
 import { MILLIY_SERTIFIKAT_1_SAVOLLAR, javobniTekshir } from '@/data/hamkorlik/milliy-sertifikat-1-savollar'
 import { MILLIY_SERTIFIKAT_2_SAVOLLAR } from '@/data/hamkorlik/milliy-sertifikat-2-savollar'
@@ -26,6 +27,7 @@ export async function GET(req, { params }) {
           where: {
             passed: true,
             user: {
+              isBanned: false,
               role: { notIn: ['admin', 'superadmin', 'moderator', 'ADMIN', 'SUPER_ADMIN', 'MODERATOR'] }
             }
           },
@@ -37,7 +39,7 @@ export async function GET(req, { params }) {
             timeSpentSec: true,
             completedAt: true,
             user: {
-              select: { userId: true, username: true, fullName: true, avatar: true }
+              select: { id: true, userId: true, username: true, fullName: true, avatar: true, privacySettings: true }
             }
           },
           orderBy: [{ score: 'desc' }, { timeSpentSec: 'asc' }],
@@ -76,6 +78,7 @@ export async function GET(req, { params }) {
               where: {
                 partnershipId: partnership.id,
                 user: {
+                  isBanned: false,
                   role: { notIn: ['admin', 'superadmin', 'moderator', 'ADMIN', 'SUPER_ADMIN', 'MODERATOR'] }
                 },
                 OR: [
@@ -115,11 +118,37 @@ export async function GET(req, { params }) {
       }
     }
 
-    // Leaderboard faqat natijalar e'lon qilinganda to'liq ko'rsatiladi
-    const leaderboard = partnership.isAnnounced ? (partnership.attempts || []) : []
+    // Leaderboard faqat natijalar e'lon qilinganda maxfiylik qoidasi bilan ko'rsatiladi
+    const viewerId = session?.user?.id || null
+    const leaderboard = partnership.isAnnounced
+      ? (partnership.attempts || []).map((a) => {
+          const menmi = Boolean(viewerId && a.user?.id === viewerId)
+          const toza = reytingQatoriniTozala(a.user, { menmi })
+          return {
+            id: a.id,
+            score: a.score,
+            percentage: a.percentage,
+            totalQuestions: a.totalQuestions,
+            timeSpentSec: a.timeSpentSec,
+            completedAt: a.completedAt,
+            user: {
+              userId: toza.profilId,
+              username: toza.profilOchiq ? (a.user?.username || null) : null,
+              fullName: toza.ism,
+              avatar: toza.avatar,
+              maxfiy: toza.maxfiy,
+              profilOchiq: toza.profilOchiq,
+            },
+          }
+        })
+      : []
 
     const now = new Date()
-    const ruxsatSavollar = isAdmin || (partnership.startsAt && now >= new Date(partnership.startsAt))
+    const ruxsatSavollar =
+      isAdmin ||
+      (Boolean(session?.user?.id && userAttempt?.startedAt) &&
+        partnership.startsAt &&
+        now >= new Date(partnership.startsAt))
 
     const savollarManbai = SERTIFIKAT_SAVOLLARI[slug]
 
@@ -231,9 +260,19 @@ export async function POST(req, { params }) {
         })
       }
 
+      const savollarManbaiStart = SERTIFIKAT_SAVOLLARI[slug]
       return NextResponse.json({
         success: true,
         startedAt: attempt.startedAt,
+        savollar: savollarManbaiStart
+          ? savollarManbaiStart.map((s) => ({
+              id: s.id,
+              turi: s.turi,
+              rasm: s.rasm,
+              options: s.options || null,
+              optionLabels: s.optionLabels || null,
+            }))
+          : [],
         message: 'Sinov rasman boshlandi'
       })
     }
@@ -254,10 +293,16 @@ export async function POST(req, { params }) {
     const rawTimeSpent = parseInt(body.timeSpentSec, 10) || 0
     const timeSpentSecClamped = Math.min(Math.max(1, rawTimeSpent), maxAllowedSec)
 
-    // SERVER TOMONIDA HAQIQIY SARFLANGAN VAQTNI ANIQ HISOBLASH
+    // SERVER TOMONIDA HAQIQIY SARFLANGAN VAQTNI ANIQ HISOBLASH VA VAQT CHEGARASINI MAJBURIY TEKSHIRISH
     let finalTimeSpentSec = timeSpentSecClamped
     if (existingAttempt?.startedAt) {
       const serverElapsed = Math.floor((now.getTime() - new Date(existingAttempt.startedAt).getTime()) / 1000)
+      if (serverElapsed > maxAllowedSec + 30) {
+        return NextResponse.json(
+          { error: 'Sinov uchun ajratilgan vaqt tugagan' },
+          { status: 400 }
+        )
+      }
       finalTimeSpentSec = Math.min(Math.max(1, serverElapsed), maxAllowedSec)
     }
 

@@ -1,5 +1,6 @@
 'use client'
 
+import MasalaTarixi from './MasalaTarixi'
 import { useEffect, useMemo, useState } from 'react'
 import { AdminBadge, AdminModal, AdminPanel } from '@/components/admin/AdminUI'
 
@@ -26,6 +27,8 @@ function vaqtFormat(iso) {
 }
 
 export default function AdminMasalaNavbatPaneli({
+  boshlangich = null,
+  sahifa = 1, setSahifa, yanaBor, navbatXato,
   navbatTopshiriqlar = [],
   kutilayotganSoni = 0,
   navbatFiltr = 'tekshirilmoqda',
@@ -38,6 +41,14 @@ export default function AdminMasalaNavbatPaneli({
   qoldaBaholaSaqla,
   amalIshlamoqda = false,
 }) {
+  const [tanlov, tanla] = useState(boshlangich)
+  const nishon = ochiqTopshiriq?.nishon
+  useEffect(() => {
+    if (!nishon) return
+    const frame = requestAnimationFrame(() => document.getElementById('masala-qator-' + nishon)?.scrollIntoView({ block: 'center' }))
+    return () => cancelAnimationFrame(frame)
+  }, [nishon])
+  const [faqatFarq, setFaqatFarq] = useState(false)
   const [aktivBetIdx, setAktivBetIdx] = useState(0)
   const [baholarMap, setBaholarMap] = useState({})
 
@@ -49,6 +60,7 @@ export default function AdminMasalaNavbatPaneli({
       setAktivBetIdx(0)
       return
     }
+    setFaqatFarq(Boolean(Object.keys(ochiqTopshiriq?.farqlar || {}).length && (!nishon || ochiqTopshiriq.farqlar[nishon])))
     const map = {}
     for (const n of ochiqTopshiriq?.natijalar || []) {
       map[n.raqam] = {
@@ -58,10 +70,15 @@ export default function AdminMasalaNavbatPaneli({
         oqilganKalit: n.oqilganKalit || '',
       }
     }
+    for (const [n, taklif] of Object.entries(ochiqTopshiriq?.taklif || {})) {
+      map[n] = {...map[n], ...taklif}
+    }
     setBaholarMap(map)
     setAktivBetIdx(0)
-  }, [modalId, ochiqTopshiriq?.updatedAt, ochiqTopshiriq?.natijalar])
+  }, [modalId, ochiqTopshiriq?.updatedAt, ochiqTopshiriq?.natijalar, ochiqTopshiriq?.taklif, ochiqTopshiriq?.farqlar, nishon])
 
+  const farqlar = ochiqTopshiriq?.farqlar || {}
+  const qolgan = Object.keys(farqlar).filter(n=>!baholarMap[n]?.korildi)
   const savolSatrlar = useMemo(() => {
     if (!ochiqTopshiriq?.toplam) return []
     const savollar = Array.isArray(ochiqTopshiriq.toplam.masalalar) ? ochiqTopshiriq.toplam.masalalar : []
@@ -107,6 +124,7 @@ export default function AdminMasalaNavbatPaneli({
       const next = { ...prev }
       for (const s of savolSatrlar) {
         const joriy = next[s.raqam] || { rang: 'yechilmagan', maydaXato: '', yechimKorildi: false }
+        if (farqlar[s.raqam]) continue
         if (faqatQizilmi && joriy.rang !== 'yechilmagan') continue
         next[s.raqam] = {
           ...joriy,
@@ -122,6 +140,7 @@ export default function AdminMasalaNavbatPaneli({
 
   return (
     <>
+      <MasalaTarixi tanlov={tanlov} tanla={tanla} och={topshiriqniOch} band={amalIshlamoqda} />
       <AdminPanel>
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
           <div>
@@ -167,7 +186,12 @@ export default function AdminMasalaNavbatPaneli({
           </div>
         </div>
 
-        {navbatTopshiriqlar.length === 0 ? (
+        {(yanaBor || sahifa > 1) && <nav aria-label="Daftar sahifalari" className="flex items-center justify-center gap-3 py-2 text-sm">
+          <button type="button" className="v3-tugma min-h-11 disabled:opacity-40" disabled={sahifa <= 1 || amalIshlamoqda} onClick={() => setSahifa(sahifa - 1)}>Oldingi</button>
+          <span>{sahifa}-sahifa</span>
+          <button type="button" className="v3-tugma min-h-11 disabled:opacity-40" disabled={!yanaBor || amalIshlamoqda} onClick={() => setSahifa(sahifa + 1)}>Keyingi</button>
+        </nav>}
+        {navbatXato ? <p role="alert">Daftarlarni olib bo‘lmadi. «Yangilash»ni bosing.</p> : navbatTopshiriqlar.length === 0 ? (
           <div className="rounded-xl border border-dashed border-[var(--v3-chiziq)] py-5 text-center text-xs text-[var(--v3-xira)]">
             {navbatFiltr === 'tekshirilmoqda'
               ? 'Hozircha navbatda kutib turgan o‘quvchi daftari yo‘q.'
@@ -193,6 +217,9 @@ export default function AdminMasalaNavbatPaneli({
                       {t.user?.username && (
                         <span className="text-xs text-[var(--v3-xira)]">@{t.user.username}</span>
                       )}
+                      {t.noaniqRaqamlar?.length > 0 && <AdminBadge tone="warning">Yozuvni tekshiring · {t.noaniqRaqamlar.join(', ')}</AdminBadge>}
+                      {t.qaytaKorish && <AdminBadge tone="warning">Kalit yangilangan · qayta tekshiring</AdminBadge>}
+                      {t.versiyasiz && <AdminBadge tone="neutral">Eski kalit · birlikni tekshiring</AdminBadge>}
                       <AdminBadge tone={navbatdami ? 'warning' : t.otdi ? 'success' : 'neutral'}>
                         {navbatdami ? 'Tekshirilmoqda' : t.otdi ? `O‘tdi (${t.yashilSoni} ✓)` : `Tekshirildi (${t.yashilSoni} ✓)`}
                       </AdminBadge>
@@ -211,6 +238,10 @@ export default function AdminMasalaNavbatPaneli({
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <button type="button" className="v3-tugma min-h-11 text-xs" onClick={() => {
+                      tanla({ id:t.userId, nom:talabaNom })
+                      document.getElementById('masala-tarixi')?.scrollIntoView({block:'start'})
+                    }}>Faoliyat tarixi</button>
                     <button
                       type="button"
                       disabled={amalIshlamoqda}
@@ -254,6 +285,7 @@ export default function AdminMasalaNavbatPaneli({
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
             {/* Chap: O'quvchi daftari rasmlari va AI qayta tekshiruv */}
             <div className="lg:col-span-5 space-y-3">
+              {ochiqTopshiriq.arxivQisqargan && <p role="status">Faqat oxirgi 20 ta surat saqlangan. Oldingi baholarni ham tekshiring.</p>}
               {ochiqTopshiriq.navbatSababi && (
                 <div className="rounded-xl border border-amber-400/40 bg-amber-500/10 p-2.5 text-xs text-amber-200 space-y-1">
                   <div className="font-bold">To‘xtab qolish sababi:</div>
@@ -272,7 +304,7 @@ export default function AdminMasalaNavbatPaneli({
                 </button>
                 <button
                   type="button"
-                  disabled={amalIshlamoqda}
+                  disabled={amalIshlamoqda || Object.keys(farqlar).length > 0}
                   onClick={() => qaytaTekshir(ochiqTopshiriq.id, 'anthropic')}
                   className="rounded-lg border border-[var(--v3-chiziq)] px-2.5 py-1.5 text-xs font-semibold text-[var(--v3-matn)] disabled:opacity-50"
                 >
@@ -280,7 +312,7 @@ export default function AdminMasalaNavbatPaneli({
                 </button>
                 <button
                   type="button"
-                  disabled={amalIshlamoqda}
+                  disabled={amalIshlamoqda || Object.keys(farqlar).length > 0}
                   onClick={() => qaytaTekshir(ochiqTopshiriq.id, 'gemini')}
                   className="rounded-lg border border-[var(--v3-chiziq)] px-2.5 py-1.5 text-xs font-semibold text-[var(--v3-matn)] disabled:opacity-50"
                 >
@@ -325,7 +357,7 @@ export default function AdminMasalaNavbatPaneli({
                   {joriyRasm && (
                     <div className="rounded-xl border border-[var(--v3-chiziq)] bg-black/40 p-1.5 max-h-[440px] overflow-auto">
                       <img
-                        src={joriyRasm}
+                        id="daftar-joriy-rasm" src={joriyRasm}
                         alt="O‘quvchi daftari"
                         className="w-full h-auto rounded-lg object-contain bg-white"
                       />
@@ -339,6 +371,7 @@ export default function AdminMasalaNavbatPaneli({
             <div className="lg:col-span-7 space-y-3">
               <div className="rounded-xl border border-[var(--v3-chiziq)] bg-[var(--v3-yuza)] p-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
                 <div className="flex flex-wrap items-center gap-2 font-bold">
+                  {qolgan.length ? <AdminBadge tone="warning">Ustoz ko‘rigi · {qolgan.length} ta masala</AdminBadge> : <>
                   <span className="text-emerald-300">✓ {jonliHisob.yashil}</span>
                   <span className="text-indigo-300">● {jonliHisob.binafsha}</span>
                   <span className="text-slate-200">~ {jonliHisob.kulrang}</span>
@@ -346,9 +379,18 @@ export default function AdminMasalaNavbatPaneli({
                   <span className="text-rose-300">— {jonliHisob.qizil}</span>
                   <AdminBadge tone={jonliHisob.otdi ? 'success' : 'warning'}>
                     {jonliHisob.otdi ? 'O‘TDI ✓' : 'O‘TISH MEZONIGA YETMADI'}
-                  </AdminBadge>
+                  </AdminBadge></>}
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">
+                  {qolgan.length > 0 && <button type="button" className="min-h-11 rounded-lg border border-cyan-400/40 px-3 font-bold"
+                    onClick={()=>document.getElementById('masala-qator-'+qolgan[0])?.scrollIntoView({block:'center'})}>
+                    Baholash · {qolgan[0]}-masala
+                  </button>}
+                  {Object.keys(farqlar).length > 0 && <button type="button" aria-pressed={faqatFarq}
+                    onClick={()=>setFaqatFarq(v=>!v)} className="min-h-11 rounded-lg border border-amber-400/40 px-3 text-xs font-bold">
+                    {faqatFarq ? 'Barchasini ko‘rish' : 'Faqat farqlar · '+Object.keys(farqlar).length}
+                  </button>}
+                  {!faqatFarq && <>
                   <button
                     type="button"
                     onClick={() => barchasiniBelgilash(true)}
@@ -363,11 +405,19 @@ export default function AdminMasalaNavbatPaneli({
                   >
                     Barchasi ✓ Yashil
                   </button>
+                  </>}
                 </div>
               </div>
 
+              {nishon && <p role="status" className="text-sm font-bold">
+                {nishon}-masala · {!savolSatrlar.some(s => s.raqam === nishon) ? 'Hozirgi to‘plamda bu raqam yo‘q.' :
+                  ochiqTopshiriq.natijaId && !ochiqTopshiriq.natijalar?.some(n => n.id === ochiqTopshiriq.natijaId)
+                    ? 'E’tirozdan keyin natija yangilangan. Hozirgi bahoni tekshiring.' : 'Joriy natija'}
+              </p>}
               <div className="max-h-[380px] overflow-y-auto space-y-1.5 pr-1">
-                {savolSatrlar.map((s) => {
+                {savolSatrlar.filter(s=>!faqatFarq || farqlar[s.raqam]).map((s) => {
+                  const bet = ochiqTopshiriq.oxirgiBetlar?.[s.raqam]
+                  const farq = farqlar[s.raqam]
                   const joriy = baholarMap[s.raqam] || {
                     rang: 'yechilmagan',
                     maydaXato: '',
@@ -377,15 +427,33 @@ export default function AdminMasalaNavbatPaneli({
                   return (
                     <div
                       key={s.raqam}
+                      id={'masala-qator-' + s.raqam}
+                      style={nishon === s.raqam ? { boxShadow: 'inset 0 0 0 2px var(--v3-urgu)' } : undefined}
                       className="rounded-xl border border-[var(--v3-chiziq)] bg-[var(--v3-yuza)] px-2.5 py-2 space-y-1.5"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="text-xs">
                           <strong className="text-[var(--v3-matn)]">#{s.raqam}</strong>
+                          {ochiqTopshiriq.noaniqRaqamlar?.includes(s.raqam) && <AdminBadge tone="warning">Yozuv noaniq</AdminBadge>}
+                          {Number.isInteger(bet) && bet > 0 && bet <= rasmlar.length && (
+                            <button type="button" className="ml-2 min-h-11 px-2 font-bold underline"
+                              onClick={() => {
+                                setAktivBetIdx(bet - 1)
+                                document.getElementById('daftar-joriy-rasm')?.scrollIntoView({block:'nearest'})
+                              }}>Oxirgi yuborish · {bet}-bet</button>
+                          )}
+                          {farq && (
+                            <div className="mt-2 grid min-w-0 gap-1 [overflow-wrap:anywhere] rounded-xl border border-amber-300/30 bg-amber-500/5 p-3 text-sm break-words">
+                              <strong>{joriy.korildi ? 'Baho tanlandi' : 'Suratni tekshirib, baho tanlang'}</strong>
+                              <div><b>Claude</b> · {farq.claude || 'O‘qilmadi'}</div>
+                              <div><b>Gemini</b> · {farq.gemini || 'O‘qilmadi'}</div>
+                              {farq.qayta && <div><b>Qayta o‘qish</b> · {farq.qayta}</div>}
+                            </div>
+                          )}
                           {s.togriKalit && (
                             <span className="ml-2 text-cyan-300">Kalit: {s.togriKalit}</span>
                           )}
-                          {joriy.oqilganKalit && (
+                          {!farq && joriy.oqilganKalit && (
                             <span className="ml-2 text-[var(--v3-xira)]">
                               (O‘qilgan: {joriy.oqilganKalit})
                             </span>
@@ -396,19 +464,21 @@ export default function AdminMasalaNavbatPaneli({
                         </div>
                         <div className="flex items-center gap-1">
                           {BESH_RANG.map((r) => {
-                            const tanlangan = joriy.rang === r.key
+                            const tanlangan = (!farq || joriy.korildi === true) && joriy.rang === r.key
                             return (
                               <button
                                 key={r.key}
                                 type="button"
                                 title={r.nom}
+                                aria-label={s.raqam+'-masala · '+r.nom}
+                                aria-pressed={tanlangan}
                                 onClick={() =>
                                   setBaholarMap((p) => ({
                                     ...p,
-                                    [s.raqam]: { ...joriy, rang: r.key },
+                                    [s.raqam]: { ...joriy, maydaXato: !joriy.korildi && !joriy.izohTahrir && joriy.rang !== r.key ? '' : joriy.maydaXato, rang: r.key, korildi:true },
                                   }))
                                 }
-                                className={`h-7 min-w-[30px] rounded-lg border px-1.5 text-xs font-extrabold transition ${
+                                className={`h-11 min-w-[44px] rounded-lg border px-1.5 text-xs font-extrabold transition ${
                                   tanlangan
                                     ? `${r.tugma} ring-2 ring-white/60`
                                     : 'border-[var(--v3-chiziq)] text-[var(--v3-xira)] hover:text-[var(--v3-matn)]'
@@ -421,11 +491,11 @@ export default function AdminMasalaNavbatPaneli({
                         </div>
                       </div>
                       <input
-                        value={joriy.maydaXato}
+                        value={joriy.maydaXato || ''}
                         onChange={(e) =>
                           setBaholarMap((p) => ({
                             ...p,
-                            [s.raqam]: { ...joriy, maydaXato: e.target.value },
+                            [s.raqam]: { ...joriy, izohTahrir:true, maydaXato: e.target.value },
                           }))
                         }
                         placeholder="O‘quvchi uchun qisqa izoh (ixtiyoriy)"
@@ -449,10 +519,11 @@ export default function AdminMasalaNavbatPaneli({
                 </button>
                 <button
                   type="button"
-                  disabled={amalIshlamoqda}
+                  disabled={amalIshlamoqda || qolgan.length > 0}
                   onClick={() => {
                     const baholar = savolSatrlar.map((s) => ({
                       raqam: s.raqam,
+                      korildi: Boolean(baholarMap[s.raqam]?.korildi),
                       rang: baholarMap[s.raqam]?.rang || 'yechilmagan',
                       maydaXato: baholarMap[s.raqam]?.maydaXato || null,
                     }))
@@ -460,7 +531,7 @@ export default function AdminMasalaNavbatPaneli({
                   }}
                   className="v3-tugma v3-tugma-asosiy text-xs py-2 px-4 disabled:opacity-50"
                 >
-                  {amalIshlamoqda ? 'Saqlanmoqda...' : 'Qo‘lda tasdiqlash va saqlash ✓'}
+                  {amalIshlamoqda ? 'Saqlanmoqda...' : qolgan.length ? 'Tekshirish qoldi · '+qolgan.length : 'Tasdiqlash va saqlash'}
                 </button>
               </div>
             </div>

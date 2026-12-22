@@ -70,7 +70,7 @@ export async function GET(request) {
                 }
               }
             },
-            orderBy: { totalPoints: 'desc' },
+            orderBy: [{ totalPoints: 'desc' }, { id: 'asc' }],
             skip: (page - 1) * limit,
             take: limit
           }),
@@ -103,7 +103,7 @@ export async function GET(request) {
                 }
               }
             },
-            orderBy: { currentStreak: 'desc' },
+            orderBy: [{ currentStreak: 'desc' }, { id: 'asc' }],
             skip: (page - 1) * limit,
             take: limit
           }),
@@ -126,7 +126,7 @@ export async function GET(request) {
         stars: true, weeklyStars: true, monthlyStars: true,
         _count: { select: { achievements: true } }
       },
-      orderBy: { [starsField]: 'desc' },
+      orderBy: [{ [starsField]: 'desc' }, { totalPoints: 'desc' }, { id: 'asc' }],
       skip: (page - 1) * limit,
       take: limit
     }),
@@ -159,9 +159,7 @@ export async function GET(request) {
                 }
               }
             },
-            orderBy: {
-              achievements: { _count: 'desc' }
-            },
+            orderBy: [{ achievements: { _count: 'desc' } }, { id: 'asc' }],
             skip: (page - 1) * limit,
             take: limit
           }),
@@ -190,9 +188,7 @@ export async function GET(request) {
                 }
               }
             },
-            orderBy: {
-              quizResults: { _count: 'desc' }
-            },
+            orderBy: [{ quizResults: { _count: 'desc' } }, { id: 'asc' }],
             skip: (page - 1) * limit,
             take: limit
           }),

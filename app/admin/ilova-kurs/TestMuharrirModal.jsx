@@ -44,6 +44,9 @@ export default function TestMuharrirModal({
     tahrirTest && (tahrirTest.qulfSavollar || (tahrirTest._count?.urinishlar || 0) > 0),
   )
 
+  const quizStandartId = kurslar.find((k) => k.slug === 'quiz-testlar' || k.turkumTuri === 'quiz')?.id || kurslar[0]?.id || ''
+  const [testTuri, setTestTuri] = useState(tahrirTest?.testTuri || 'kurs')
+  const [sinf, setSinf] = useState(tahrirTest?.sinf || 7)
   const [kursId, setKursId] = useState(tahrirTest?.kursId || kurslar[0]?.id || '')
   const [darsRaqam, setDarsRaqam] = useState(tahrirTest?.darsRaqam ?? 0)
   const [nomi, setNomi] = useState(tahrirTest?.nomi || '')
@@ -174,7 +177,9 @@ export default function TestMuharrirModal({
           turi: 'test_saqla',
           id: tahrirTest?.id || null,
           kursId,
-          darsRaqam: Number(darsRaqam) || 0,
+          testTuri,
+          sinf: testTuri === 'sinf' ? Number(sinf) || 7 : null,
+          darsRaqam: testTuri === 'kurs' ? Number(darsRaqam) || 0 : 0,
           nomi,
           mavzuNomi,
           tavsif,
@@ -185,7 +190,7 @@ export default function TestMuharrirModal({
           tugashVaqti: tugashVaqti || null,
           aralashtir,
           izohKorsat,
-          majburiyVideoId: majburiyVideoId || null,
+          majburiyVideoId: testTuri === 'kurs' ? majburiyVideoId || null : null,
           savollar,
         }),
       })
@@ -206,7 +211,7 @@ export default function TestMuharrirModal({
     <AdminModal
       open={open}
       onClose={onClose}
-      title={tahrirTest ? 'Testni tahrirlash' : 'Yangi mavzu testi (Deploysiz)'}
+      title={tahrirTest ? 'Testni tahrirlash' : 'Yangi mavzu testi'}
       subtitle="JSON yuklash yoki qo‘lda savol kiritish — formulalar $...$ bilan ishlaydi"
       ikon="quiz"
       maxWidth="max-w-3xl"
@@ -227,27 +232,83 @@ export default function TestMuharrirModal({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label className="block text-xs font-semibold text-[var(--v3-xira)] mb-1">Kurs / Guruh</label>
+            <label className="block text-xs font-semibold text-[var(--v3-xira)] mb-1">Test toifasi (Ruxsat turi)</label>
             <select
-              value={kursId}
-              disabled={qulflangan}
+              value={testTuri}
               onChange={(e) => {
-                const yangiKurs = e.target.value
-                setKursId(yangiKurs)
-                if (majburiyVideoId && !videolar.some((v) => v.id === majburiyVideoId && v.kursId === yangiKurs)) {
+                const yangiTur = e.target.value
+                setTestTuri(yangiTur)
+                if (yangiTur !== 'kurs') {
                   setMajburiyVideoId('')
+                  setDarsRaqam(0)
+                  if (!qulflangan && quizStandartId) setKursId(quizStandartId)
                 }
               }}
-              className="v3-kirish w-full text-sm disabled:opacity-60"
-              required
+              className="v3-kirish w-full text-sm"
             >
-              {kurslar.map((k) => (
-                <option key={k.id} value={k.id}>
-                  {k.nomi}
-                </option>
-              ))}
+              <option value="kurs">Kurs testi (Pullik kurs darsiga bog‘langan)</option>
+              <option value="sinf">Sinf testi (Bepul bosqichda ochiq)</option>
+              <option value="abituriyent">Abituriyent testi (Bepul bosqichda ochiq)</option>
             </select>
           </div>
+          {testTuri === 'sinf' ? (
+            <div>
+              <label className="block text-xs font-semibold text-[var(--v3-xira)] mb-1">Sinf raqami *</label>
+              <select
+                value={sinf}
+                onChange={(e) => setSinf(Number(e.target.value))}
+                className="v3-kirish w-full text-sm"
+                required
+              >
+                {[7, 8, 9, 10, 11, 5, 6].map((s) => (
+                  <option key={s} value={s}>
+                    {s}-sinf kimyo testi
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : (
+            <div>
+              <label className="block text-xs font-semibold text-[var(--v3-xira)] mb-1">Kurs / Guruh</label>
+              <select
+                value={kursId}
+                disabled={qulflangan}
+                onChange={(e) => {
+                  const yangiKurs = e.target.value
+                  setKursId(yangiKurs)
+                  if (majburiyVideoId && !videolar.some((v) => v.id === majburiyVideoId && v.kursId === yangiKurs)) {
+                    setMajburiyVideoId('')
+                  }
+                }}
+                className="v3-kirish w-full text-sm disabled:opacity-60"
+                required
+              >
+                {kurslar.map((k) => (
+                  <option key={k.id} value={k.id}>
+                    {k.nomi}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+          {testTuri === 'sinf' && (
+            <div>
+              <label className="block text-xs font-semibold text-[var(--v3-xira)] mb-1">Saqlash bo‘limi</label>
+              <select
+                value={kursId}
+                disabled={qulflangan}
+                onChange={(e) => setKursId(e.target.value)}
+                className="v3-kirish w-full text-sm disabled:opacity-60"
+                required
+              >
+                {kurslar.map((k) => (
+                  <option key={k.id} value={k.id}>
+                    {k.nomi}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
           <div>
             <label className="block text-xs font-semibold text-[var(--v3-xira)] mb-1">Mavzu nomi</label>
             <input
@@ -282,7 +343,7 @@ export default function TestMuharrirModal({
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[var(--v3-xira)] mb-1">Bankdan (soni)</label>
+              <label className="block text-xs font-semibold text-[var(--v3-xira)] mb-1">Bankdan olinadigan savollar</label>
               <input
                 type="number"
                 min={0}
@@ -296,9 +357,10 @@ export default function TestMuharrirModal({
                     setSavollar([])
                   }
                 }}
-                title="0 = yuqoridagi savollar, >0 = dars savollar bankidan tasodifiy"
+                title="0 bo‘lsa, qo‘lda kiritilgan savollar ishlatiladi"
                 className="v3-kirish w-full text-sm disabled:opacity-60"
               />
+              <p className="mt-1 text-xs text-[var(--v3-xira)]">{savolBankDanSoni > 0 ? 'Tanlangan dars bankida kamida ' + savolBankDanSoni + ' ta faol savol bo‘lishi kerak.' : 'Qo‘lda yoki JSON orqali kiritilgan savollar ishlatiladi.'}</p>
             </div>
             <div>
               <label className="block text-xs font-semibold text-[var(--v3-xira)] mb-1">Dars №</label>
@@ -367,25 +429,31 @@ export default function TestMuharrirModal({
           </label>
         </div>
 
-        <div>
-          <label className="block text-xs font-semibold text-[var(--v3-xira)] mb-1">
-            Majburiy video (ixtiyoriy — nazariy dars videolari dars raqami bo‘yicha avtomatik qulflaydi)
-          </label>
-          <select
-            value={majburiyVideoId}
-            onChange={(e) => setMajburiyVideoId(e.target.value)}
-            className="v3-kirish w-full text-sm"
-          >
-            <option value="">Avtomatik (shu darsning nazariy videosi bo‘lsa qulflaydi)</option>
-            {videolar
-              .filter((v) => v.kursId === kursId)
-              .map((v) => (
-                <option key={v.id} value={v.id}>
-                  {v.darsRaqam > 0 ? `${v.darsRaqam}-dars · ` : ''}{v.nomi} [{v.bolim}] ({v.holat})
-                </option>
-              ))}
-          </select>
-        </div>
+        {testTuri === 'kurs' ? (
+          <div>
+            <label className="block text-xs font-semibold text-[var(--v3-xira)] mb-1">
+              Majburiy video (ixtiyoriy — nazariy dars videolari dars raqami bo‘yicha avtomatik qulflaydi)
+            </label>
+            <select
+              value={majburiyVideoId}
+              onChange={(e) => setMajburiyVideoId(e.target.value)}
+              className="v3-kirish w-full text-sm"
+            >
+              <option value="">Avtomatik (shu darsning nazariy videosi bo‘lsa qulflaydi)</option>
+              {videolar
+                .filter((v) => v.kursId === kursId)
+                .map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {v.darsRaqam > 0 ? `${v.darsRaqam}-dars · ` : ''}{v.nomi} [{v.bolim}] ({v.holat})
+                  </option>
+                ))}
+            </select>
+          </div>
+        ) : (
+          <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-emerald-200">
+            Bepul {testTuri === 'sinf' ? `${sinf}-sinf` : 'abituriyent'} testi barcha ro‘yxatdan o‘tgan foydalanuvchilarga video va dars qulfisiz ochiladi hamda Duel va Reyting bo‘limlarida qatnashadi.
+          </div>
+        )}
 
         {!qulflangan && (
           <div className="flex items-center justify-between gap-2 border-t border-[var(--v3-chiziq)] pt-3">

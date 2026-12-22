@@ -1,6 +1,15 @@
 import { prisma } from '@/lib/prisma'
 import { KURS_SAVOL_SONI, kursIsminiTekshir, kursJavoblariniBahola, kursTestHolati, kursTestKodiniTekshir } from '@/lib/kimyo-kurs-test'
 import { kursUrinishiniOch, kursUrinishiniYarat } from '@/lib/kimyo-kurs-urinish'
+import { tezlikOshdimiDb } from '@/lib/tezlik-cheklov'
+
+function ipManzilOl(request) {
+  return (
+    request?.headers?.get?.('x-forwarded-for')?.split(',')[0]?.trim() ||
+    request?.headers?.get?.('x-real-ip')?.trim() ||
+    'noma_lum'
+  )
+}
 
 const xato = (error, status) => Response.json({ error }, { status })
 const testMaydonlari = { id: true, sarlavha: true, mavzular: true, ochiladi: true, yopiladi: true }
@@ -22,7 +31,13 @@ export async function GET() {
   return Response.json({ ochiq, keyingi })
 }
 
-async function boshlash(tana) {
+async function boshlash(tana, request) {
+  const ip = ipManzilOl(request)
+  const cheklov = await tezlikOshdimiDb(`kimyo0_boshlash:${ip}`, [
+    { soni: 12, oynaMs: 15 * 60 * 1000, xabar: 'Juda ko‘p urinish. 15 daqiqa kutib qayta urining.' },
+  ]).catch(() => null)
+  if (cheklov) return xato(cheklov, 429)
+
   const ism = kursIsminiTekshir(tana.ism)
   const kod = kursTestKodiniTekshir(tana.kod)
   if (!ism || !kod) return xato('Ismingiz va test kodini tekshiring.', 400)
@@ -67,13 +82,21 @@ async function topshirish(tana) {
       urinish = await tx.kimyoKursUrinish.findUniqueOrThrow({ where: kalit, select })
     }
     const baho = kursJavoblariniBahola(test.savollar, urinish.javoblar, urinish.savolTartibi)
-    return Response.json({ ...baho, ball: urinish.ball, topshirildi: urinish.topshirildi })
+    const haliOchiq = new Date() < new Date(test.yopiladi)
+    const xavfsizBaho = haliOchiq && Array.isArray(baho?.xatolar)
+      ? {
+          ...baho,
+          kalitYopiq: true,
+          xatolar: baho.xatolar.map(({ togri: _t, ...qolgan }) => qolgan),
+        }
+      : baho
+    return Response.json({ ...xavfsizBaho, ball: urinish.ball, topshirildi: urinish.topshirildi })
   })
 }
 
 export async function POST(request) {
   const tana = await request.json().catch(() => null)
-  if (tana?.amal === 'boshlash') return boshlash(tana)
+  if (tana?.amal === 'boshlash') return boshlash(tana, request)
   if (tana?.amal === 'topshirish') return topshirish(tana)
   return xato('Amal yaroqsiz.', 400)
 }

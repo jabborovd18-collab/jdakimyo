@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useMemo, useEffect, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import BoyitilganMatn from '@/components/BoyitilganMatn'
 import Ikon from '@/components/Ikon'
@@ -9,19 +9,38 @@ import { ilovaFetch } from '@/lib/ilova-fetch'
 /**
  * "Xatolar ustida ishlash" va "Saqlangan savollar" uchun tezkor mashq ekrani.
  */
-export default function IlovaMashqEkrani({ turi = 'xatolar', onOrqaga, onYangila }) {
+export default function IlovaMashqEkrani({ turi = 'xatolar', bepulTestlar, onOrqaga, onYangila }) {
   const [yuklanmoqda, setYuklanmoqda] = useState(true)
-  const [savollar, setSavollar] = useState([])
+  const [barchasi, setSavollar] = useState([])
+  const savollar = useMemo(() => {
+    if (!bepulTestlar) return barchasi
+    const ruxsat = new Set(bepulTestlar.map(t => t.id))
+    return barchasi.filter(s => ruxsat.has(s.testId))
+  }, [barchasi, bepulTestlar])
   const [qulflanganTestSoni, setQulflanganTestSoni] = useState(0)
   const [indeks, setIndeks] = useState(0)
   const [tanlangan, setTanlangan] = useState(null)
   const [togriSoni, setTogriSoni] = useState(0)
   const [yakunlanmoqda, setYakunlanmoqda] = useState(false)
-  const kutilayotganSorovRef = useRef(null)
+  const kutilayotganSorovlarRef = useRef(new Set())
+  const chiqilmoqdaRef = useRef(false)
+
+  useEffect(() => {
+    if (savollar.length > 0 && indeks >= savollar.length) {
+      setIndeks(savollar.length - 1)
+      setTanlangan(null)
+    }
+  }, [savollar.length, indeks])
 
   useEffect(() => {
     let bekor = false
-    ilovaFetch(`/api/ilova/kurs/mashq?turi=${encodeURIComponent(turi)}`, { cache: 'no-store', timeoutMs: 12000, retry: 1 })
+    const controller = new AbortController()
+    ilovaFetch(`/api/ilova/kurs/mashq?turi=${encodeURIComponent(turi)}`, {
+      cache: 'no-store',
+      timeoutMs: 12000,
+      retry: 1,
+      signal: controller.signal,
+    })
       .then((r) => r.json())
       .then((d) => {
         if (!bekor && d.success) {
@@ -29,12 +48,15 @@ export default function IlovaMashqEkrani({ turi = 'xatolar', onOrqaga, onYangila
           setQulflanganTestSoni(Number(d.qulflanganTestSoni) || 0)
         }
       })
-      .catch(() => toast.error('Savollarni yuklab bo‘lmadi'))
+      .catch((err) => {
+        if (!bekor && err?.name !== 'AbortError') toast.error('Savollarni yuklab bo‘lmadi')
+      })
       .finally(() => {
         if (!bekor) setYuklanmoqda(false)
       })
     return () => {
       bekor = true
+      controller.abort()
     }
   }, [turi])
 
@@ -49,21 +71,28 @@ export default function IlovaMashqEkrani({ turi = 'xatolar', onOrqaga, onYangila
     if (togri) {
       setTogriSoni((c) => c + 1)
       if (turi === 'xatolar') {
-        kutilayotganSorovRef.current = ilovaFetch('/api/ilova/kurs/mashq', {
+        const p = ilovaFetch('/api/ilova/kurs/mashq', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ amal: 'xato_hal', testId: s.testId, savolId: s.id }),
           timeoutMs: 10000,
-        }).catch(() => {})
+        })
+          .catch(() => {})
+          .finally(() => {
+            kutilayotganSorovlarRef.current.delete(p)
+          })
+        kutilayotganSorovlarRef.current.add(p)
       }
     }
   }
 
   const saqlashAlmashtir = async () => {
     if (!s) return
-    const yangi = !s.saqlangan
+    const eski = Boolean(s.saqlangan)
+    const yangi = !eski
+    const targetKey = `${s.testId}:${s.id}`
     setSavollar((prev) =>
-      prev.map((item, i) => (i === indeks ? { ...item, saqlangan: yangi } : item)),
+      prev.map((item) => (`${item.testId}:${item.id}` === targetKey ? { ...item, saqlangan: yangi } : item)),
     )
     try {
       const res = await ilovaFetch('/api/ilova/kurs/mashq', {
@@ -72,9 +101,21 @@ export default function IlovaMashqEkrani({ turi = 'xatolar', onOrqaga, onYangila
         body: JSON.stringify({ amal: 'belgila', testId: s.testId, savolId: s.id }),
         timeoutMs: 10000,
       })
-      const data = await res.json()
-      if (res.ok) toast.success(data.saqlangan ? 'Saqlanganlarga qo‘shildi' : 'Saqlangandan olindi')
-    } catch {}
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        setSavollar((prev) =>
+          prev.map((item) => (`${item.testId}:${item.id}` === targetKey ? { ...item, saqlangan: eski } : item)),
+        )
+        toast.error(data.error || 'Saqlab bo‘lmadi')
+        return
+      }
+      toast.success(data.saqlangan ? 'Saqlanganlarga qo‘shildi' : 'Saqlangandan olindi')
+    } catch {
+      setSavollar((prev) =>
+        prev.map((item) => (`${item.testId}:${item.id}` === targetKey ? { ...item, saqlangan: eski } : item)),
+      )
+      toast.error('Saqlab bo‘lmadi')
+    }
   }
 
   const keyingi = async () => {
@@ -85,8 +126,8 @@ export default function IlovaMashqEkrani({ turi = 'xatolar', onOrqaga, onYangila
     } else {
       setYakunlanmoqda(true)
       try {
-        if (kutilayotganSorovRef.current) {
-          await kutilayotganSorovRef.current
+        if (kutilayotganSorovlarRef.current.size > 0) {
+          await Promise.allSettled([...kutilayotganSorovlarRef.current])
         }
         toast.success(`Mashq tugadi! ${togriSoni}/${savollar.length} to‘g‘ri`)
         if (onYangila) await onYangila()
@@ -99,13 +140,22 @@ export default function IlovaMashqEkrani({ turi = 'xatolar', onOrqaga, onYangila
   }
 
   return (
-    <div className="mx-auto max-w-lg min-h-screen flex flex-col px-4 pt-4 pb-[max(16px,env(safe-area-inset-bottom))] space-y-4">
+    <div className="mx-auto max-w-lg min-h-screen flex flex-col px-4 pt-[max(16px,env(safe-area-inset-top))] pb-[max(16px,env(safe-area-inset-bottom))] space-y-4">
       <div className="flex items-center justify-between gap-2 pb-3 border-b border-white/10">
         <button
           type="button"
-          onClick={() => {
-            if (onYangila) onYangila()
-            onOrqaga()
+          onClick={async () => {
+            if (chiqilmoqdaRef.current) return
+            chiqilmoqdaRef.current = true
+            try {
+              if (kutilayotganSorovlarRef.current.size > 0) {
+                await Promise.allSettled([...kutilayotganSorovlarRef.current])
+              }
+              if (onYangila) onYangila()
+              onOrqaga()
+            } finally {
+              chiqilmoqdaRef.current = false
+            }
           }}
           className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl border border-[var(--ilova-border)] bg-white/5 px-3 py-2 text-xs font-bold text-white"
         >
@@ -144,13 +194,13 @@ export default function IlovaMashqEkrani({ turi = 'xatolar', onOrqaga, onYangila
           <div className="h-14 rounded-2xl bg-white/5" />
           <div className="h-14 rounded-2xl bg-white/5" />
         </div>
-      ) : savollar.length === 0 ? (
+      ) : savollar.length === 0 || !s ? (
         <div className="rounded-3xl border border-[var(--ilova-border)] bg-[var(--ilova-surface)] p-8 text-center space-y-3">
           <div className="text-base font-extrabold text-white">
             {turi === 'saqlangan' ? 'Saqlangan savollar yo‘q' : 'Xato savollar qolmadi!'}
           </div>
           <p className="text-xs text-slate-300 leading-relaxed">
-            {qulflanganTestSoni > 0
+            {!bepulTestlar && qulflanganTestSoni > 0
               ? `${qulflanganTestSoni} ta testning kaliti ketma-ket 3×80% ga yetkazilmaguncha yopiq turadi — avval testni topshirib kalitni oching.`
               : turi === 'saqlangan'
                 ? 'Test yechayotganda yoki tahlilda ☆ belgisini bossangiz, qiyin savollar shu yerga saqlanadi.'

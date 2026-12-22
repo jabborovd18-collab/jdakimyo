@@ -22,6 +22,7 @@ import {
 import { kalibrlaVaElonQil } from '@/lib/milliy-sertifikat-yakunlash'
 
 export const dynamic = 'force-dynamic'
+export const maxDuration = 60
 
 function sorovManbasi(request) {
   return {

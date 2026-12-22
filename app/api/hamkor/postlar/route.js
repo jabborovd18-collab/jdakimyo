@@ -11,6 +11,7 @@ import { prisma } from '@/lib/prisma'
 import { isPartnerRole } from '@/lib/roles'
 import { KanalXatosi, kanalimniOl, sorovdanKanalId } from '@/lib/kanal'
 import { xabarYuborKopga } from '@/lib/bildirishnoma'
+import { doskaBloklaJavob } from '@/lib/doska-himoya'
 
 /**
  * @param {Request} [request] Tanlangan kanalni aniqlash uchun. Berilmasa
@@ -23,6 +24,8 @@ async function kanalTekshir(request = null, body = null) {
   if (!session?.user) {
     return { xato: NextResponse.json({ error: 'Tizimga kirmagansiz' }, { status: 401 }) }
   }
+  const doskaXato = doskaBloklaJavob(session, 'Elektron doskada hamkor postlari yopiq')
+  if (doskaXato) return { xato: doskaXato }
   if (!isPartnerRole(session.user.role)) {
     return { xato: NextResponse.json({ error: 'Hamkor huquqi kerak' }, { status: 403 }) }
   }

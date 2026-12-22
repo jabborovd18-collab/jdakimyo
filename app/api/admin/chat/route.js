@@ -18,7 +18,7 @@ import { sanaVaqt } from '@/lib/sana'
 const MAX_KUN = 365
 
 export async function GET(request) {
-  const { isAdmin } = await checkAdminAuth('moderatsiya')
+  const { isAdmin, isSuperAdmin } = await checkAdminAuth('moderatsiya')
   if (!isAdmin) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
 
   try {
@@ -26,8 +26,20 @@ export async function GET(request) {
     const holat = searchParams.get('holat') || 'yangi'
     const suhbatId = searchParams.get('suhbat')
 
-    // Bitta shikoyat ochilganda yozishma ko'rsatiladi
+    // Bitta shikoyat ochilganda yozishma ko'rsatiladi — shikoyatsiz shaxsiy chatni o'qish taqiqlanadi
     if (suhbatId) {
+      if (!isSuperAdmin) {
+        const shikoyatBor = await prisma.chatReport.findFirst({
+          where: { conversationId: suhbatId },
+          select: { id: true },
+        })
+        if (!shikoyatBor) {
+          return NextResponse.json(
+            { error: 'Faqat shikoyat tushgan suhbatni ko‘rish mumkin' },
+            { status: 403 }
+          )
+        }
+      }
       const xabarlar = await prisma.message.findMany({
         where: { conversationId: suhbatId },
         orderBy: { createdAt: 'asc' },
@@ -91,7 +103,7 @@ export async function GET(request) {
 }
 
 export async function POST(request) {
-  const { isAdmin, user: admin } = await checkAdminAuth('moderatsiya')
+  const { isAdmin, isSuperAdmin, user: admin } = await checkAdminAuth('moderatsiya')
   if (!isAdmin) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
 
   try {
@@ -129,9 +141,15 @@ export async function POST(request) {
 
     const nishon = await prisma.user.findUnique({
       where: { id: userId },
-      select: { id: true, username: true, chatWarnings: true },
+      select: { id: true, username: true, role: true, chatWarnings: true },
     })
     if (!nishon) return NextResponse.json({ error: 'Foydalanuvchi topilmadi' }, { status: 404 })
+    if (!isSuperAdmin && ['admin', 'superadmin'].includes(nishon.role)) {
+      return NextResponse.json(
+        { error: 'Admin yoki superadminga chat chorasi qo‘llash mumkin emas' },
+        { status: 403 }
+      )
+    }
 
     // ─── Ogohlantirish ───
     //

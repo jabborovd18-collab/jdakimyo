@@ -2528,8 +2528,13 @@ html[data-fon] body {
 }
 
 /* Inline KaTeX formulalar oddiy matndan katta bo'lib ajralib qolmasligi uchun */
-.ms-akademik .katex {
-  font-size: 1.04em;
+.ms-akademik .katex,
+.boyitilgan-matn .katex {
+  font-size: 1.03em;
+  line-height: 1.2;
+}
+.boyitilgan-matn .katex-html {
+  white-space: nowrap;
 }
 .ms-akademik .katex-display {
   margin: 0.5rem 0;

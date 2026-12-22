@@ -1,11 +1,17 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import dynamic from 'next/dynamic'
 import Ikon from '@/components/Ikon'
 import KimyoIkon from '@/components/ilova/KimyoIkonlar'
-import IlovaAudioBolimi from './IlovaAudioBolimi'
-import IlovaDarsYolagi from './IlovaDarsYolagi'
 import { IlovaMasalaBolimRoyxati, IlovaQuizBolimRoyxati } from './IlovaKursBolimRoyxat'
+
+function BolimYuklanmoqda() {
+  return <div role="status" className="p-6 text-center text-sm text-[var(--ilova-muted)]">Yuklanmoqda…</div>
+}
+
+import { AudioKitobJoy } from './IlovaAudioMarkaz'
+const IlovaDarsYolagi = dynamic(() => import('./IlovaDarsYolagi'), { ssr: false, loading: BolimYuklanmoqda })
 
 const TURKUM_META = {
   nazariy: { rang: 'border-cyan-400/35 bg-[var(--ilova-surface)]', badge: 'text-cyan-300' },
@@ -63,7 +69,6 @@ export default function IlovaKursDaraxtBolimi({
   tema = 'dark',
   darsZanjirlari = {},
   qollanmalar = [],
-  audiolar = [],
   testlar = [],
   masalaToplamlar = [],
   sinovHuquqi = null,
@@ -72,7 +77,6 @@ export default function IlovaKursDaraxtBolimi({
   onQollanmaOch,
   onTestOch,
   onMasalaOch,
-  onHolatYangilandi,
   onIchkiBolimOzgardi,
   registerBackInterceptor,
 }) {
@@ -169,13 +173,7 @@ export default function IlovaKursDaraxtBolimi({
               <div className="text-xs text-purple-300">Audio darsliklar</div>
             </div>
           </div>
-          <IlovaAudioBolimi
-            kurs={faolKurs}
-            audiolar={audiolar.filter((a) => a.kursId === faolKurs.id)}
-            sinovHuquqi={sinovHuquqi}
-            onTolovOch={onTolovOch}
-            onHolatYangilandi={onHolatYangilandi}
-          />
+          <AudioKitobJoy kurs={faolKurs} />
         </div>
       )
     }
@@ -248,8 +246,8 @@ export default function IlovaKursDaraxtBolimi({
                   const st = holatYorligi(tugun)
                   const organikaMi = tugun.slug === 'organik-kimyo-0-dan'
                   const rasmManba = organikaMi
-                    ? '/ilova/kurs/rasmlar/organika-benzol.png'
-                    : '/ilova/kurs/rasmlar/molekula-emerald.png'
+                    ? '/ilova/kurs/rasmlar/organika-benzol.webp'
+                    : '/ilova/kurs/rasmlar/molekula-emerald.webp'
                   const pastkiIzoh =
                     tugun.bolalar?.length > 0
                       ? `${tugun.bolalar.length} ta chorak · Nazariya, masala, test`

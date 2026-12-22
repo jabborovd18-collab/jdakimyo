@@ -3,6 +3,7 @@
 // 118 elementli haqiqiy Mendeleyev jadvali, Mr hisoblagich, Eruvchanlik jadvali va CSP-xavfsiz Ilmiy kalkulyator.
 import { useEffect, useMemo, useState } from 'react'
 import Ikon from '@/components/Ikon'
+import { scrollQulfla } from '@/lib/scroll-qulf'
 import {
   BARCHA_ELEMENTLAR,
   ERUVCHANLIK_ANIONLAR,
@@ -40,14 +41,13 @@ export default function IlovaKimyoVositalariModal({ ochiq, onYop, boshlangichTab
 
   useEffect(() => {
     if (!ochiq) return
-    const eskiOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
+    const qulfOch = scrollQulfla()
     const onKey = (e) => {
       if (e.key === 'Escape') onYop?.()
     }
     window.addEventListener('keydown', onKey)
     return () => {
-      document.body.style.overflow = eskiOverflow
+      qulfOch()
       window.removeEventListener('keydown', onKey)
     }
   }, [ochiq, onYop])

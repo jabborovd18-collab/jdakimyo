@@ -13,6 +13,7 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { vaqtBoyichaTeng } from '@/lib/xavfsiz'
+import { labniOl, taqiqKuchdami } from '@/lib/laboratoriya'
 import {
   ilmiyNarxOraligi,
   quizNarxi,
@@ -55,7 +56,15 @@ async function foydalanuvchiniTop(chatId) {
     where: { chatId: String(chatId) },
     select: {
       userId: true,
-      user: { select: { coins: true, isBanned: true, emailVerified: true } },
+      user: {
+        select: {
+          coins: true,
+          isBanned: true,
+          emailVerified: true,
+          spendBlockedUntil: true,
+          spendBlockedReason: true,
+        },
+      },
     },
   })
   return ulangan
@@ -99,20 +108,46 @@ export async function POST(request) {
 
   // ── Yechish ──
   if (tana.amal === 'yech') {
+    const taqiq = taqiqKuchdami(ulangan.user)
+    if (taqiq) {
+      return NextResponse.json(
+        { ok: false, sabab: 'xarid-taqiqlangan', gacha: taqiq.gacha },
+        { status: 403 },
+      )
+    }
     if (narx <= 0) {
       return NextResponse.json({ ok: false, sabab: 'miqdor yo\'q' }, { status: 400 })
     }
 
-    // ATOMAR YECHISH. Avval o'qib, keyin yozish xavfli: odam ikkita
-    // qurilmadan bir vaqtda tasdiqlasa, ikkalasi ham "yetadi" deb
-    // ko'rib, balans manfiyga tushardi. `updateMany` sharti bazaning
-    // o'zida tekshiriladi va faqat bittasi o'tadi.
-    const natija = await prisma.user.updateMany({
-      where: { id: ulangan.userId, coins: { gte: narx } },
-      data: { coins: { decrement: narx } },
+    // ATOMAR YECHISH + LEDGER JURNALI bitta tranzaksiyada:
+    // ikki parallel qurilma balansni manfiyga tushira olmaydi va har bir sarf LabTransaction da saqlanadi.
+    const txNatija = await prisma.$transaction(async (tx) => {
+      const natija = await tx.user.updateMany({
+        where: { id: ulangan.userId, coins: { gte: narx } },
+        data: { coins: { decrement: narx } },
+      })
+      if (natija.count === 0) return { ok: false }
+
+      const lab = await labniOl(ulangan.userId, tx)
+      await tx.labTransaction.create({
+        data: {
+          labId: lab.id,
+          turi: 'xarid',
+          valyuta: 'coins',
+          miqdor: -narx,
+          izoh: tana.xizmat === 'taqdimot'
+            ? `Telegram bot taqdimot (${tana.slaydlar} slayd)`
+            : `Telegram bot quiz (${tana.savollar} savol)`,
+        },
+      })
+      const yangi = await tx.user.findUnique({
+        where: { id: ulangan.userId },
+        select: { coins: true },
+      })
+      return { ok: true, coins: yangi?.coins ?? 0 }
     })
 
-    if (natija.count === 0) {
+    if (!txNatija.ok) {
       return NextResponse.json({
         ok: false,
         sabab: 'yetarli-emas',
@@ -122,12 +157,7 @@ export async function POST(request) {
       })
     }
 
-    const yangi = await prisma.user.findUnique({
-      where: { id: ulangan.userId },
-      select: { coins: true },
-    })
-
-    return NextResponse.json({ ok: true, coins: yangi?.coins ?? 0, narx })
+    return NextResponse.json({ ok: true, coins: txNatija.coins, narx })
   }
 
   return NextResponse.json({ ok: false, xato: 'noma\'lum amal' }, { status: 400 })

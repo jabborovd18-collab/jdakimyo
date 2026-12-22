@@ -10,6 +10,29 @@ import { checkAdminAuth } from '@/lib/admin-auth'
 import { xabarYubor } from '@/lib/bildirishnoma'
 import { SERTIFIKAT_TURLARI, qurAdminSertifikatFiltr } from '@/lib/sertifikat-tahlil'
 import { foydalanuvchilargaSertifikatPdfYubor } from '@/lib/telegram-sertifikat'
+import { xavfsizTashqiHttpsTekshir } from '@/lib/xavfsiz'
+
+async function muhrUrlXavfsizmi(rawUrl) {
+  const s = String(rawUrl || '').trim()
+  if (!s) return false
+  if (s.startsWith('/') && !s.startsWith('//') && !s.includes('..')) return true
+  const tek = await xavfsizTashqiHttpsTekshir(s)
+  return Boolean(tek.ok)
+}
+
+async function muhrlarniTozala(rawSeals) {
+  if (!Array.isArray(rawSeals)) return []
+  const toza = []
+  for (const s of rawSeals) {
+    if (!s || typeof s.url !== 'string' || !s.url.trim()) continue
+    const url = s.url.trim()
+    if (!(await muhrUrlXavfsizmi(url))) {
+      throw new Error('Pechat manzili xavfsizlik tekshiruvidan o‘tmadi (faqat tasdiqlangan HTTPS yoki lokal rasm)')
+    }
+    toza.push({ url, label: (s.label || '').trim() })
+  }
+  return toza
+}
 
 const RUXSAT_ETILGAN_TURLAR = new Set(Object.values(SERTIFIKAT_TURLARI))
 
@@ -136,12 +159,13 @@ export async function POST(request) {
       return NextResponse.json({ error: 'Foydalanuvchi topilmadi' }, { status: 404 })
     }
 
-    // Pechatlar: [{url, label}] — noto'g'ri shakl kelsa e'tiborsiz qoldiriladi
-    const seals = Array.isArray(data.seals)
-      ? data.seals
-          .filter((s) => s && typeof s.url === 'string' && s.url.trim())
-          .map((s) => ({ url: s.url.trim(), label: (s.label || '').trim() }))
-      : []
+    // Pechatlar: [{url, label}] — faqat tasdiqlangan HTTPS yoki lokal yo'llar (SSRF himoyasi)
+    let seals = []
+    try {
+      seals = await muhrlarniTozala(data.seals)
+    } catch (sealErr) {
+      return NextResponse.json({ error: sealErr.message }, { status: 400 })
+    }
 
     const turi =
       typeof data.turi === 'string' && RUXSAT_ETILGAN_TURLAR.has(data.turi.trim())
@@ -307,9 +331,12 @@ export async function PUT(request) {
     if (data.percentile !== undefined) yangilanish.percentile = raqamYoNull(data.percentile)
     if (data.seals !== undefined) {
       if (Array.isArray(data.seals)) {
-        const seals = data.seals
-          .filter((s) => s && typeof s.url === 'string' && s.url.trim())
-          .map((s) => ({ url: s.url.trim(), label: (s.label || '').trim() }))
+        let seals = []
+        try {
+          seals = await muhrlarniTozala(data.seals)
+        } catch (sealErr) {
+          return NextResponse.json({ error: sealErr.message }, { status: 400 })
+        }
         if (seals.length > 0) {
           yangilanish.seals = seals
         } else if (Array.isArray(mavjud.seals) || mavjud.seals === null) {
@@ -317,7 +344,16 @@ export async function PUT(request) {
           yangilanish.seals = null
         }
       } else if (data.seals && typeof data.seals === 'object') {
-        yangilanish.seals = data.seals
+        const obj = { ...data.seals }
+        for (const k of ['url', 'logoUrl', 'sealUrl', 'muhrUrl']) {
+          if (typeof obj[k] === 'string' && obj[k].trim() && !(await muhrUrlXavfsizmi(obj[k]))) {
+            return NextResponse.json(
+              { error: 'Pechat manzili xavfsizlik tekshiruvidan o‘tmadi' },
+              { status: 400 }
+            )
+          }
+        }
+        yangilanish.seals = obj
       } else if (data.seals === null) {
         yangilanish.seals = null
       }

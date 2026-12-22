@@ -197,9 +197,17 @@ function LoginForm() {
         </div>
 
         <div>
-          <label htmlFor="login-password" className="v3-yorliq">
-            Parol
-          </label>
+          <div className="flex items-center justify-between gap-2 mb-1">
+            <label htmlFor="login-password" className="v3-yorliq mb-0">
+              Parol
+            </label>
+            <Link
+              href="/parol-tiklash"
+              className="text-[11px] font-semibold text-[var(--v3-urgu)] hover:underline"
+            >
+              Parolni unutdingizmi?
+            </Link>
+          </div>
           <div className="relative">
             <input
               ref={passwordRef}

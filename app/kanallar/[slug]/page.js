@@ -5,6 +5,7 @@ import { useParams } from 'next/navigation'
 import Link from 'next/link'
 import toast from 'react-hot-toast'
 import { qachon } from '@/lib/sana'
+import { xavfsizHref } from '@/lib/xavfsiz-havola'
 
 /** YouTube havolasidan ko'mish uchun id */
 function youtubeId(url) {
@@ -214,8 +215,8 @@ export default function KanalSahifasi() {
                         className="w-full h-full"
                       />
                     </div>
-                  ) : v.thumbnail ? (
-                    <img src={v.thumbnail} alt="" className="w-full aspect-video object-cover" />
+                  ) : xavfsizHref(v.thumbnail) ? (
+                    <img src={xavfsizHref(v.thumbnail)} alt="" className="w-full aspect-video object-cover" />
                   ) : null}
 
                   <div className="p-4">
@@ -223,9 +224,9 @@ export default function KanalSahifasi() {
                     {v.tavsif && (
                       <p className="text-[12px] text-purple-300/85 mt-1 leading-relaxed">{v.tavsif}</p>
                     )}
-                    {!yt && (
+                    {!yt && xavfsizHref(v.videoUrl) && (
                       <a
-                        href={v.videoUrl}
+                        href={xavfsizHref(v.videoUrl)}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="inline-block mt-3 px-4 py-2 rounded-lg bg-purple-800/60 border border-purple-600/50 text-xs font-semibold"

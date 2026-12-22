@@ -62,13 +62,15 @@ export function useIlovaVideoDrive({
       }
     }, 1000)
 
+    const tugallandiHolatRef = tugallandiRef
+    const soniyaHolatRef = driveSoniyaRef
     return () => {
       clearInterval(timer)
       window.removeEventListener('pointerdown', faollikYangila)
       window.removeEventListener('keydown', faollikYangila)
       window.removeEventListener('blur', faollikYangila)
-      if (!tugallandiRef.current && driveSoniyaRef.current > 0) {
-        progressYubor({ joriySoniya: driveSoniyaRef.current, jamiSoniya: maqsadJami, tugadi: false })
+      if (!tugallandiHolatRef.current && soniyaHolatRef.current > 0) {
+        progressYubor({ joriySoniya: soniyaHolatRef.current, jamiSoniya: maqsadJami, tugadi: false })
       }
     }
   }, [

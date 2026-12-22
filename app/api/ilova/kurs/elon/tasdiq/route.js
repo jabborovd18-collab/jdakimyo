@@ -4,6 +4,7 @@ import { NextResponse } from 'next/server'
 import { ilovaSessiyaOl } from '@/lib/ilova-sessiya'
 import { prisma } from '@/lib/prisma'
 import { ILOVA_ROBOTS_SARLAVHA } from '@/lib/ilova-kurs'
+import { BEPUL_YOPILGAN_XABARLAR, ilovaFaqatBepulBosqichmi } from '@/lib/ilova-bepul'
 import { kursAzolikHolati } from '@/lib/ilova-kurs-reyting'
 
 export async function POST(request) {
@@ -26,13 +27,18 @@ export async function POST(request) {
       return NextResponse.json({ error: "E'lon ID kerak" }, { status: 400, headers: ILOVA_ROBOTS_SARLAVHA })
     }
 
+    const bepulBosqich = ilovaFaqatBepulBosqichmi()
     const [azolik, elon] = await Promise.all([
-      kursAzolikHolati(dbUser.id, dbUser.role || session.user.role),
+      bepulBosqich ? Promise.resolve(null) : kursAzolikHolati(dbUser.id, dbUser.role || session.user.role),
       prisma.kursElon.findUnique({ where: { id: String(elonId) }, select: { id: true, kursId: true, faol: true } }),
     ])
 
     if (!elon || !elon.faol) {
       return NextResponse.json({ error: "E'lon topilmadi" }, { status: 404, headers: ILOVA_ROBOTS_SARLAVHA })
+    }
+
+    if (elon.kursId && ilovaFaqatBepulBosqichmi()) {
+      return NextResponse.json({ error: BEPUL_YOPILGAN_XABARLAR.kurs }, { status: 403, headers: ILOVA_ROBOTS_SARLAVHA })
     }
 
     if (
@@ -43,11 +49,15 @@ export async function POST(request) {
       return NextResponse.json({ error: 'Bu e’lon boshqa kurs uchun' }, { status: 403, headers: ILOVA_ROBOTS_SARLAVHA })
     }
 
-    await prisma.kursElonTasdiq.upsert({
-      where: { elonId_userId: { elonId: elon.id, userId: session.user.id } },
-      create: { elonId: elon.id, userId: session.user.id },
-      update: {},
-    })
+    try {
+      await prisma.kursElonTasdiq.upsert({
+        where: { elonId_userId: { elonId: elon.id, userId: session.user.id } },
+        create: { elonId: elon.id, userId: session.user.id },
+        update: {},
+      })
+    } catch (err) {
+      if (err?.code !== 'P2002') throw err
+    }
 
     return NextResponse.json({ success: true }, { headers: ILOVA_ROBOTS_SARLAVHA })
   } catch (e) {

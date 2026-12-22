@@ -4,6 +4,7 @@ import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import Ikon from '@/components/Ikon'
 import KimyoIkon from '@/components/ilova/KimyoIkonlar'
+import { scrollQulfla } from '@/lib/scroll-qulf'
 
 export default function IlovaDarsSheet({
   tema = 'dark',
@@ -17,14 +18,13 @@ export default function IlovaDarsSheet({
 }) {
   useEffect(() => {
     if (!tanlangan || typeof document === 'undefined') return undefined
-    const oldOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
+    const qulfOch = scrollQulfla()
     const onKey = (e) => {
       if (e.key === 'Escape') onYopish?.()
     }
     window.addEventListener('keydown', onKey)
     return () => {
-      document.body.style.overflow = oldOverflow
+      qulfOch()
       window.removeEventListener('keydown', onKey)
     }
   }, [tanlangan, onYopish])

@@ -209,4 +209,65 @@ describe('Batch 1B — Kimyo baholash va formula formatlash (Red -> Green)', () 
     assert.equal(kalitSolishtir('1 атм', { togriKalit: '1 atm' }).mos, true)
     assert.equal(kalitSolishtir('100 па', { togriKalit: '100 Pa' }).mos, true)
   })
+
+  test('V6-Formula-Audit: ekvivalent tenglamalar, koeffitsiyentli reaksiyalar, zanjirlar, en-dash organik, gomologik, kompleks, elektron konfig va gidratlar', () => {
+    // 1. Ekvivalent va foizli matematik formulalar ma'nosi buzilmaydi
+    assert.equal(kimyoMatnniLatexga('E(asos) = Mr / n(OH)'), '$E(\\text{asos}) = \\frac{Mr}{n(\\ce{OH})}$')
+    assert.equal(kimyoMatnniLatexga('E(oksid) = Mr / (V · n)'), '$E(\\text{oksid}) = \\frac{Mr}{V  \\cdot  n}$')
+    assert.equal(kimyoMatnniLatexga('E(oksid) = (V · n) / Mr'), '$E(\\text{oksid}) = \\frac{V  \\cdot  n}{Mr}$')
+    assert.equal(kimyoMatnniLatexga('m(A) / E(B) = m(B) / E(A)'), '$\\frac{m(A)}{E(B)} = \\frac{m(B)}{E(A)}$')
+    const cFoiz = kimyoMatnniLatexga('C% = [A / (A + B)] · 100%')
+    assert.ok(cFoiz.startsWith('$') && cFoiz.endsWith('$') && cFoiz.includes('\\frac{A}{A + B}') && cFoiz.includes('100\\%'), cFoiz)
+
+    // 2. Koeffitsiyentli parchalanish reaksiyalari va ko'p bosqichli zanjirlar
+    assert.equal(kimyoMatnniLatexga('2KClO3 = 2KCl + 3O2'), '$\\ce{2KClO3 = 2KCl + 3O2}$')
+    assert.equal(kimyoMatnniLatexga('2HgO = 2Hg + O2'), '$\\ce{2HgO = 2Hg + O2}$')
+    assert.equal(kimyoMatnniLatexga('Zn + 2NaOH = Na2ZnO2 + H2↑'), '$\\ce{Zn + 2NaOH = Na2ZnO2 + H2 ^}$')
+    assert.equal(
+      kimyoMatnniLatexga('P → P2O5 → H3PO4 → Na3PO4 → Ca3(PO4)2'),
+      '$\\ce{P -> P2O5 -> H3PO4 -> Na3PO4 -> Ca3(PO4)2}$',
+    )
+
+    // 3. En-dash organik, gomologik qator va polimerlar
+    assert.equal(kimyoMatnniLatexga('CH2=CH–CH3'), '$\\ce{CH2=CH-CH3}$')
+    assert.equal(kimyoMatnniLatexga('C6H5–CH=CH2'), '$\\ce{C6H5-CH=CH2}$')
+    assert.equal(kimyoMatnniLatexga('CnH2n+2'), '$\\text{C}_{n}\\text{H}_{2n+2}$')
+    assert.equal(kimyoMatnniLatexga('(C6H10O5)n'), '$\\ce{(C6H10O5)_n}$')
+    assert.equal(kimyoMatnniLatexga('M(OH)n'), '$\\ce{M(OH)_n}$')
+
+    // 4. Kompleks tuzlar, elektron konfiguratsiya, gibridlanish, gidratlar, gaz/cho'kma, qo'shimchalar
+    assert.equal(kimyoMatnniLatexga('K3[Fe(CN)6] va K4[Fe(CN)6]'), '$\\ce{K3[Fe(CN)6]}$ va $\\ce{K4[Fe(CN)6]}$')
+    assert.equal(kimyoMatnniLatexga('[Ag(NH3)2]OH'), '$\\ce{[Ag(NH3)2]OH}$')
+    assert.equal(kimyoMatnniLatexga('1s2 2s2 2p6 3s2 3p2'), '$1s^{2}\\,2s^{2}\\,2p^{6}\\,3s^{2}\\,3p^{2}$')
+    assert.equal(kimyoMatnniLatexga('3d5 4s1'), '$3d^{5}\\,4s^{1}$')
+    assert.equal(kimyoMatnniLatexga('sp2 va sp3'), '$sp^{2}$ va $sp^{3}$')
+    assert.equal(kimyoMatnniLatexga('CaHPO4 · 2H2O'), '$\\ce{CaHPO4·2H2O}$')
+    assert.equal(kimyoMatnniLatexga('K2SO4·Al2(SO4)3'), '$\\ce{K2SO4·Al2(SO4)3}$')
+    assert.equal(kimyoMatnniLatexga('Cl2↑ va H2SiO3↓'), '$\\ce{Cl2 ^}$ va $\\ce{H2SiO3 v}$')
+    assert.equal(kimyoMatnniLatexga('500 g KNO3ning eritmasi'), '500 g $\\ce{KNO3}$ning eritmasi')
+
+    // 5. 35 670 Neon DB qayta audit topilmalari (darajali tenglama, Unicode zaryadli reaksiya, allotropiya, mol^-1, D_H2, [Ne] 3s¹, Hδ⁺, ₈O, CH₄)
+    assert.equal(kimyoMatnniLatexga('N = n^2'), '$N = n^{2}$')
+    assert.equal(kimyoMatnniLatexga('N = 2n^2'), '$N = 2n^{2}$')
+    assert.equal(kimyoMatnniLatexga('N = 2·n²'), '$N = 2 \\cdot n^{2}$')
+    assert.equal(
+      kimyoMatnniLatexga('Na → Na⁺, Mg → Mg²⁺, Cl → Cl⁻, O → O²⁻'),
+      '$\\ce{Na -> Na^{+}}$, $\\ce{Mg -> Mg^{2+}}$, $\\ce{Cl -> Cl^{-}}$, $\\ce{O -> O^{2-}}$',
+    )
+    assert.equal(
+      kimyoMatnniLatexga('3O2 = 2O3 − 289 kJ'),
+      '$\\ce{3O2 = 2O3}$ − 289 kJ',
+    )
+    assert.equal(kimyoMatnniLatexga('6,02 · 10^23 mol^-1'), '$6{,}02 \\cdot 10^{23}\\,\\text{mol}^{-1}$')
+    assert.equal(kimyoMatnniLatexga('1,66·10^-27 kg'), '$1{,}66 \\cdot 10^{-27}$ kg')
+    assert.equal(kimyoMatnniLatexga('zichligi (D_H2) nechaga teng?'), 'zichligi ($D_{\\ce{H2}}$) nechaga teng?')
+    assert.equal(kimyoMatnniLatexga('[Ne] 3s¹'), '$[\\text{Ne}]\\,3s^{1}$')
+    assert.equal(kimyoMatnniLatexga('[Ne] 3s² 3p⁵'), '$[\\text{Ne}]\\,3s^{2}\\,3p^{5}$')
+    assert.equal(kimyoMatnniLatexga('1s² 2s² 2p⁶'), '$1s^{2}\\,2s^{2}\\,2p^{6}$')
+    assert.equal(kimyoMatnniLatexga('2p³ holatida'), '$2p^{3}$ holatida')
+    assert.equal(kimyoMatnniLatexga('[He], [Ne] va [Ar]'), '[He], [Ne] va [Ar]')
+    assert.equal(kimyoMatnniLatexga('(Hδ⁺, Clδ⁻)'), '($\\ce{H^{\\delta+}}$, $\\ce{Cl^{\\delta-}}$)')
+    assert.equal(kimyoMatnniLatexga('(₈O) va (₁₇Cl)'), '($\\ce{_{8}O}$) va ($\\ce{_{17}Cl}$)')
+    assert.equal(kimyoMatnniLatexga('CH₄, CO₂ va H₂SO₄'), '$\\ce{CH4}$, $\\ce{CO2}$ va $\\ce{H2SO4}$')
+  })
 })

@@ -51,7 +51,7 @@
 .bosh p { margin-top: 8px; color: var(--ilova-muted); font-size: .83rem; line-height: 1.45; }
 .kolba {
   position: absolute; inset: -10px -7px -4px 65%; pointer-events: none;
-  background: url('/ilova/kurs/rasmlar/hero-kolba.png') center / contain no-repeat;
+  background: url('/ilova/kurs/rasmlar/hero-kolba.webp') center / contain no-repeat;
   transform: rotate(8deg); filter: drop-shadow(0 8px 9px #00ac8975);
 }
 .bosh::before {
@@ -131,7 +131,7 @@
   background: var(--pane);
   border: 1px solid var(--rim);
 }
-.natijalar[open] > * + * { margin-top: 12px; }
+.natijalar[open] > * + :not(dialog) { margin-top: 12px; }
 .natijalar[open] > summary { background: transparent; border-color: transparent; }
 
 .daftar[data-ixcham="true"] .bosh { min-height: 0; padding-right: 0; }
@@ -147,6 +147,33 @@
   box-shadow: inset 0 1px var(--shine);
 }
 .tanlash[data-birinchi="false"] > svg { padding: 0; background: none; }
+.qadam {
+  border-left: 3px solid var(--ilova-accent);
+  background: color-mix(in srgb, var(--ilova-accent) 9%, transparent);
+  padding: 10px 12px;
+  border-radius: 3px 14px 14px 3px;
+  font-size: .82rem;
+  line-height: 1.45;
+  color: var(--ilova-text);
+}
+.qadam strong { display: block; margin-bottom: 3px; }
+.ogoh {
+  display: grid;
+  grid-template-columns: auto minmax(0,1fr);
+  align-items: start;
+  gap: 10px;
+  border: 1px solid #fbbf2460;
+  border-radius: 15px;
+  padding: 12px;
+  background: linear-gradient(120deg,#fbbf241f,#e89c130b);
+  color: #ffe5a6;
+  font-size: .84rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+:global([data-tema="light"]) .ogoh { color: #753f06; background: #fffae5; border-color: #dfb95c; }
+.tekshir { min-height: 46px; border-radius: 14px; border: 1px solid var(--ilova-border); color: var(--ilova-accent); font-size: .9rem; font-weight: 750; }
+.daftar button:disabled { opacity: .52; }
 .yuborish { display: contents; }
 .betlar {
   grid-row: 2;
@@ -167,6 +194,7 @@
 .bet img { width: 100%; height: 94px; object-fit: contain; background: #fff; }
 .bet span { display: block; padding: 5px; }
 .bet button { position: absolute; top: 0; right: 0; }
+.bet button.burish { position: static; width: 100%; min-height: 44px; font-weight: 700; border-top: 1px solid var(--ilova-border); color: var(--ilova-text); }
 .bet button svg {
   box-sizing: content-box;
   padding: 6px;
@@ -175,3 +203,40 @@
   color: white !important;
 }
 .yuborish > button { min-height: 51px; font-size: .95rem; border-radius: 17px; }
+
+.boshqar { display:grid; grid-template-columns:46px 1fr 46px; gap:8px; margin:8px 0 12px }
+.boshqar button,.xarita button,.mashq {
+  min-height:44px; min-width:44px; border-radius:14px; font-weight:700; font-size:13px;
+  border:1px solid var(--ilova-border); background-image:linear-gradient(145deg,rgba(138,255,228,.11),transparent);
+  box-shadow:inset 0 1px rgba(255,255,255,.13); color:var(--ilova-text)
+}
+.boshqar button { font-size:19px }
+.boshqar strong,.boshqar small { display:block; font-size:13px }
+.boshqar small { font-size:12px; color:var(--ilova-muted) }
+.boshqar button:disabled,.xarita button:disabled { opacity:.48 }
+.xarita {
+  margin:auto; padding:16px; width:min(420px,calc(100vw - 24px)); max-height:88dvh; overflow:auto; overscroll-behavior:contain;
+  background:radial-gradient(ellipse at top right,rgba(15,203,162,.19),transparent 66%),var(--ilova-bg);
+  color:var(--ilova-text); border:1px solid var(--ilova-border); border-radius:26px;
+  box-shadow:inset 0 1px rgba(255,255,255,.25),0 22px 80px #00181566
+}
+.xarita::backdrop { background:#001312ac; backdrop-filter:blur(5px) }
+.xarita button[aria-pressed=true] { background:var(--ilova-accent); color:var(--ilova-bg) }
+.xarita button[aria-current=true] { outline:2px solid var(--ilova-text); outline-offset:1px }
+.xarita button[class*="emerald"] { background-color:#10b98140;border-color:#10b981aa }
+.xarita button[class*="violet"],.xarita button[class*="indigo"] { background-color:#a78bfa40;border-color:#a78bfaaa }
+.xarita button[class*="amber"],.xarita button[class*="yellow"] { background-color:#fbbf2440;border-color:#fbbf24aa }
+.xarita button[class*="rose"],.xarita button[class*="red"] { background-color:#fb718540;border-color:#fb7185aa }
+.xarita button[class*="slate"] { background-color:#94a3b840;border-color:#94a3b8aa }
+.xarita details,.izoh { font-size:13px; line-height:1.55; margin-bottom:8px }
+.xarita summary,.izoh summary { min-height:44px; padding:11px 0; cursor:pointer; font-weight:700; color:var(--ilova-accent) }
+.izoh { border-top:1px solid var(--ilova-border) }
+.mashq { width:100% }
+
+.ulush { appearance:none; display:block; width:100%; height:6px; margin:0 0 12px; border:none; background:var(--ilova-border); border-radius:10px; overflow:hidden }
+.ulush::-webkit-progress-bar { background:transparent }
+.ulush::-webkit-progress-value { background:linear-gradient(90deg,#0bb685,#43e2d9);border-radius:10px }
+.ulush::-moz-progress-bar { background:var(--ilova-accent) }
+.izoh .mashq { margin-top:10px }
+
+.panel .baho { color: var(--ilova-text) !important; }

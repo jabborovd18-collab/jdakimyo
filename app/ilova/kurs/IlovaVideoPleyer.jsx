@@ -108,7 +108,8 @@ export default function IlovaVideoPleyer({ video, username = '', userId = '', av
     >
       <div
         onClick={v.sahnaBosildi}
-        onMouseMove={() => {
+        onPointerMove={(e) => {
+          if (e.pointerType !== 'mouse') return
           if (v.manba.manbaTuri === 'r2') v.panelniKorsatVaRejala(false)
         }}
         className={
@@ -323,7 +324,10 @@ export default function IlovaVideoPleyer({ video, username = '', userId = '', av
               </div>
             </div>
 
-            <div onClick={(e) => e.stopPropagation()} className="flex flex-1 items-center justify-center gap-6 sm:gap-9">
+            <div
+              onClick={(e) => { if (e.target.closest('button')) e.stopPropagation() }}
+              className="absolute inset-x-0 top-1/2 flex -translate-y-1/2 items-center justify-center gap-6 sm:gap-9"
+            >
               <button
                 type="button"
                 onClick={() => v.vaqtniOzgartir(-10)}
@@ -337,7 +341,7 @@ export default function IlovaVideoPleyer({ video, username = '', userId = '', av
                 type="button"
                 onClick={v.ijroniAlmashtir}
                 aria-label={v.pauzada ? 'Ijroni boshlash' : 'Pauza'}
-                className="jda-bosish flex h-14 w-14 sm:h-16 sm:w-16 items-center justify-center rounded-full bg-cyan-500 text-slate-950 hover:bg-cyan-400"
+                className="jda-bosish flex h-14 w-14 sm:h-16 sm:w-16 items-center justify-center rounded-full border border-emerald-100/80 bg-emerald-300/95 text-slate-950 shadow-[0_4px_24px_#00181199,inset_0_2px_5px_#ffffffaa] hover:bg-emerald-200"
               >
                 <Ikon nom={v.pauzada ? 'play' : 'pauza'} olcham={26} />
               </button>
@@ -352,6 +356,13 @@ export default function IlovaVideoPleyer({ video, username = '', userId = '', av
               </button>
             </div>
 
+          </div>
+        )}
+      </div>
+      {v.manba.manbaTuri === 'r2' && (
+        <div className={toliqRejim
+          ? 'absolute inset-x-0 bottom-0 z-30 transition-opacity ' + (v.panelKorinmoqda || v.pauzada ? 'opacity-100' : 'opacity-0 pointer-events-none')
+          : 'relative bg-[#071d24]'}>
             <IlovaVideoVaqtSatri
               ref={vaqtSatriRef}
               boshlangichVaqt={video?.korish?.maxSoniya || 0}
@@ -384,9 +395,8 @@ export default function IlovaVideoPleyer({ video, username = '', userId = '', av
               onToliqEkranAlmashtir={v.toliqEkranniAlmashtir}
               onPanelKorsat={v.panelniKorsatVaRejala}
             />
-          </div>
-        )}
-      </div>
+        </div>
+      )}
 
       {v.xato && (
         <div className="flex items-center justify-between gap-2 bg-rose-500/15 border-t border-rose-400/30 px-3 py-2 text-xs text-rose-200">
@@ -439,24 +449,9 @@ export default function IlovaVideoPleyer({ video, username = '', userId = '', av
         </div>
       )}
 
-      {!toliqRejim && (
+      {!toliqRejim && (v.majburiyRejim || v.manba.manbaTuri !== 'r2') && (
         <div className="flex flex-wrap items-center justify-between gap-2 bg-[#0b2023] px-3 py-2 border-t border-[var(--ilova-border)] text-xs">
           <div className="flex flex-wrap items-center gap-1.5">
-            {v.manba.manbaTuri === 'r2' &&
-              VIDEO_TEZLIKLAR.map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  aria-pressed={v.tezlik === t}
-                  onClick={() => v.setTezlik(t)}
-                  className={`min-h-[44px] min-w-[44px] rounded-lg px-2.5 py-1 font-bold ${
-                    v.tezlik === t ? 'bg-cyan-500 text-slate-950' : 'bg-white/5 text-slate-300 hover:bg-white/10'
-                  }`}
-                >
-                  {t}x
-                </button>
-              ))}
-
             {v.majburiyRejim && (
               <span
                 className={`ml-1 rounded-full px-2.5 py-0.5 text-xs font-bold ${

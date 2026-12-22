@@ -3,22 +3,44 @@
 import shisha from './IlovaMasalaShishasi.module.css'
 import Ikon from '@/components/Ikon'
 import KimyoIkon from '@/components/ilova/KimyoIkonlar'
-import { MAX_RASM_SONI } from './masalaRasmSiqish'
+import { MAX_RASM_SONI, MAX_UMUMIY_YUKLASH_BAYT } from './masalaRasmSiqish'
 
 export function IlovaMasalaRasmYuklash({
   topshiriq,
   tekshirilmoqda,
   siqilmoqda,
+  jami,
   xabar,
   faylInputRef,
   faylTanlash,
   yuklashXato,
+  kutish,
+  internet,
+  aloqa,
+  yangilanmoqda,
+  holatniTekshir,
+  noaniq,
   ogohlantirishlar,
   fayllar,
+  betniBur,
   faylniOlibTashla,
   rasmlarniTekshirtir,
 }) {
-  const navbatdami = Boolean(tekshirilmoqda || topshiriq?.holat === 'tekshirilmoqda')
+  if (topshiriq?.kalitEskirgan) return (
+    <section className={shisha.daftar} aria-label="Yechimni yuborish">
+      <h3 className="font-bold">Javoblar yangilandi</h3>
+      <p role="status" className="my-2 text-sm">Ustozdan daftaringizni qayta tekshirishni so‘rang. Oldingi natija saqlangan.</p>
+      {aloqa && <p role="alert" className={shisha.ogoh}>{aloqa}</p>}
+      {fayllar.length > 0 && <p className="mb-2 text-sm">{fayllar.length} ta rasm hali yuborilmadi. Oynani yopmang.</p>}
+      <button type="button" className={shisha.tekshir} disabled={yangilanmoqda || !internet} onClick={holatniTekshir}>
+        {!internet ? 'Internetga ulaning' : yangilanmoqda ? 'Holat olinmoqda…' : 'Holatni tekshirish'}
+      </button>
+    </section>
+  )
+  const navbatdami = Boolean(tekshirilmoqda || topshiriq?.band || topshiriq?.holat === 'tekshirilmoqda')
+  const band = tekshirilmoqda || siqilmoqda || noaniq || Boolean(topshiriq?.band)
+  const hajm = fayllar.reduce((sum, item) => sum + item.fayl.size, 0)
+  const katta = hajm > MAX_UMUMIY_YUKLASH_BAYT
   return (
     <section
       data-ixcham={Boolean(fayllar.length || topshiriq?.holat === 'tekshirildi' || topshiriq?.holat === 'tekshirilmoqda')}
@@ -36,12 +58,15 @@ export function IlovaMasalaRasmYuklash({
                   ? 'Tekshiruv natijasi'
                   : 'Daftarni tekshirtirish'}
           </h3>
-          <p aria-live="polite">{fayllar.length && !tekshirilmoqda ? `${fayllar.length} / ${MAX_RASM_SONI} ta rasm tanlandi` : xabar}</p>
+          <p aria-live="polite">{fayllar.length && !tekshirilmoqda ? `${fayllar.length} / ${MAX_RASM_SONI} ta rasm · ${(hajm / 1048576).toFixed(2)} / 4 MB` : xabar}</p>
         </div>
         <span className={shisha.kolba} aria-hidden="true" />
       </div>
+      {jami > 0 && !fayllar.length && !navbatdami && topshiriq?.holat === 'tekshirildi' && (
+        <progress aria-label="Mustaqil to‘g‘ri yechilgan masalalar" className={shisha.ulush} max={jami} value={topshiriq.yashilSoni || 0} />
+      )}
       <input ref={faylInputRef} type="file" accept="image/*" multiple className="hidden" onChange={faylTanlash} />
-      <button type="button" disabled={tekshirilmoqda || siqilmoqda || fayllar.length >= MAX_RASM_SONI}
+      <button type="button" disabled={band || fayllar.length >= MAX_RASM_SONI}
         onClick={() => faylInputRef.current?.click()} data-birinchi={!fayllar.length && topshiriq?.holat !== 'tekshirildi' && topshiriq?.holat !== 'tekshirilmoqda'} className={shisha.tanlash}>
         <Ikon nom="kamera" olcham={20} />
         <span>{siqilmoqda ? 'Rasm tayyorlanmoqda…' : fayllar.length ? 'Sahifa qo‘shish' : topshiriq?.holat === 'tekshirildi' || topshiriq?.holat === 'tekshirilmoqda' ? 'Qo‘shimcha sahifa tanlash' : 'Daftar rasmini tanlash'}
@@ -50,21 +75,29 @@ export function IlovaMasalaRasmYuklash({
       </button>
 
       {navbatdami && (
-        <div role="status" className="flex items-center gap-2.5 rounded-xl border border-cyan-400/35 bg-cyan-500/10 px-3 py-2.5 text-xs text-cyan-100 leading-relaxed">
+        <div role="status" className="flex items-center gap-2.5 rounded-xl border border-cyan-400/35 bg-cyan-500/10 px-3 py-2.5 text-xs text-[var(--ilova-text)] leading-relaxed">
           <span className="h-4 w-4 shrink-0 rounded-full border-2 border-cyan-300 border-t-transparent animate-spin" />
           <span>
             {tekshirilmoqda
-              ? 'Daftaringiz tekshirilmoqda — bir necha soniya kuting…'
-              : 'Daftaringiz qabul qilindi va tekshirilmoqda. Xulosa tayyor bo‘lishi bilan shu yerda avtomatik chiqadi.'}
+              ? 'Rasmlar yuborilmoqda. Shu oynani ochiq qoldiring.'
+              : topshiriq?.ustozKorigi ? 'Ustoz ayrim yozuvlarni tekshiradi. Urinish sarflanmadi. Suratlarni qayta yuborishingiz shart emas.'
+              : topshiriq?.band ? 'Tekshiruv davom etmoqda. Rasmlarni qayta yubormang.' : 'Daftar navbatga olindi. Shu sahifalarni qayta yubormang. Natijani keyinroq ham ko‘rishingiz mumkin.'}
           </span>
         </div>
       )}
 
-      {yuklashXato && (
-        <div role="status" className="flex items-start gap-2 rounded-xl border border-amber-400/35 bg-amber-500/10 px-3 py-2 text-xs text-amber-100 leading-relaxed">
-          <Ikon nom="ogohlantirish" olcham={15} className="shrink-0 text-amber-300 mt-0.5" />
-          <span>{yuklashXato}</span>
+      {(!internet || katta || aloqa || yuklashXato) && (
+        <div role="alert" className={shisha.ogoh}>
+          <Ikon nom="ogohlantirish" olcham={18} />
+          <span>{!internet ? (fayllar.length ? 'Internetga ulaning. Rasmlar shu oynada turibdi. Ulanmaguncha oynani yopmang.' : 'Internetga ulanganda holatni tekshiring.')
+            : katta ? 'Jami hajm 4 MB dan oshdi. Bir necha betni olib tashlang va keyin alohida yuboring.'
+              : aloqa || yuklashXato}</span>
         </div>
+      )}
+      {!tekshirilmoqda && (noaniq || aloqa || navbatdami) && (
+        <button type="button" className={shisha.tekshir} disabled={!internet || yangilanmoqda} onClick={holatniTekshir}>
+          {yangilanmoqda ? 'Holat olinmoqda…' : 'Holatni tekshirish'}
+        </button>
       )}
 
       {ogohlantirishlar.length > 0 && (
@@ -84,14 +117,16 @@ export function IlovaMasalaRasmYuklash({
                 className={shisha.bet}
                 title={item.nomi}
               >
-                {item.oldKorishUrl && <img src={item.oldKorishUrl} alt={`${idx + 1}-bet`} />}
-                <span>{idx + 1}-bet</span>
+                {item.oldKorishUrl && <img src={item.oldKorishUrl} alt={`${item.bet}-bet`} />}
+                <span>{item.bet}-bet</span>
+                <button type="button" className={shisha.burish} disabled={band}
+                  aria-label={`${item.bet}-betni o‘ngga burish`} onClick={() => betniBur(idx)}>Burish</button>
                 <button
                   type="button"
-                  disabled={tekshirilmoqda}
+                  disabled={band}
                   onClick={() => faylniOlibTashla(idx)}
                   className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-200 disabled:opacity-40"
-                  aria-label={`${idx + 1}-betni olib tashlash`}
+                  aria-label={`${item.bet}-betni olib tashlash`}
                 >
                   <Ikon nom="yopish" olcham={14} />
                 </button>
@@ -100,11 +135,11 @@ export function IlovaMasalaRasmYuklash({
           </div>
           <button
             type="button"
-            disabled={tekshirilmoqda || siqilmoqda}
+            disabled={band || katta || !internet || kutish > 0}
             onClick={rasmlarniTekshirtir}
             className="jda-bosish w-full min-h-[44px] rounded-xl bg-emerald-400 py-2.5 text-xs font-extrabold text-slate-950 disabled:opacity-50"
           >
-            {tekshirilmoqda ? 'Tekshirilmoqda...' : 'Tekshiruvga yuborish'}
+            {tekshirilmoqda ? 'Tekshirilmoqda…' : kutish > 0 ? `${kutish} soniya kuting` : 'Tekshiruvga yuborish'}
           </button>
         </div>
       )}
@@ -140,8 +175,9 @@ export function IlovaMasalaOgohModal({
           <div className="min-w-0">
             <h3 className="text-sm font-black text-amber-300">Ogohlantirish</h3>
             <p className="text-xs leading-relaxed text-slate-200 mt-1">
-              Avval <span className="font-bold text-cyan-300">{tanlanganMasala?.usulRaqami}-usul videosini</span> ko‘ring.{' '}
-              <span className="font-bold text-white">{ogohlantirishRaqam}-masala</span> yechimi faqat so‘nggi chora.
+              {tanlanganMasala?.rang === 'toliq_togri'
+                ? 'Yashil natijangiz saqlanadi. Noldan boshlasangiz, bu yechim ko‘rilgan deb hisoblanadi.'
+                : 'Yechimni ochsangiz, bu masala keyingi urinishlarda ham yashil hisoblanmaydi.'}
             </p>
           </div>
         </div>

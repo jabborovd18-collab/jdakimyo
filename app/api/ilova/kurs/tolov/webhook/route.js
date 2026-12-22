@@ -4,6 +4,8 @@ import { NextResponse } from 'next/server'
 import { createHash } from 'node:crypto'
 import { prisma } from '@/lib/prisma'
 import { tolovniBekorQil, tolovniQarorQil } from '@/lib/ilova-tolov'
+import { BEPUL_YOPILGAN_XABARLAR, ilovaFaqatBepulBosqichmi } from '@/lib/ilova-bepul'
+import { ILOVA_ROBOTS_SARLAVHA } from '@/lib/ilova-kurs'
 import { vaqtBoyichaTeng } from '@/lib/xavfsiz'
 
 export const dynamic = 'force-dynamic'
@@ -141,19 +143,27 @@ async function paymeBoshqar({ authHeader, body, paymeKey }) {
 
     const yaratilganMs = xavfsizVaqtBigInt(params.time, Date.now())
     if (typeof prisma.tolov.updateMany === 'function') {
-      const band = await prisma.tolov.updateMany({
-        where: {
-          id: tolov.id,
-          holat: 'kutilmoqda',
-          OR: [{ tashqiTranzaksiyaId: null }, { tashqiTranzaksiyaId: pref }, { tashqiTranzaksiyaId: txId }],
-        },
-        data: {
-          manba: 'payme',
-          tashqiTranzaksiyaId: pref,
-          tashqiHolat: 1,
-          yaratilganMs,
-        },
-      })
+      let band
+      try {
+        band = await prisma.tolov.updateMany({
+          where: {
+            id: tolov.id,
+            holat: 'kutilmoqda',
+            OR: [{ tashqiTranzaksiyaId: null }, { tashqiTranzaksiyaId: pref }, { tashqiTranzaksiyaId: txId }],
+          },
+          data: {
+            manba: 'payme',
+            tashqiTranzaksiyaId: pref,
+            tashqiHolat: 1,
+            yaratilganMs,
+          },
+        })
+      } catch (err) {
+        if (err?.code === 'P2002') {
+          return paymeErr(rpcId, -31050, 'Tranzaksiya boshqa buyurtmaga bog‘langan', 'order_id')
+        }
+        throw err
+      }
       if (band.count !== 1) {
         return paymeErr(rpcId, -31050, 'Buyurtma band yoki yopilgan', 'order_id')
       }
@@ -309,6 +319,7 @@ async function paymeBoshqar({ authHeader, body, paymeKey }) {
         yaratilganMs: { gte: fromMs, lte: toMs },
       },
       orderBy: { yaratilganMs: 'asc' },
+      take: 500,
     })
     return NextResponse.json({
       id: rpcId,
@@ -428,13 +439,22 @@ async function clickBoshqar({ body, clickKey }) {
 }
 
 export async function POST(request) {
+  // Nega 1-bosqich to'sig'i: pullik kurslar yopiq paytda eski buyurtma bo'yicha kelgan
+  // Payme/Click webhook tasodifan KursAzolik ochib, "Kursingiz ochildi" xabarini yubormasin.
+  if (ilovaFaqatBepulBosqichmi()) {
+    return NextResponse.json(
+      { ok: false, error: BEPUL_YOPILGAN_XABARLAR.tolov, sabab: 'bepul_bosqich' },
+      { status: 503, headers: ILOVA_ROBOTS_SARLAVHA },
+    )
+  }
+
   const paymeKey = process.env.PAYME_MERCHANT_KEY || ''
   const clickKey = process.env.CLICK_SECRET_KEY || ''
 
   if (!paymeKey && !clickKey) {
     return NextResponse.json(
       { ok: false, error: 'Payme/Click kalitlari hali ulanmagan (karta + chek rejimi faol).' },
-      { status: 503 },
+      { status: 503, headers: ILOVA_ROBOTS_SARLAVHA },
     )
   }
 
@@ -450,9 +470,15 @@ export async function POST(request) {
       return clickBoshqar({ body, clickKey })
     }
 
-    return NextResponse.json({ ok: false, error: 'Noto‘g‘ri webhook so‘rovi' }, { status: 400 })
+    return NextResponse.json(
+      { ok: false, error: 'Noto‘g‘ri webhook so‘rovi' },
+      { status: 400, headers: ILOVA_ROBOTS_SARLAVHA },
+    )
   } catch (e) {
     console.error('[tolov webhook]', e)
-    return NextResponse.json({ ok: false, error: 'Server xatosi' }, { status: 500 })
+    return NextResponse.json(
+      { ok: false, error: 'Server xatosi' },
+      { status: 500, headers: ILOVA_ROBOTS_SARLAVHA },
+    )
   }
 }

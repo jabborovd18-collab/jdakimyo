@@ -151,17 +151,6 @@ export async function POST(request, { params }) {
       )
     }
 
-    // Urinishlar soni
-    const used = await prisma.closedQuizSubmission.count({
-      where: { quizId: id, studentId },
-    })
-    if (used >= quiz.maxAttempts) {
-      return NextResponse.json(
-        { error: `Urinishlar soni tugadi (${quiz.maxAttempts} ta)` },
-        { status: 400 }
-      )
-    }
-
     const body = await request.json().catch(() => null)
     if (!body || !Array.isArray(body.answers)) {
       return NextResponse.json({ error: 'Javoblar yuborilmadi' }, { status: 400 })
@@ -183,22 +172,50 @@ export async function POST(request, { params }) {
       )
     }
 
-    const submission = await prisma.closedQuizSubmission.create({
-      data: {
-        quizId: id,
-        studentId,
-        answers,
-        maxScore: quiz.maxScore,
-        timeSpent: Number.isFinite(Number(body.timeSpent)) ? Number(body.timeSpent) : 0,
-        status: 'pending',
-      },
-    })
+    // Parallel POST poygasida maxAttempts cheklovini buzishni yopish (Serializable)
+    let submission
+    let usedBefore = 0
+    try {
+      const txRes = await prisma.$transaction(
+        async (tx) => {
+          const used = await tx.closedQuizSubmission.count({
+            where: { quizId: id, studentId },
+          })
+          if (used >= quiz.maxAttempts) {
+            const err = new Error(`Urinishlar soni tugadi (${quiz.maxAttempts} ta)`)
+            err.statusCode = 400
+            throw err
+          }
+          const created = await tx.closedQuizSubmission.create({
+            data: {
+              quizId: id,
+              studentId,
+              answers,
+              maxScore: quiz.maxScore,
+              timeSpent: Number.isFinite(Number(body.timeSpent))
+                ? Math.max(0, Math.min(24 * 60 * 60, Math.floor(Number(body.timeSpent))))
+                : 0,
+              status: 'pending',
+            },
+          })
+          return { created, used }
+        },
+        { isolationLevel: 'Serializable' },
+      )
+      submission = txRes.created
+      usedBefore = txRes.used
+    } catch (txErr) {
+      if (txErr?.statusCode === 400) {
+        return NextResponse.json({ error: txErr.message }, { status: 400 })
+      }
+      throw txErr
+    }
 
     return NextResponse.json({
       success: true,
       submission: { id: submission.id, status: submission.status, submittedAt: submission.submittedAt },
       message: 'Javoblaringiz yuborildi. Ustoz baholagach natija ko\'rinadi.',
-      attemptsLeft: quiz.maxAttempts - (used + 1),
+      attemptsLeft: Math.max(0, quiz.maxAttempts - (usedBefore + 1)),
     })
   } catch (error) {
     console.error('[Talaba yopiq quiz POST]', error)

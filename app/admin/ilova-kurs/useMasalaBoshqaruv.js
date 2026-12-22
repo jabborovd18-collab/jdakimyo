@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import { csvQatorBol } from './MasalaYaratishFormasi'
 
@@ -70,7 +70,11 @@ export function useMasalaBoshqaruv({ kurslar, onYangila }) {
   const [sinovNatija, setSinovNatija] = useState({ gemini: null, claude: null })
   const [navbatTopshiriqlar, setNavbatTopshiriqlar] = useState([])
   const [kutilayotganSoni, setKutilayotganSoni] = useState(0)
-  const [navbatFiltr, setNavbatFiltr] = useState('tekshirilmoqda')
+  const [sahifa, setSahifa] = useState(1)
+  const [yanaBor, setYanaBor] = useState(false)
+  const [navbatXato, setNavbatXato] = useState(false)
+  const navbatSorov = useRef(0)
+  const [navbatFiltr, filtrniTanla] = useState('tekshirilmoqda')
   const [ochiqTopshiriq, setOchiqTopshiriq] = useState(null)
   const [amalIshlamoqda, setAmalIshlamoqda] = useState(false)
   const [ochirModal, setOchirModal] = useState(null)
@@ -85,22 +89,35 @@ export function useMasalaBoshqaruv({ kurslar, onYangila }) {
   }, [saqlanmaganOzg])
 
   const yukla = useCallback(async (filtr = navbatFiltr, fonmi = false) => {
+    const tartib = ++navbatSorov.current
     if (!fonmi) setYuklanmoqda(true)
     try {
-      const res = await fetch(`/api/admin/ilova-kurs/masala?holatFiltr=${encodeURIComponent(filtr)}`, { cache: 'no-store' })
+      const res = await fetch(`/api/admin/ilova-kurs/masala?sahifa=${sahifa}&holatFiltr=${encodeURIComponent(filtr)}`, { cache: 'no-store' })
       const data = await res.json().catch(() => ({}))
-      if (res.ok && data?.success) {
+      if (tartib !== navbatSorov.current) return
+      if (!res.ok || !data?.success) throw new Error()
+      setNavbatXato(false)
+      setYanaBor(Boolean(data.yanaBor))
+      if (sahifa > 1 && !data.navbatTopshiriqlar?.length) {
+        setSahifa(1)
+        return
+      }
+      if (data.success) {
         setToplamlar(data.toplamlar || [])
         setNavbatTopshiriqlar(data.navbatTopshiriqlar || [])
         setKutilayotganSoni(Number(data.kutilayotganSoni) || 0)
         if (data.provayderlar) setProvayderlar(data.provayderlar)
       }
     } catch {
-      toast.error('Masala to‘plamlarini yuklab bo‘lmadi')
+      if (tartib !== navbatSorov.current) return
+      setNavbatXato(true)
+      setYanaBor(false)
+      setNavbatTopshiriqlar([])
+      toast.error('Daftarlar olinmadi. «Yangilash»ni bosing.')
     } finally {
-      if (!fonmi) setYuklanmoqda(false)
+      if (tartib === navbatSorov.current) setYuklanmoqda(false)
     }
-  }, [navbatFiltr])
+  }, [navbatFiltr, sahifa])
 
   useEffect(() => { yukla(navbatFiltr) }, [yukla, navbatFiltr])
 
@@ -264,15 +281,16 @@ export function useMasalaBoshqaruv({ kurslar, onYangila }) {
     })
   }
 
-  const savollarniYuborHaqiqiy = async (tayyor) => {
+  const savollarniYuborHaqiqiy = async (tayyor, ochirish = []) => {
     setSaqlanmoqda(true)
     try {
       const res = await fetch('/api/admin/ilova-kurs/masala', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ amal: 'savollar_saqla', toplamId: tanlanganToplam.id, masalalar: tayyor }),
+        body: JSON.stringify({ amal: 'savollar_saqla', toplamId: tanlanganToplam.id, tahrir: tanlanganToplam.tahrir, masalalar: tayyor, ochirish }),
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok || !data?.success) throw new Error(data.error || 'Saqlashda xatolik')
+      setTanlanganToplam(old => old?.id === tanlanganToplam.id ? { ...old, masalalar: tayyor, tahrir: data.tahrir } : old)
       setSaqlanmaganOzg(false); toast.success(tayyor.length ? `${data.saqlandi} ta masala kaliti saqlandi ✓` : 'Barcha kalitlar tozalandi ✓')
       await yukla()
     } catch (e) { toast.error(e.message) } finally { setSaqlanmoqda(false) }
@@ -283,10 +301,16 @@ export function useMasalaBoshqaruv({ kurslar, onYangila }) {
     const tayyor = savollar.filter((s) => String(s.togriKalit || '').trim().length > 0).map((s) => ({
       ...s, muqobilKalitlar: String(s.muqobilMatn || '').split(';').map((x) => x.trim()).filter(Boolean),
     }))
-    if (tayyor.length === 0) {
-      setTasdiqModal({ sarlavha: 'To‘plamdagi barcha masala kalitlarini tozalab saqlaysizmi?', tugma: 'Ha, tozalash', bajarish: () => savollarniYuborHaqiqiy([]) })
+    const qoladi = new Set(tayyor.map(m => m.raqam))
+    const ochirish = (tanlanganToplam.masalalar || []).map(m => m.raqam).filter(n => !qoladi.has(n))
+    if (ochirish.length) {
+      setTasdiqModal({
+        sarlavha: ochirish.length + ' ta masala kaliti va biriktirilgan yechimlar o‘chadi. Raqamlar ' + ochirish.join(', ') + '. Davom etasizmi?',
+        tugma: 'O‘chirish va saqlash', bajarish: () => savollarniYuborHaqiqiy(tayyor, ochirish),
+      })
       return
     }
+    if (!tayyor.length) return toast.error('Kamida bitta javob kiriting.')
     await savollarniYuborHaqiqiy(tayyor)
   }
 
@@ -353,13 +377,13 @@ export function useMasalaBoshqaruv({ kurslar, onYangila }) {
     if (res.ok) { toast.success('O‘chirildi'); if (tanlanganToplam?.id === id) { setTanlanganToplam(null); setSaqlanmaganOzg(false) } await yukla() }
   }
 
-  const topshiriqniOch = async (topshiriqId) => {
+  const topshiriqniOch = async (topshiriqId, nishon = null, natijaId = null) => {
     setAmalIshlamoqda(true)
     try {
       const res = await fetch(`/api/admin/ilova-kurs/masala?topshiriqId=${encodeURIComponent(topshiriqId)}`, { cache: 'no-store' })
       const data = await res.json().catch(() => ({}))
       if (!res.ok || !data?.topshiriq) throw new Error(data.error || 'Topshiriq yuklanmadi')
-      setOchiqTopshiriq(data.topshiriq)
+      setOchiqTopshiriq({ ...data.topshiriq, nishon, natijaId })
     } catch (e) {
       toast.error(e.message)
     } finally {
@@ -398,7 +422,8 @@ export function useMasalaBoshqaruv({ kurslar, onYangila }) {
       const res = await fetch('/api/admin/ilova-kurs/masala', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ amal: 'topshiriq_qolda_bahola', topshiriqId, baholar }),
+        body: JSON.stringify({ amal: 'topshiriq_qolda_bahola', topshiriqId, baholar,
+          korilganVaqt: ochiqTopshiriq?.updatedAt, kalitVersiyasi: ochiqTopshiriq?.kalitVersiyasi }),
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok || !data?.success) throw new Error(data.error || 'Saqlashda xatolik')
@@ -420,7 +445,8 @@ export function useMasalaBoshqaruv({ kurslar, onYangila }) {
     usulVideolar, usullar, setUsullar, usullarJsonMatn, setUsullarJsonMatn, uslubYoriqnomasi, setUslubYoriqnomasi,
     usullarSaqlanmoqda, savollar, setSavollar, tezkorMatn, setTezkorMatn, saqlanmoqda, saqlanmaganOzg, setSaqlanmaganOzg,
     sinovFayllar, setSinovFayllar, sinovIshlamoqda, sinovNatija, ochirModal, setOchirModal, tasdiqModal, setTasdiqModal,
-    navbatTopshiriqlar, kutilayotganSoni, navbatFiltr, setNavbatFiltr, ochiqTopshiriq, setOchiqTopshiriq,
+    sahifa, setSahifa, yanaBor, navbatXato, navbatTopshiriqlar, kutilayotganSoni, navbatFiltr,
+    setNavbatFiltr: f => { setSahifa(1); filtrniTanla(f) }, ochiqTopshiriq, setOchiqTopshiriq,
     amalIshlamoqda, topshiriqniOch, qaytaTekshir, qoldaBaholaSaqla, navbatYangila: () => yukla(navbatFiltr, true),
     toplamniOch, toplamYarat, tezkorImportQolla, usullarJsonQolla, usullarniSaqla, usullarniTozala,
     savollarniSaqla, yechimRasmYukla, sinovOtkaz, pdfAlmashtir, pdfOchir, toplamSozlamaSaqla,

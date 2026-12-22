@@ -1,6 +1,8 @@
 'use client'
 
 import { signOut } from 'next-auth/react'
+import { ilovaAsosiyManzil } from '@/lib/ilova-marshrut'
+import { chiqishVaKeshTozala } from '@/lib/profil-kesh'
 import toast from 'react-hot-toast'
 import Ikon from '@/components/Ikon'
 
@@ -28,7 +30,7 @@ export default function IlovaReklamaSahifa({ user, sozlama, faolKurslar = [], on
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5">
           <img
-            src="/ilova/kurs/icon-192.png"
+            src="/ilova/kurs/icon-192.png?v=jda-original"
             alt="JDA Kimyo"
             className="h-10 w-10 rounded-xl border border-cyan-400/30"
           />
@@ -56,7 +58,10 @@ export default function IlovaReklamaSahifa({ user, sozlama, faolKurslar = [], on
                 }
               }
             } catch {}
-            signOut({ callbackUrl: '/ilova/kurs' })
+            chiqishVaKeshTozala(signOut, {
+              callbackUrl:
+                typeof window !== 'undefined' ? ilovaAsosiyManzil(window.location.pathname) : '/ilova',
+            })
           }}
           className="min-h-[44px] rounded-xl border border-[var(--ilova-border)] bg-white/5 px-3.5 py-2 text-xs text-slate-300 hover:bg-white/10"
         >

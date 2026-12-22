@@ -40,10 +40,11 @@ async function joriyFoydalanuvchiHolati(session) {
       role: true,
       isTeacher: true,
       isVerified: true,
+      isBanned: true,
     },
   })
 
-  if (!u) {
+  if (!u || u.isBanned) {
     return {
       kirganmi: false,
       id: null,
@@ -55,7 +56,7 @@ async function joriyFoydalanuvchiHolati(session) {
     }
   }
 
-  const superadmin = u.role === 'superadmin' || String(u.userId) === '343229943'
+  const superadmin = u.role === 'superadmin'
   const ustoz = Boolean(u.isTeacher || u.role === 'teacher' || u.role === 'admin' || superadmin)
 
   return {

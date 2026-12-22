@@ -3,6 +3,9 @@ import { NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '../auth/[...nextauth]/route'
 import { prisma } from '@/lib/prisma'
+import { reytingQatoriniTozala } from '@/lib/maxfiylik'
+
+const ADMIN_ROLLAR = ['admin', 'superadmin', 'moderator']
 
 const LEADER_SELECT = {
   id: true,
@@ -12,6 +15,7 @@ const LEADER_SELECT = {
   avatar: true,
   isVerified: true,
   university: true,
+  privacySettings: true,
   weeklyStars: true,
   stars: true,
   totalPoints: true,
@@ -33,47 +37,96 @@ export async function GET(request) {
     const session = await getServerSession(authOptions)
     const viewerId = session?.user?.id || null
 
-    const [leaders, myUser] = await Promise.all([
+    const orderBy =
+      orderField === 'totalPoints'
+        ? [{ totalPoints: 'desc' }, { id: 'asc' }]
+        : [{ [orderField]: 'desc' }, { totalPoints: 'desc' }, { id: 'asc' }]
+
+    const [leadersRaw, myUser] = await Promise.all([
       prisma.user.findMany({
         where: {
           isBanned: false,
+          role: { notIn: ADMIN_ROLLAR },
           [orderField]: { gt: 0 },
         },
-        orderBy: [{ [orderField]: 'desc' }, { totalPoints: 'desc' }],
+        orderBy,
         take: 20,
         select: LEADER_SELECT,
       }),
       viewerId
         ? prisma.user.findUnique({
             where: { id: viewerId },
-            select: LEADER_SELECT,
+            select: { ...LEADER_SELECT, role: true, isBanned: true },
           })
         : Promise.resolve(null),
     ])
 
+    const leaders = leadersRaw.map((u, idx) => {
+      const menmi = Boolean(viewerId && viewerId === u.id)
+      const toza = reytingQatoriniTozala(u, { menmi })
+      if (toza.maxfiy) {
+        return {
+          id: `maxfiy-${idx + 1}`,
+          userId: null,
+          username: null,
+          fullName: toza.ism,
+          avatar: null,
+          isVerified: false,
+          university: null,
+          maxfiy: true,
+          profilOchiq: false,
+          weeklyStars: u.weeklyStars,
+          stars: u.stars,
+          totalPoints: u.totalPoints,
+          totalMissions: u.totalMissions,
+        }
+      }
+      return {
+        id: menmi ? u.id : `top-${idx + 1}`,
+        userId: toza.profilOchiq ? u.userId : null,
+        username: toza.profilOchiq ? u.username : null,
+        fullName: toza.ism,
+        avatar: toza.avatar,
+        isVerified: u.isVerified,
+        university: toza.profilOchiq ? u.university : null,
+        maxfiy: false,
+        profilOchiq: toza.profilOchiq,
+        weeklyStars: u.weeklyStars,
+        stars: u.stars,
+        totalPoints: u.totalPoints,
+        totalMissions: u.totalMissions,
+      }
+    })
+
     let myRank = null
-    if (myUser) {
+    if (
+      myUser &&
+      !myUser.isBanned &&
+      !ADMIN_ROLLAR.includes(myUser.role) &&
+      (myUser[orderField] || 0) > 0
+    ) {
       const myVal = myUser[orderField] || 0
+      const myPoints = myUser.totalPoints || 0
       const aheadCount = await prisma.user.count({
         where: {
           isBanned: false,
+          role: { notIn: ADMIN_ROLLAR },
           id: { not: myUser.id },
           OR: [
             { [orderField]: { gt: myVal } },
             ...(orderField !== 'totalPoints'
               ? [
-                  {
-                    [orderField]: myVal,
-                    totalPoints: { gt: myUser.totalPoints || 0 },
-                  },
+                  { [orderField]: myVal, totalPoints: { gt: myPoints } },
+                  { [orderField]: myVal, totalPoints: myPoints, id: { lt: myUser.id } },
                 ]
-              : []),
+              : [{ totalPoints: myVal, id: { lt: myUser.id } }]),
           ],
         },
       })
+      const { privacySettings: _ps, role: _role, isBanned: _banned, ...myClean } = myUser
       myRank = {
         rank: aheadCount + 1,
-        ...myUser,
+        ...myClean,
       }
     }
 

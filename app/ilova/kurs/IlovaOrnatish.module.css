@@ -1,0 +1,54 @@
+.oyna {
+  width:min(428px,calc(100% - 28px)); margin:auto; padding:20px; color:#f3fffd;
+  border:1px solid #75eace54; border-radius:28px;
+  background:radial-gradient(ellipse at 85% 0,#11695c85,transparent 43%),linear-gradient(145deg,#0b2429,#041317 80%);
+  box-shadow:inset 0 1px 0 #dafffb70,0 22px 55px #00141750;
+}
+.oyna header,.korish,.oyna li {display:flex;align-items:center;gap:12px}
+.oyna header img {border-radius:15px;box-shadow:0 4px 18px #00181e55}
+.oyna strong {font-size:19px;font-weight:800}
+.oyna small {display:block;color:#80f5d7;font-size:12px;line-height:1.5}
+.oyna h1 {font-size:clamp(22px,6.2vw,28px);letter-spacing:-.04em;line-height:1.14;font-weight:800;margin:20px 0 7px}
+.oyna p {font-size:14px;line-height:1.45;color:#c1d3da;margin-bottom:12px}
+.oyna .korish {width:100%;min-height:49px;justify-content:center;font-size:15px;font-weight:800;border-radius:16px;color:#002d24;background:linear-gradient(160deg,#acffeb,#27edb1);box-shadow:inset 0 1px #dcfff6,0 5px 22px #14eea826;margin:17px 0 6px}
+.oyna video {display:block;max-height:56dvh;max-width:100%;aspect-ratio:9/16;margin:12px auto;border-radius:15px;background:#001111}
+.oyna ol {counter-reset:qadam}
+.oyna li {counter-increment:qadam; border-bottom:1px solid #cefff81e;padding:15px 0;gap:10px}
+.oyna li::before {content:counter(qadam);display:grid;place-items:center;width:31px;height:31px;background:#12c28b18;color:#76ffd7;border:1px solid #4cd3ab40;border-radius:11px;font-size:14px;font-weight:800}
+.oyna li div {flex:1;min-width:0;line-height:1.35}
+.oyna li b {font-size:15px}
+.oyna li p {font-size:13px;margin:4px 0 0}
+.oyna li>svg,.oyna li>span {color:#8afcdb}
+.ulash,.plus {position:relative;width:21px;height:21px;border:2px solid;border-radius:5px;flex:none;margin-right:2px}
+.ulash {height:17px;margin-top:7px;border-top:0}
+.ulash svg {position:absolute;transform:rotate(-90deg);left:-3px;top:-13px}
+.plus::before,.plus::after {content:"";position:absolute;width:11px;height:2px;left:3px;top:7px;background:currentColor}
+.plus::after {transform:rotate(90deg)}
+.oyna summary,.oyna a {padding:14px 0;min-height:46px;font-size:13px;cursor:pointer;color:#bcdbdd}
+.oyna a {display:block;text-align:center;border:1px solid #72ffe438;background:#a5ffe80a;border-radius:15px;font-weight:700;color:#a3ffe4}
+.oyna :focus-visible {outline:2px solid #68ffe6;outline-offset:2px}
+
+.boblar {display:flex;flex-wrap:wrap;gap:6px}
+.boblar button {min-height:44px;flex:auto;border-radius:13px;color:#afffea;background:#04c4961c;border:1px solid #63e0bf40;padding:5px 8px;font-size:12px;font-weight:650}
+
+.rolik video { display: block; aspect-ratio: 9 / 16; }
+@media (orientation: landscape) and (max-height: 590px) {
+  .rolik {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(124px, 38%);
+    gap: 12px;
+    align-items: center;
+    padding-block: 8px;
+    scroll-margin-top: 64px;
+  }
+  .rolik video, .oyna .rolik video {
+    width: 100%;
+    height: min(72dvh, calc(90dvh - 80px), 360px);
+    max-height: none;
+    margin: 0;
+    object-fit: contain;
+  }
+  .rolik .boblar { display: grid; }
+  .rolik > button { margin: 0; padding: 10px; }
+}
+.rolik video:fullscreen, .oyna .rolik video:fullscreen { width: 100%; height: 100%; max-height: none; }

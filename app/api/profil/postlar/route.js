@@ -28,6 +28,7 @@ import {
   postQadashniAlmashtir,
   postFoydaliAlmashtir,
 } from '@/lib/post-baza'
+import { doskaBloklaJavob } from '@/lib/doska-himoya'
 
 const MAX_UZUNLIK = 1000
 const KUNLIK_CHEGARA = 20
@@ -75,6 +76,8 @@ export async function GET(request) {
     if (!session?.user?.id) {
       return NextResponse.json({ error: 'Tizimga kirmagansiz' }, { status: 401 })
     }
+    const doskaXato = doskaBloklaJavob(session, 'Elektron doskada profil postlarini o‘zgartirib bo‘lmaydi')
+    if (doskaXato) return doskaXato
 
     const { searchParams } = new URL(request.url)
     const rejim = searchParams.get('rejim') || 'meniki'
@@ -226,6 +229,8 @@ export async function POST(request) {
     if (!session?.user?.id) {
       return NextResponse.json({ error: 'Tizimga kirmagansiz' }, { status: 401 })
     }
+    const doskaXato = doskaBloklaJavob(session, 'Elektron doskada profil postlarini o‘zgartirib bo‘lmaydi')
+    if (doskaXato) return doskaXato
 
     const body = await request.json().catch(() => ({}))
     const toza = String(body?.matn || '').trim()
@@ -330,6 +335,8 @@ export async function PUT(request) {
     if (!session?.user?.id) {
       return NextResponse.json({ error: 'Tizimga kirmagansiz' }, { status: 401 })
     }
+    const doskaXato = doskaBloklaJavob(session, 'Elektron doskada profil postlarini o‘zgartirib bo‘lmaydi')
+    if (doskaXato) return doskaXato
 
     const body = await request.json().catch(() => ({}))
     const { id, amal } = body
@@ -430,6 +437,8 @@ export async function DELETE(request) {
     if (!session?.user?.id) {
       return NextResponse.json({ error: 'Tizimga kirmagansiz' }, { status: 401 })
     }
+    const doskaXato = doskaBloklaJavob(session, 'Elektron doskada profil postlarini o‘zgartirib bo‘lmaydi')
+    if (doskaXato) return doskaXato
 
     const { searchParams } = new URL(request.url)
     const id = searchParams.get('id')

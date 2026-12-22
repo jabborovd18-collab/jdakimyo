@@ -1,156 +1,365 @@
 'use client'
 
+import { useEffect, useMemo, useState } from 'react'
 import BoyitilganMatn from '@/components/BoyitilganMatn'
 import Ikon from '@/components/Ikon'
+import s from './IlovaTestShishasi.module.css'
 
-export default function IlovaTestNatijaEkrani({ test, natija, saqlanganlar, savolSaqla, onOrqaga, onQaytaYech }) {
+const DARAJA_RASMLAR = {
+  alo: { src: '/ilova/kurs/rasmlar/test-natija-alo.webp', w: 301, h: 440 },
+  orta: { src: '/ilova/kurs/rasmlar/test-natija-orta.webp', w: 346, h: 424 },
+  past: { src: '/ilova/kurs/rasmlar/test-natija-past.webp', w: 402, h: 440 },
+}
+
+export default function IlovaTestNatijaEkrani({
+  test,
+  natija,
+  saqlanganlar,
+  savolSaqla,
+  onOrqaga,
+  onQaytaYech,
+}) {
   const baho = natija.baho || {}
   const reyting = natija.reyting || {}
+  const [filtr, setFiltr] = useState('hammasi')
+  const [sakrashNishon, setSakrashNishon] = useState(null)
+
+  useEffect(() => {
+    if (!sakrashNishon) return undefined
+    const raf = window.requestAnimationFrame(() => {
+      document.getElementById(sakrashNishon.elId)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      setSakrashNishon(null)
+    })
+    return () => window.cancelAnimationFrame(raf)
+  }, [sakrashNishon, filtr])
+
+  const tahlil = useMemo(() => (Array.isArray(baho.tahlil) ? baho.tahlil : []), [baho.tahlil])
+  const togriSoni = useMemo(() => tahlil.filter((i) => i.togri).length, [tahlil])
+  const xatoSoni = tahlil.length - togriSoni
+  const korsatiladigan = useMemo(() => {
+    if (filtr === 'togri') return tahlil.filter((i) => i.togri)
+    if (filtr === 'xato') return tahlil.filter((i) => !i.togri)
+    return tahlil
+  }, [tahlil, filtr])
+
+  const foiz = Math.max(0, Math.min(100, Number(baho.foiz) || 0))
+  const daraja = foiz >= 80 ? 'alo' : foiz >= 50 ? 'orta' : 'past'
+  const hukm =
+    foiz >= 90
+      ? 'Ajoyib natija!'
+      : foiz >= 80
+        ? 'Mavzu o‘zlashtirildi'
+        : foiz >= 60
+          ? 'Yaxshi urinish'
+          : 'Qayta urinib ko‘ring'
+
+  const jamiSavollar = Number(baho.jamiSavollar) || tahlil.length || 0
+  const ball = Number(baho.ball) || 0
+  const xatoJami = Math.max(0, jamiSavollar - ball)
+
+  const savolgaSakragich = (id) => {
+    setFiltr('hammasi')
+    setSakrashNishon({ elId: `jda-tahlil-${id}`, ts: Date.now() })
+  }
+
+  const xatolargaSakragich = () => {
+    setFiltr('xato')
+    setSakrashNishon({ elId: 'jda-tahlil-bolimi', ts: Date.now() })
+  }
+
+  const darajaRasm = DARAJA_RASMLAR[daraja]
+
+  const [qaytaYuklanmoqda, setQaytaYuklanmoqda] = useState(false)
+  const qaytaBosildi = async () => {
+    if (!onQaytaYech || qaytaYuklanmoqda) return
+    setQaytaYuklanmoqda(true)
+    try {
+      await onQaytaYech()
+    } finally {
+      setQaytaYuklanmoqda(false)
+    }
+  }
 
   return (
-    <div className="mx-auto max-w-lg px-4 pt-4 pb-20 space-y-4">
-      <div className="flex items-center justify-between gap-2">
-        <button
-          type="button"
-          onClick={onOrqaga}
-          className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl border border-[var(--ilova-border)] bg-white/5 px-3 py-2 text-xs font-bold text-white"
-        >
+    <div className={`${s.qobiq} ${s.natijaQobiq}`}>
+      {/* 1. Yuqori boshqaruv */}
+      <div className={s.natijaTop}>
+        <button type="button" onClick={onOrqaga} className={s.orqagaPill}>
           <Ikon nom="chap" olcham={15} />
-          Testlarga qaytish
+          <span>Testlar</span>
         </button>
-        <span className="text-xs font-semibold text-slate-400 truncate">{test.mavzuNomi}</span>
+        {reyting.joriyOrin ? (
+          <span className={s.orinBadge}>
+            <Ikon nom="orin" olcham={14} />
+            <span>#{reyting.joriyOrin.orin} o‘rin</span>
+          </span>
+        ) : test.mavzuNomi ? (
+          <span className="text-xs font-bold text-[var(--ilova-muted)] truncate">{test.mavzuNomi}</span>
+        ) : null}
       </div>
 
-      <div className="rounded-3xl border border-[var(--ilova-border)] bg-[var(--ilova-surface)] p-5 text-center space-y-3">
-        <div className="text-xs font-bold uppercase tracking-wider text-cyan-300">{test.nomi}</div>
-        <div className="text-4xl font-extrabold text-white">
-          {baho.ball} <span className="text-xl text-slate-400">/ {baho.jamiSavollar}</span>
+      {/* 2. Flagship 3D Zumrad Glass Natija Sahnasi (3D generatsion kubok/qalqon/qum-soat bilan) */}
+      <section className={s.natijaSahna} data-daraja={daraja}>
+        <div className={s.natijaHeroTop}>
+          <div className={s.natijaSarlavhaQuti}>
+            <span className={s.natijaTestNom}>{test.nomi}</span>
+            <h1 className={s.natijaHukm}>{hukm}</h1>
+            <div className={s.natijaBallSatr}>
+              <span className={s.natijaFoizKatta}>{foiz}%</span>
+              <span className={s.natijaBallKichik}>
+                {ball} / {jamiSavollar}
+              </span>
+            </div>
+            <div className={s.natijaChiziq} aria-hidden="true">
+              <i style={{ width: `${foiz}%` }} />
+            </div>
+          </div>
+
+          <div className={s.natijaArt} aria-hidden="true">
+            <img src={darajaRasm.src} width={darajaRasm.w} height={darajaRasm.h} decoding="async" alt="" />
+          </div>
         </div>
-        <div className="flex flex-wrap items-center justify-center gap-2 text-xs">
-          <span className="rounded-full bg-cyan-500/20 px-3 py-1 font-bold text-cyan-200">{baho.foiz}% aniqlik</span>
-          {natija.berilganXp > 0 && (
-            <span className="rounded-full bg-emerald-500/20 px-3 py-1 font-bold text-emerald-200">
-              {natija.xpTuri === 'ozlashtirish' ? 'O‘zlashtirish bonusi' : 'Shu urinishda olindi'} · {natija.berilganXp} XP
+
+        {/* Simmetrik 3 ustunli metrika satri */}
+        <div className={s.metrikaGrid}>
+          <div className={s.metrikaItem}>
+            <span className={`${s.metrikaSon} text-emerald-300`}>{ball}</span>
+            <span className={s.metrikaNom}>To‘g‘ri</span>
+          </div>
+          <div className={s.metrikaItem}>
+            <span className={`${s.metrikaSon} text-rose-300`}>{xatoJami}</span>
+            <span className={s.metrikaNom}>Xato</span>
+          </div>
+          <div className={s.metrikaItem}>
+            <span className={`${s.metrikaSon} ${natija.berilganXp > 0 ? 'text-amber-300' : ''}`}>
+              {natija.berilganXp > 0 ? `+${natija.berilganXp}` : '0'}
             </span>
-          )}
-          {reyting.joriyOrin && (
-            <span className="rounded-full bg-amber-500/20 px-3 py-1 font-bold text-amber-200">
-              Joriy o‘rin: #{reyting.joriyOrin.orin}
+            <span className={s.metrikaNom}>
+              {natija.berilganXp > 0 && natija.xpTuri === 'ozlashtirish' ? 'Bonus XP' : 'XP'}
             </span>
-          )}
+          </div>
         </div>
-        {natija.berilganXp === 0 && <p className="text-sm font-semibold">Bu urinish uchun XP berilmadi.</p>}
-        <p className="text-xs text-[color:var(--ilova-muted)] leading-relaxed">
-          TOP-5 uchun faqat birinchi urinish hisoblanadi. Kamida 60% natija kerak.
-          Mukofot 24 soatdan keyin tekshiriladi.
-        </p>
-        {onQaytaYech && (
-          <div className="pt-1">
+
+        {natija.berilganXp === 0 && (
+          <p className={s.xpEslatma}>Bu urinish uchun XP berilmadi.</p>
+        )}
+
+        {/* Harakat tugmalari */}
+        <div className={s.natijaAmallar}>
+          {onQaytaYech && (
+            <button type="button" disabled={qaytaYuklanmoqda} onClick={qaytaBosildi} className={s.ctaAsosiy}>
+              <Ikon nom="qayta" olcham={16} />
+              <span>
+                {qaytaYuklanmoqda
+                  ? 'Yuklanmoqda…'
+                  : `Qayta yechish${baho.kalitYopiq ? ` (${baho.joriyKetmaKet || 0}/${baho.kerakliKetmaKet || 3})` : ''}`}
+              </span>
+            </button>
+          )}
+          {!baho.kalitYopiq && xatoSoni > 0 ? (
             <button
               type="button"
-              onClick={onQaytaYech}
-              className="jda-bosish w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--ilova-accent)] px-4 py-2.5 text-xs font-extrabold text-slate-950"
+              onClick={xatolargaSakragich}
+              className={`${s.ctaYordamchi} ${!onQaytaYech ? s.ctaYordamchiToliq : ''}`}
             >
-              <Ikon nom="qayta" olcham={15} />
-              Qayta yechish ({baho.kalitYopiq ? `${baho.joriyKetmaKet || 0}/${baho.kerakliKetmaKet || 3}` : 'Mustahkamlash'})
+              <span>Xatolar ({xatoSoni})</span>
             </button>
-          </div>
-        )}
-      </div>
+          ) : (
+            <button
+              type="button"
+              onClick={onOrqaga}
+              className={`${s.ctaYordamchi} ${!onQaytaYech ? s.ctaYordamchiToliq : ''}`}
+            >
+              <span>Testlarga</span>
+            </button>
+          )}
+        </div>
+      </section>
 
-      <div className="space-y-3">
-        <h3 className="text-sm font-bold text-white">Javoblar tahlili</h3>
-        {baho.kalitYopiq ? (
-          <div className="rounded-2xl border border-amber-400/40 bg-amber-500/10 p-4 space-y-2 text-center">
-            <div className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-amber-400/20 text-amber-300 mx-auto">
-              <Ikon nom="qulf" olcham={20} />
-            </div>
-            <div className="text-sm font-extrabold text-white">
-              Kalitlar hozircha yopiq ({baho.joriyKetmaKet || 0} / {baho.kerakliKetmaKet || 3})
-            </div>
-            <p className="text-xs text-slate-300 leading-relaxed">
-              {(typeof baho.kalitMaslahat === 'string' ? baho.kalitMaslahat : baho.kalitMaslahat?.xabar) ||
-                `To‘g‘ri javoblarni ochish uchun testni ketma-ket ${baho.kerakliKetmaKet || 3} marta ${baho.otishFoiz || 80}%+ bilan topshiring.`}
-            </p>
-            {Array.isArray(baho.kalitMaslahat?.xatoRaqamlar) && baho.kalitMaslahat.xatoRaqamlar.length > 0 && (
-              <div className="flex flex-wrap justify-center gap-1.5 pt-1">
-                {baho.kalitMaslahat.xatoRaqamlar.map((raqam) => (
-                  <span key={raqam} className="rounded-lg border border-amber-400/35 bg-amber-500/15 px-2 py-0.5 text-xs font-bold text-amber-200">
-                    #{raqam}
-                  </span>
-                ))}
-              </div>
+      {/* 3. Yagona birlashtirilgan Tahlil boshqaruvi + Savollar xaritasi */}
+      {!baho.kalitYopiq && tahlil.length > 0 && (
+        <section id="jda-tahlil-bolimi" className={s.tahlilPanel} aria-label="Javoblar tahlili boshqaruvi">
+          <div className={s.tahlilSarlavha}>
+            <h2>Javoblar tahlili</h2>
+            {xatoSoni === 0 ? (
+              <span className="text-xs font-extrabold text-emerald-300">Barchasi to‘g‘ri ✓</span>
+            ) : (
+              <span className="text-xs font-bold text-[var(--ilova-muted)]">
+                {togriSoni}/{tahlil.length} to‘g‘ri
+              </span>
             )}
           </div>
-        ) : (
-          (baho.tahlil || []).map((item) => (
-            <div
-              key={item.id}
-              className={`rounded-2xl border p-4 space-y-2.5 ${
-                item.togri ? 'border-emerald-500/30 bg-emerald-500/5' : 'border-rose-500/30 bg-rose-500/5'
-              }`}
+
+          <div className={s.tahlilFiltrBar} role="group" aria-label="Tahlil filtri">
+            <button
+              type="button"
+              aria-pressed={filtr === 'hammasi'}
+              onClick={() => setFiltr('hammasi')}
+              className={`${s.tahlilFiltrBtn} ${filtr === 'hammasi' ? s.tahlilFiltrFaol : ''}`}
             >
-              <div className="flex items-center justify-between gap-2 text-xs">
-                <span className="font-bold text-slate-300">{item.tartib}-savol</span>
-                <div className="flex items-center gap-2">
-                  <span className={`font-bold ${item.togri ? 'text-emerald-300' : 'text-rose-300'}`}>
-                    {item.togri ? 'To‘g‘ri ✓' : item.tanlanganId ? 'Xato ✗' : 'Belgilanmagan'}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => savolSaqla(item.id)}
-                    className={`min-h-[44px] min-w-[44px] rounded-lg border px-2 py-0.5 text-xs ${
-                      saqlanganlar.has(`${test.id}:${item.id}`)
-                        ? 'border-amber-400/50 bg-amber-400/20 text-amber-200'
-                        : 'border-[var(--ilova-border)] bg-white/5 text-slate-400'
-                    }`}
-                    title="Savolni saqlash"
-                  >
-                    {saqlanganlar.has(`${test.id}:${item.id}`) ? '★' : '☆'}
-                  </button>
-                </div>
-              </div>
-              <div className="text-sm text-white leading-relaxed">
-                <BoyitilganMatn matn={item.matn} />
-              </div>
-              {item.rasmUrl && (
-                <img src={item.rasmUrl} alt="Savol rasmi" className="max-h-48 rounded-xl border border-[var(--ilova-border)] object-contain" />
-              )}
-              <div className="space-y-1.5 text-xs">
-                {item.variantlar.map((v, vIdx) => {
-                  const buTogri = v.id === item.togriId
-                  const buTanlangan = v.id === item.tanlanganId
-                  const harf = String.fromCharCode(65 + vIdx)
-                  return (
-                    <div
-                      key={v.id}
-                      className={`rounded-xl border px-3 py-2 flex items-start gap-2 ${
-                        buTogri
-                          ? 'border-emerald-400/50 bg-emerald-500/15 text-emerald-100'
-                          : buTanlangan
-                            ? 'border-rose-400/50 bg-rose-500/15 text-rose-100'
-                            : 'border-[var(--ilova-border)] bg-white/[0.02] text-slate-300'
-                      }`}
-                    >
-                      <span className="font-bold uppercase shrink-0">{harf})</span>
-                      <div className="flex-1 min-w-0">
-                        {v.rasmUrl && <img src={v.rasmUrl} alt={`${harf} variant rasmi`} className="max-h-36 max-w-full rounded-lg bg-white object-contain p-1.5" />}
-                    <BoyitilganMatn matn={v.matn} />
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
-              {item.izoh && (
-                <div className="rounded-xl bg-white/5 px-3 py-2 text-xs text-cyan-100">
-                  <strong className="text-cyan-300">Izoh: </strong>
-                  <BoyitilganMatn matn={item.izoh} />
-                </div>
-              )}
+              Hammasi ({tahlil.length})
+            </button>
+            <button
+              type="button"
+              aria-pressed={filtr === 'xato'}
+              onClick={() => setFiltr('xato')}
+              className={`${s.tahlilFiltrBtn} ${filtr === 'xato' ? s.tahlilFiltrFaol : ''}`}
+            >
+              Xatolar ({xatoSoni})
+            </button>
+            <button
+              type="button"
+              aria-pressed={filtr === 'togri'}
+              onClick={() => setFiltr('togri')}
+              className={`${s.tahlilFiltrBtn} ${filtr === 'togri' ? s.tahlilFiltrFaol : ''}`}
+            >
+              To‘g‘ri ({togriSoni})
+            </button>
+          </div>
+
+          <div className={s.xaritaQator} aria-label="Savollar natija xaritasi">
+            {tahlil.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => savolgaSakragich(item.id)}
+                className={`${s.xaritaNuqta} ${item.togri ? s.xaritaTogri : s.xaritaXato}`}
+                aria-label={`${item.tartib}-savol, ${item.togri ? 'to‘g‘ri' : 'xato'}`}
+              >
+                <span>{item.tartib}</span>
+                <span>{item.togri ? '✓' : '✗'}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* 4. Kalit yopiq yoki Tahlil kartalari */}
+      {baho.kalitYopiq ? (
+        <div className={s.kalitYopiqKarta}>
+          <span className={s.kartaIkon}>
+            <Ikon nom="qulf" olcham={20} className="text-amber-300" />
+          </span>
+          <div className="text-base font-extrabold">
+            Kalitlar hozircha yopiq ({baho.joriyKetmaKet || 0} / {baho.kerakliKetmaKet || 3})
+          </div>
+          <div className={s.qadamNuqtalar} aria-hidden="true">
+            {Array.from({ length: baho.kerakliKetmaKet || 3 }).map((_, idx) => (
+              <span
+                key={idx}
+                className={`${s.qadamNuqta} ${idx < (baho.joriyKetmaKet || 0) ? s.qadamNuqtaFaol : ''}`}
+              />
+            ))}
+          </div>
+          <p className="text-xs text-[var(--ilova-muted)] leading-relaxed max-w-md">
+            {(typeof baho.kalitMaslahat === 'string' ? baho.kalitMaslahat : baho.kalitMaslahat?.xabar) ||
+              `To‘g‘ri javoblarni ochish uchun testni ketma-ket ${baho.kerakliKetmaKet || 3} marta ${baho.otishFoiz || 80}%+ bilan topshiring.`}
+          </p>
+          {Array.isArray(baho.kalitMaslahat?.xatoRaqamlar) && baho.kalitMaslahat.xatoRaqamlar.length > 0 && (
+            <div className="flex flex-wrap justify-center gap-1.5 pt-1">
+              {baho.kalitMaslahat.xatoRaqamlar.map((raqam) => (
+                <span key={raqam} className={`${s.xaritaNuqta} ${s.xaritaXato}`}>
+                  #{raqam}
+                </span>
+              ))}
             </div>
-          ))
-        )}
-      </div>
+          )}
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {korsatiladigan.map((item) => {
+            const saqlangan = saqlanganlar.has(`${test.id}:${item.id}`)
+            return (
+              <article
+                id={`jda-tahlil-${item.id}`}
+                key={item.id}
+                className={`${s.tahlilKarta} ${item.togri ? s.tahlilKartaTogri : s.tahlilKartaXato}`}
+              >
+                <div className={s.tahlilKartaBosh}>
+                  <span className={s.savolRaqam}>{item.tartib}-savol</span>
+                  <div className="flex items-center gap-2">
+                    <span className={`${s.holatBadge} ${item.togri ? s.badgeTogri : s.badgeXato}`}>
+                      {item.togri ? 'To‘g‘ri ✓' : item.tanlanganId ? 'Xato ✗' : 'Belgilanmagan'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => savolSaqla(item.id)}
+                      className={`${s.saqlaIkonBtn} ${saqlangan ? s.saqlaIkonFaol : ''}`}
+                      title={saqlangan ? 'Saqlangan' : 'Savolni saqlash'}
+                      aria-label={saqlangan ? 'Saqlanganlardan olib tashlash' : 'Savolni saqlash'}
+                    >
+                      <Ikon nom="saqlash" olcham={16} />
+                    </button>
+                  </div>
+                </div>
+
+                <div className={s.tahlilSavolMatn}>
+                  <BoyitilganMatn matn={item.matn} />
+                </div>
+
+                {item.rasmUrl && (
+                  <img
+                    src={item.rasmUrl}
+                    alt="Savol rasmi"
+                    onError={(e) => { e.currentTarget.style.display = 'none' }}
+                    className="max-h-48 rounded-xl border border-[var(--ilova-border)] bg-[#f4faf8] p-1.5 object-contain"
+                  />
+                )}
+
+                <div className="space-y-2">
+                  {item.variantlar.map((v, vIdx) => {
+                    const buTogri = v.id === item.togriId
+                    const buTanlangan = v.id === item.tanlanganId
+                    const harf = String.fromCharCode(65 + vIdx)
+                    return (
+                      <div
+                        key={v.id}
+                        className={`${s.tahlilVariant} ${
+                          buTogri
+                            ? s.tahlilVariantTogri
+                            : buTanlangan
+                              ? s.tahlilVariantXato
+                              : s.tahlilVariantXira
+                        }`}
+                      >
+                        <span className={s.variantHarf}>{harf}</span>
+                        <div className="flex-1 min-w-0">
+                          {v.rasmUrl && (
+                            <img
+                              src={v.rasmUrl}
+                              alt={`${harf} variant rasmi`}
+                              onError={(e) => { e.currentTarget.style.display = 'none' }}
+                              className="mb-1.5 max-h-36 max-w-full rounded-lg bg-white object-contain p-1.5"
+                            />
+                          )}
+                          <BoyitilganMatn matn={v.matn} />
+                        </div>
+                        {buTogri && (
+                          <span className={`${s.variantTag} text-emerald-300`}>
+                            {buTanlangan ? 'To‘g‘ri ✓' : 'Kalit ✓'}
+                          </span>
+                        )}
+                        {buTanlangan && !buTogri && (
+                          <span className={`${s.variantTag} text-rose-300`}>Sizning javob</span>
+                        )}
+                      </div>
+                    )
+                  })}
+                </div>
+
+                {item.izoh && (
+                  <div className={s.izohQuti}>
+                    <div>
+                      <strong>Yechim: </strong>
+                      <BoyitilganMatn matn={item.izoh} />
+                    </div>
+                  </div>
+                )}
+              </article>
+            )
+          })}
+        </div>
+      )}
     </div>
   )
 }

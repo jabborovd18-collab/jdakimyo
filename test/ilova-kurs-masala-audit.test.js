@@ -2,10 +2,13 @@ import { describe, test, beforeEach, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { register } from 'node:module'
 
+// Ikkinchi bosqich (pullik kurslar) regressiya sinovlari; amaldagi 1-bosqich test/ilova-kurs-bepul-bosqich.test.js da sukut holatda tekshiriladi.
+process.env.ILOVA_BEPUL_BOSQICH = 'false'
 register(new URL('./helpers/ilova-loader-hooks.mjs', import.meta.url))
 
 const { mockState, resetMocks } = await import('./helpers/mocks/state.mjs')
 const { yaratSorovLimitMock } = await import('./helpers/in-memory-sorov-limit.mjs')
+const { savollarKalitXeshi, kalitMos } = await import('../lib/ilova-masala-ombor.js')
 const masalaRoute = await import('../app/api/ilova/kurs/masala/route.js')
 const adminMasalaRoute = await import('../app/api/admin/ilova-kurs/masala/route.js')
 const { MASALA_RANG, birinchiJsonObyektniAjrat, foydalanuvchiMatniniTozala, daftarRasmlariniTekshir } = await import(
@@ -337,10 +340,10 @@ function yaratMasalaBazaMock({ txXatoRejim = { yoqilgan: false } } = {}) {
           _count: { masalalar: savollar.length, topshiriqlar: topshiriqlar.size },
         },
       ],
-      findUnique: async ({ where, include }) => {
+      findUnique: async ({ where, include, select }) => {
         if (where.id !== toplam.id) return null
         const out = klon(toplam)
-        if (include?.masalalar) out.masalalar = klon(savollar)
+        if (include?.masalalar || select?.masalalar) out.masalalar = klon(savollar)
         if (include?._count) out._count = { masalalar: savollar.length }
         return out
       },
@@ -468,6 +471,7 @@ function yaratMasalaBazaMock({ txXatoRejim = { yoqilgan: false } } = {}) {
         for (const n of natijalar) {
           if (where?.topshiriqId && n.topshiriqId !== where.topshiriqId) continue
           if (typeof where?.yechimKorildi === 'boolean' && Boolean(n.yechimKorildi) !== where.yechimKorildi) continue
+          if (where?.yechimKorilganAt && !n.yechimKorilganAt) continue
           Object.assign(n, klon(data))
           count += 1
         }
@@ -563,6 +567,91 @@ describe('Masala Backend Chuqur Auditi (/api/ilova/kurs/masala)', () => {
     else process.env.DEEPSEEK_API_KEY = aslDeepseek
     if (aslR2Id === undefined) delete process.env.R2_ACCOUNT_ID
     else process.env.R2_ACCOUNT_ID = aslR2Id
+  })
+
+  test('Kalit versiyasi birlik, asosiy son, shart va aniqlikdagi farqni ko‘radi', () => {
+    const m = { raqam: 1, togriKalit: '8', asosiySon: 8, birlik: 'g', ruxsatXatoFoiz: 2 }
+    const hash = savollarKalitXeshi([m])
+    assert.equal(kalitMos(hash.split('.')[0], hash), true)
+    assert.equal(kalitMos(hash, savollarKalitXeshi([{ ...m, namunaMasalasi: 'yangi' }])), true)
+    for (const t of [{ birlik: 'kg' }, { asosiySon: 9 }, { ruxsatXatoFoiz: 0 }, { shartMatn: 'element' }]) {
+      assert.equal(kalitMos(hash, savollarKalitXeshi([{ ...m, ...t }])), false)
+    }
+  })
+
+  test('Buzilgan javobda zaxira, qisman o‘qilganda bet raqami va qabul belgisi', async () => {
+    const db = yaratMasalaBazaMock()
+    mockState.prisma = db
+    mockState.session = { user: { id: 'u_talaba1', role: 'student' } }
+    process.env.GEMINI_API_KEY = 'test-sandbox'
+    const yaxshi = { rasmSifati: 'yaroqli', masalalar: [
+      { yozilganRaqam: 1, mosRaqam: 1, hisobKalit: '8 g', yakuniyKalit: '8 g', yechimBor: true, yechimQadamlari: 'm = 0.2 * 40 = 8 g', mantiqTogri: true },
+    ] }
+    globalThis.fetch = async url => String(url).includes('anthropic')
+      ? anthropicJsonJavob({ masalalar: [null] }) : geminiJsonJavob(yaxshi)
+    const natija = await daftarRasmlariniTekshir({
+      rasmlar: [{ buffer: Buffer.from(await pngFaylYasa(4096, 440).arrayBuffer()), mimeType: 'image/png' }],
+      savollar: [{ raqam: 1, togriKalit: '8 g', asosiySon: 8, birlik: 'g' }],
+    })
+    assert.equal(natija.providerMeta.visionProvayder, 'gemini')
+    // Keyingi holat faqat bitta xizmatdagi xira betni sinaydi.
+    delete process.env.GEMINI_API_KEY
+    let i = 0
+    globalThis.fetch = async () => anthropicJsonJavob(i++ === 0 ? yaxshi : { rasmSifati: 'xira', masalalar: [] })
+    const id = 'abc12345-1234-1234-1234-123456789abc'
+    const res = await masalaRoute.POST(multipartSorov('mt_audit_1', [pngFaylYasa(4096, 441), pngFaylYasa(4096, 442)], { 'x-daftar-id': id }))
+    const javob = await res.json()
+    assert.equal(res.status, 200)
+    assert.deepEqual(javob.topshiriq.qaytaBetlar, [2])
+    const hol = await masalaRoute.GET(sorovYasa('https://www.jdakimyo.uz/api/ilova/kurs/masala?toplamId=mt_audit_1'))
+    const d = await hol.json()
+    assert.equal(d.topshiriq.sorovId, id)
+    assert.equal(d.topshiriq.band, false)
+    assert.deepEqual(d.topshiriq.qaytaBetlar, [2])
+  })
+
+  test('Ikki xizmat zid o‘qisa avvalgi baho va urinish saqlanadi, matn faqat admin uchun qoladi', async () => {
+    const db = yaratMasalaBazaMock()
+    mockState.prisma = db
+    mockState.session = { user: { id: 'u_talaba1', role: 'student' } }
+    const nusxa = son => ({rasmSifati:'yaroqli',masalalar:[{
+      yozilganRaqam:1,yozuv:'m = 2 * 3 = '+son+' g',hisobKalit:son+' g',yechimBor:true,mantiqTogri:true
+    }]})
+    globalThis.fetch=async url=>String(url).includes('anthropic') ? anthropicJsonJavob(nusxa(6)) : geminiJsonJavob(nusxa(7))
+    const yukla = id=>masalaRoute.POST(multipartSorov('mt_audit_1',[pngFaylYasa(4096,id)]))
+    const old = await (await yukla(445)).json()
+    assert.equal(old.success,true)
+    const top=()=>db._state.getTopshiriq('mt_audit_1','u_talaba1')
+    const urinish=top().providerMeta.urinishlar[1]
+    assert.equal(urinish,1)
+    db._state.setCooldownOrqaga('mt_audit_1','u_talaba1')
+    process.env.GEMINI_API_KEY='mock'
+    const j=await (await yukla(446)).json()
+    assert.equal(j.navbatda,true)
+    assert.equal(top().holat,'tekshirilmoqda')
+    assert.equal(top().providerMeta.urinishlar[1],urinish)
+    assert.deepEqual(top().providerMeta.noaniqRaqamlar,[1])
+    assert.ok(top().providerMeta.farqlar[1].gemini.includes('7 g'))
+    assert.ok(!JSON.stringify(j).includes('7 g'))
+    assert.equal(j.natijalar[0].rang,old.natijalar[0].rang)
+    assert.equal(j.topshiriq.ustozKorigi,true)
+    mockState.session = { user: { id:'u_admin',role:'superadmin' } }
+    const url='https://www.jdakimyo.uz/api/admin/ilova-kurs/masala'
+    const detal=await (await adminMasalaRoute.GET(sorovYasa(url+'?topshiriqId='+top().id))).json()
+    assert.equal(detal.topshiriq.farqlar[1].claude,'m = 2 * 3 = 6 g')
+    const yubor=body=>adminMasalaRoute.POST(sorovYasa(url,{
+      method:'POST', headers:{'content-type':'application/json', origin:'https://www.jdakimyo.uz',host:'www.jdakimyo.uz'},
+      body:{topshiriqId:top().id,...body},
+    }))
+    assert.equal((await yubor({amal:'topshiriq_qayta_tekshir',provayder:'gemini'})).status,409)
+    const baholar=Array.from({length:5},(_,i)=>({raqam:i+1,rang:i===0?MASALA_RANG.SARIQ:MASALA_RANG.QIZIL}))
+    assert.equal((await yubor({amal:'topshiriq_qolda_bahola',baholar})).status,400)
+    assert.equal(top().holat,'tekshirilmoqda')
+    baholar[0].korildi=true
+    assert.equal((await yubor({amal:'topshiriq_qolda_bahola',baholar})).status,200)
+    assert.equal(top().holat,'tekshirildi')
+    assert.deepEqual(top().providerMeta.farqlar,{})
+
   })
 
   test('1-bo‘lim: Multipart POST (1 ta, 6 ta, >6 ta, takroriy, buzilgan, kichik va >4 MB -> 413) validatsiyasi', async () => {
@@ -846,7 +935,9 @@ describe('Masala Backend Chuqur Auditi (/api/ilova/kurs/masala)', () => {
 
     // 3.2 Vision 503 (kutilmagan uzilish) -> 200 navbatga ("tekshirilmoqda") saqlanadi, avvalgi natija buzilmaydi!
     globalThis.fetch = async () => new Response('Service Unavailable', { status: 503 })
+    mockState.blobFail = true
     const r503 = await masalaRoute.POST(multipartSorov('mt_audit_1', [pngFaylYasa(4096, 603)]))
+    mockState.blobFail = false
     assert.equal(r503.status, 200)
     const j503 = await r503.json()
     assert.equal(j503.success, true)
@@ -926,6 +1017,25 @@ describe('Masala Backend Chuqur Auditi (/api/ilova/kurs/masala)', () => {
     mockState.prisma = db
     mockState.session = { user: { id: 'u_talaba1', role: 'student' } }
 
+    const logs = []
+    db.profilLog = {
+      create: async ({data}) => logs.push(data),
+      createMany: async ({data}) => logs.push(...data),
+      upsert: async ({create}) => {
+        const old = logs.find(x=>x.id===create.id)
+        if (old) return old
+        logs.push(create)
+        return create
+      },
+      findFirst: async ({where}) => logs.find(x=>x.id===where.id && x.holat===where.holat),
+      updateMany: async ({where,data}) => {
+        const row=logs.find(x=>x.id===where.id && x.holat===where.holat)
+        if (row) Object.assign(row,data)
+        return {count:row?1:0}
+      },
+      findMany: async ({where}) => logs.filter(x=>x.userId===where.userId && (!where.holat || x.holat===where.holat)),
+      count: async ({where}) => logs.filter(x=>x.holat===where.holat && x.userId===where.userId).length,
+    }
     const ranglarniSana = (masalalar) => ({
       yashilSoni: masalalar.filter((m) => m.rang === MASALA_RANG.YASHIL).length,
       binafshaSoni: masalalar.filter((m) => m.rang === MASALA_RANG.BINAFSHA).length,
@@ -978,6 +1088,34 @@ describe('Masala Backend Chuqur Auditi (/api/ilova/kurs/masala)', () => {
 
     const get1 = await masalaRoute.GET(sorovYasa('https://www.jdakimyo.uz/api/ilova/kurs/masala?toplamId=mt_audit_1'))
     const g1Json = await get1.json()
+    const qadam = body => masalaRoute.POST(sorovYasa('https://www.jdakimyo.uz/api/ilova/kurs/masala',{
+      method:'POST', headers:{'content-type':'application/json'}, body:{toplamId:'mt_audit_1',...body},
+    }))
+    assert.equal(logs[0].meta.baholar.length,5)
+    assert.equal((await qadam({amal:'qadamlar',qatorlar:[{tur:'yordam',n:2}],userId:'u_talaba2'})).status,200)
+    assert.equal(logs.at(-1).userId,'u_talaba1')
+    assert.equal((await qadam({amal:'qadamlar',qatorlar:[{tur:'masala_natija'}]})).status,400)
+    const e = {amal:'etiroz',topshiriqId:g1Json.topshiriq.id,sorovId:g1Json.topshiriq.sorovId,
+      raqam:2,rang:MASALA_RANG.KULRANG,sabab:0}
+    assert.equal((await qadam({...e,topshiriqId:'boshqa'})).status,409)
+    assert.equal((await qadam(e)).status,200)
+    assert.equal((await qadam(e)).status,200)
+    assert.equal(logs.filter(x=>x.amal==='masala_etiroz').length,1)
+    const list = () => adminMasalaRoute.GET(sorovYasa('https://www.jdakimyo.uz/api/admin/ilova-kurs/masala?jurnal=1&ishtirokchi=u_talaba1&tur=ochiq'))
+    assert.equal((await list()).status,403)
+    mockState.session = { user: { id:'u_admin',role:'superadmin' } }
+    const etirozlar = await (await list()).json()
+    assert.equal(etirozlar.soni,1)
+    const yop = await adminMasalaRoute.POST(sorovYasa('https://www.jdakimyo.uz/api/admin/ilova-kurs/masala',{
+      method:'POST',headers:{'content-type':'application/json',origin:'https://www.jdakimyo.uz',host:'www.jdakimyo.uz'},
+      body:{amal:'etiroz_yop',id:etirozlar.rows[0].id},
+    }))
+    assert.equal(yop.status,200)
+    assert.equal((await (await list()).json()).soni,0)
+    mockState.session = { user: { id: 'u_talaba1', role: 'student' } }
+    assert.equal((await (await qadam(e)).json()).holat,'korildi')
+    const tek = await masalaRoute.GET(sorovYasa('https://www.jdakimyo.uz/api/ilova/kurs/masala?toplamId=mt_audit_1'))
+    assert.equal((await tek.json()).masalalar.find(x=>x.raqam===2).etirozHolati,'korildi')
     assert.deepEqual(ranglarniSana(g1Json.masalalar), {
       yashilSoni: 1,
       binafshaSoni: 0,
@@ -1069,6 +1207,9 @@ describe('Masala Backend Chuqur Auditi (/api/ilova/kurs/masala)', () => {
     const get3 = await masalaRoute.GET(sorovYasa('https://www.jdakimyo.uz/api/ilova/kurs/masala?toplamId=mt_audit_1'))
     const g3Json = await get3.json()
     assert.equal(g3Json.topshiriq.otdi, true)
+    assert.equal(g3Json.masalalar.find(m => m.raqam === 2).urinishSoni, 2, 'Bo‘sh yozuv urinish emas')
+    assert.equal(g3Json.masalalar.find(m => m.raqam === 3).urinishSoni, 2)
+    assert.equal(g3Json.masalalar.find(m => m.raqam === 4).urinishSoni, 1)
     assert.equal(g3Json.topshiriq.yashilSoni, 4)
     assert.equal(g3Json.topshiriq.binafshaSoni, 1)
     assert.deepEqual(ranglarniSana(g3Json.masalalar), {
@@ -1079,7 +1220,17 @@ describe('Masala Backend Chuqur Auditi (/api/ilova/kurs/masala)', () => {
       qizilSoni: g3Json.topshiriq.qizilSoni,
     })
 
-    // 4.4 yechim_och: #4 (YASHIL) masalaning yechimi ochilganda BINAFSHA ga tushadi va topshiriq hisobi GET bilan 100% mos qoladi
+    // Mustaqil bajarilgach yechimni ko‘rish bahoni o‘zgartirmaydi.
+    const oldin = db._state.getTopshiriq('mt_audit_1', 'u_talaba1').yashilSoni
+    const aslYoz = db.kursMasalaNatija.upsert
+    db.kursMasalaNatija.upsert = async () => { throw new Error('sinov') }
+    const uzildi = await masalaRoute.POST(sorovYasa('https://www.jdakimyo.uz/api/ilova/kurs/masala', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: { amal: 'yechim_och', toplamId: 'mt_audit_1', raqam: 4 },
+    }))
+    db.kursMasalaNatija.upsert = aslYoz
+    assert.equal(uzildi.status, 500)
+    assert.equal(db._state.getTopshiriq('mt_audit_1', 'u_talaba1').yashilSoni, oldin)
     const yechimOchRes = await masalaRoute.POST(
       sorovYasa('https://www.jdakimyo.uz/api/ilova/kurs/masala', {
         method: 'POST',
@@ -1095,10 +1246,15 @@ describe('Masala Backend Chuqur Auditi (/api/ilova/kurs/masala)', () => {
     const g4Json = await get4.json()
     const m4 = g4Json.masalalar.find((m) => m.raqam === 4)
     assert.equal(m4.yechimKorildi, true)
-    assert.equal(m4.rang, MASALA_RANG.BINAFSHA, 'Yechimi ko‘rilgan masala GET da BINAFSHA bo‘lishi shart')
-    assert.equal(g4Json.topshiriq.yashilSoni, 3)
-    assert.equal(g4Json.topshiriq.binafshaSoni, 2)
-    assert.equal(g4Json.topshiriq.otdi, false, 'binafshaMax=1 oshgani uchun joriy otdi false bo‘ladi')
+    assert.equal(m4.rang, MASALA_RANG.YASHIL)
+    assert.equal(g4Json.topshiriq.yashilSoni, 4)
+    assert.equal(g4Json.topshiriq.binafshaSoni, 1)
+    assert.equal(g4Json.topshiriq.otdi, true)
+    const erta = await masalaRoute.POST(sorovYasa('https://www.jdakimyo.uz/api/ilova/kurs/masala', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: { amal: 'yechim_och', toplamId: 'mt_audit_1', raqam: g4Json.masalalar.find(m => m.rang === MASALA_RANG.BINAFSHA).raqam },
+    }))
+    assert.equal(erta.status, 403)
     assert.equal(db._state.getTopshiriq('mt_audit_1', 'u_talaba1').avvalOtdi, true, 'avvalOtdi bayrog‘i saqlanib qoladi')
 
     // 4.5 Boshqa foydalanuvchi izolatsiyasi (IDOR va ruxsatlar):
@@ -1245,6 +1401,19 @@ describe('Masala Backend Chuqur Auditi (/api/ilova/kurs/masala)', () => {
     assert.equal(detJson.topshiriq.korishRasmlar.length, 1)
     assert.ok(String(detJson.topshiriq.navbatSababi || '').includes('429'))
 
+    const sinovBaho = (baholar, extra = {}) => adminMasalaRoute.POST(
+      sorovYasa('https://www.jdakimyo.uz/api/admin/ilova-kurs/masala', {
+        method: 'POST', headers: { 'content-type': 'application/json', origin: 'https://www.jdakimyo.uz', host: 'www.jdakimyo.uz' },
+        body: { amal: 'topshiriq_qolda_bahola', topshiriqId: t1Id, baholar, ...extra },
+      }),
+    )
+    const bitta = { raqam: 1, rang: MASALA_RANG.YASHIL }
+    assert.equal((await sinovBaho([bitta], { korilganVaqt: '2000-01-01T00:00:00Z' })).status, 409)
+    assert.equal((await sinovBaho([bitta], { kalitVersiyasi: 'eski' })).status, 409)
+    for (const qator of [[bitta], [bitta,bitta], [{...bitta, raqam: 1.5}], [{...bitta, raqam: 77}], [{...bitta, rang:'noma’lum'}]]) {
+      assert.equal((await sinovBaho(qator)).status, 400)
+      assert.equal(db._state.getTopshiriq('mt_audit_1', 'u_talaba1').holat, 'tekshirilmoqda')
+    }
     const qoldaRes = await adminMasalaRoute.POST(
       sorovYasa('https://www.jdakimyo.uz/api/admin/ilova-kurs/masala', {
         method: 'POST',
@@ -1346,6 +1515,12 @@ describe('Masala Backend Chuqur Auditi (/api/ilova/kurs/masala)', () => {
     assert.equal(saqlanganTop1.holat, 'tekshirilmoqda')
     assert.equal(saqlanganTop1.providerMeta.navbatRasmlar, undefined, 'providerMeta ichida base64/URL massiv saqlanmasligi shart')
     assert.equal(saqlanganTop1.providerMeta.navbatRasmSoni, 1)
+    const sigmadi = await masalaRoute.POST(multipartSorov('mt_audit_1',
+      Array.from({ length: 6 }, (_, i) => pngFaylYasa(4096, 1800 + i))))
+    assert.equal(sigmadi.status, 409)
+    assert.equal((await sigmadi.json()).kod, 'NAVBAT')
+    assert.equal(db._state.getTopshiriq('mt_audit_1', 'u_talaba1').providerMeta.navbatRasmSoni, 1)
+    assert.equal(db._state.getTopshiriq('mt_audit_1', 'u_talaba1').tekshiruvBoshlandiAt, null)
     assert.equal(saqlanganTop1.providerMeta.rasmSoni, 1)
     assert.equal(saqlanganTop1.rasmUrllar.length, 1)
     assert.ok(saqlanganTop1.rasmUrllar[0].startsWith('data:image/png;base64,'))
@@ -1358,6 +1533,57 @@ describe('Masala Backend Chuqur Auditi (/api/ilova/kurs/masala)', () => {
     assert.equal(adminListJson.navbatTopshiriqlar.length, 1)
     assert.equal(adminListJson.navbatTopshiriqlar[0].rasmSoni, 1)
     assert.equal(adminListJson.navbatTopshiriqlar[0].rasmUrllar, undefined)
+
+    assert.equal(adminListJson.navbatTopshiriqlar[0].toplam.masalalar, undefined)
+    const navbatOl = n => adminMasalaRoute.GET(sorovYasa('https://www.jdakimyo.uz/api/admin/ilova-kurs/masala?sahifa=' + n))
+    const aslNavbat = db.kursMasalaTopshiriq.findMany
+    try {
+      db.kursMasalaTopshiriq.findMany = async ({skip,take}) => Array.from({length: 71}, (_,i) =>
+        ({...saqlanganTop1,id:String(i+1)})).slice(skip,skip+take)
+      const a = await (await navbatOl(1)).json()
+      const b = await (await navbatOl(2)).json()
+      assert.equal(a.yanaBor, true)
+      assert.equal(b.yanaBor, false)
+      assert.equal(a.navbatTopshiriqlar.length, 50)
+      assert.equal(b.navbatTopshiriqlar[0].id, '51')
+      assert.equal(b.navbatTopshiriqlar.at(-1).id, '71')
+      db.kursMasalaTopshiriq.findMany = async () => { throw new Error('sinov') }
+      assert.equal((await navbatOl(1)).status, 503)
+    } finally { db.kursMasalaTopshiriq.findMany = aslNavbat }
+    for (const [masalalar, status] of [[null,400], [[],409], [[{raqam:1,togriKalit:'8'}],409],
+      [[{raqam:1,togriKalit:'8'},{raqam:1,togriKalit:'9'}],400]]) {
+      const r = await adminMasalaRoute.POST(sorovYasa('https://www.jdakimyo.uz/api/admin/ilova-kurs/masala', {
+        method:'POST', headers:{'content-type':'application/json',origin:'https://www.jdakimyo.uz',host:'www.jdakimyo.uz'},
+        body:{ amal:'savollar_saqla', toplamId:'mt_audit_1',masalalar },
+      }))
+      assert.equal(r.status, status)
+    }
+
+    const editor = await (await adminMasalaRoute.GET(sorovYasa('https://www.jdakimyo.uz/api/admin/ilova-kurs/masala?toplamId=mt_audit_1'))).json()
+    const old = editor.toplam.tahrir
+    assert.ok(old)
+    const saqla = tahrir => adminMasalaRoute.POST(sorovYasa('https://www.jdakimyo.uz/api/admin/ilova-kurs/masala', {
+      method:'POST', headers:{'content-type':'application/json',origin:'https://www.jdakimyo.uz',host:'www.jdakimyo.uz'},
+      body:{ amal:'savollar_saqla', toplamId:'mt_audit_1',masalalar:editor.toplam.masalalar, tahrir },
+    }))
+    assert.equal((await saqla('avvalgi')).status, 409)
+    const oldTop = db.kursMasalaToplam.findUnique
+    let yozuvlar = 0
+    db.kursMasalaToplam.update = async () => ({ id:'mt_audit_1' })
+    db.kursMasalaSavol.upsert = async () => { yozuvlar++ }
+    db.kursMasalaSavol.findMany = async () => editor.toplam.masalalar.map(m => ({...m,updatedAt:new Date(100)}))
+    const yozilgan = await saqla(old)
+    assert.equal(yozilgan.status, 200)
+    assert.equal(yozuvlar, 5)
+    const keyin = (await yozilgan.json()).tahrir
+    assert.notEqual(keyin, old)
+    db.kursMasalaToplam.findUnique = async args => ({ ...await oldTop(args), masalalar: await db.kursMasalaSavol.findMany() })
+    assert.equal((await saqla(old)).status, 409)
+    assert.equal(yozuvlar, 5)
+    db.kursMasalaToplam.findUnique = oldTop
+    delete db.kursMasalaToplam.update
+    delete db.kursMasalaSavol.upsert
+    delete db.kursMasalaSavol.findMany
 
     // 6.2 Dars zanjiri "tekshirilmoqda" holatini aniq ko'rsatishi (IlovaDarsSheet uchun)
     const zanjir = darsZanjiriniHisobla({
@@ -1466,6 +1692,7 @@ describe('Masala Backend Chuqur Auditi (/api/ilova/kurs/masala)', () => {
     assert.equal(qismanNat.jami.yashilSoni, 2, 'Anthropic 2-betda yiqilganda Gemini 2-betni qutqarib ikkala masalani ham baholashi shart')
     assert.ok(gemBetChaqiruv >= 1)
 
+    delete process.env.GEMINI_API_KEY // 6.5 dagi zaxira xizmat sinovi tugadi
     // 6.6 Admin kalitni o'zgartirgach "topshiriq_qayta_tekshir" bosilganda eski kalit bo'yicha YASHIL natija ko'r-ko'rona saqlanib qolmasligi
     globalThis.fetch = async (url) => {
       const u = String(url)
@@ -1493,6 +1720,17 @@ describe('Masala Backend Chuqur Auditi (/api/ilova/kurs/masala)', () => {
 
     // Admin 1-masala to'g'ri kalitini "16 g" ga o'zgartiradi -> endi "8 g" javob YASHIL qolib ketmasligi kerak!
     db._state.setSavolKalit(1, '16 g', 16)
+    const ol = () => masalaRoute.GET(sorovYasa('https://www.jdakimyo.uz/api/ilova/kurs/masala?toplamId=mt_audit_1'))
+    assert.equal((await (await ol()).json()).topshiriq.kalitEskirgan, true)
+    const yangiBet = await masalaRoute.POST(multipartSorov('mt_audit_1', [pngFaylYasa(4096, 921)]))
+    assert.equal(yangiBet.status, 409)
+    assert.equal((await yangiBet.json()).kod, 'KALIT')
+    const eskiYechim = await masalaRoute.POST(sorovYasa('https://www.jdakimyo.uz/api/ilova/kurs/masala', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: { amal: 'yechim_och', toplamId: 'mt_audit_1', raqam: 1 },
+    }))
+    assert.equal(eskiYechim.status, 409)
+    assert.equal((await eskiYechim.json()).kod, 'KALIT')
     mockState.session = { user: { id: 'u_admin', role: 'superadmin' } }
     const yangiKalitQayta = await adminMasalaRoute.POST(
       sorovYasa('https://www.jdakimyo.uz/api/admin/ilova-kurs/masala', {
@@ -1503,6 +1741,8 @@ describe('Masala Backend Chuqur Auditi (/api/ilova/kurs/masala)', () => {
     )
     assert.equal(yangiKalitQayta.status, 200)
     const ykJson = await yangiKalitQayta.json()
+    mockState.session = { user: { id: 'u_talaba2', role: 'student' } }
+    assert.equal((await (await ol()).json()).topshiriq.kalitEskirgan, false)
     assert.equal(ykJson.jami.yashilSoni, 4, 'Kalit o‘zgargach qayta tekshiruvda eski 1-masala YASHIL saqlanib qolmasligi shart')
     assert.notEqual(ykJson.natijalar.find((n) => n.raqam === 1).rang, MASALA_RANG.YASHIL)
   })

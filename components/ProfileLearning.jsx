@@ -5,6 +5,7 @@ import Link from 'next/link'
 import toast from 'react-hot-toast'
 import { sana } from '@/lib/sana'
 import Ikon from '@/components/Ikon'
+import { xavfsizHref } from '@/lib/xavfsiz-havola'
 
 const VIEWS = {
   teachers: { title: 'Ustozlarim', subtitle: 'Siz a’zo bo‘lgan guruhlardagi ustozlar', ikon: 'ustoz' },
@@ -373,10 +374,13 @@ function LearningCard({ card, view, onOpenSubmit }) {
 
           {fayllar.length > 0 && (
             <div className="pt-2 border-t border-[var(--v3-chiziq)] space-y-1.5">
-              {fayllar.map((f, i) => (
+              {fayllar.map((f, i) => {
+                const href = xavfsizHref(f.url)
+                if (!href) return null
+                return (
                 <a
                   key={i}
-                  href={f.url}
+                  href={href}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="flex items-center gap-2 rounded-lg border border-[var(--v3-chiziq)] bg-[var(--v3-fon-2)] px-2.5 py-1.5 text-xs text-[var(--v3-matn)] hover:border-[var(--v3-urgu)] transition-all"
@@ -385,7 +389,8 @@ function LearningCard({ card, view, onOpenSubmit }) {
                   <span className="truncate flex-1">{f.nom || f.name || `Fayl #${i + 1}`}</span>
                   {f.size ? <span className="text-[10px] text-[var(--v3-xira)] font-mono">{f.size} KB</span> : null}
                 </a>
-              ))}
+                )
+              })}
             </div>
           )}
         </div>

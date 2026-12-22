@@ -91,41 +91,46 @@ export async function GET(request) {
       take: 20 // Limit
     })
 
+    const emailQidiruv = query.includes('@')
+
     // Har bir foydalanuvchi uchun do'stlik holatini aniqlash
-    const usersWithStatus = users.map(user => {
-      let status = 'none' // none, friend, sent, received
+    const usersWithStatus = users
+      .map((user) => {
+        let status = 'none' // none, friend, sent, received
+        let requestId = null
 
-      // Taklifni qabul qilish uchun uning id'si kerak: qabul qilish yangi
-      // taklif yuborish emas, mavjudini PUT bilan tasdiqlash.
-      let requestId = null
+        if (user.friendships1.length > 0 || user.friendships2.length > 0) {
+          status = 'friend'
+        } else if (user.receivedRequests.length > 0) {
+          status = 'sent' // Siz yuborgansiz
+        } else if (user.sentRequests.length > 0) {
+          status = 'received' // Sizga yuborilgan
+          requestId = user.sentRequests[0].id
+        }
 
-      if (user.friendships1.length > 0 || user.friendships2.length > 0) {
-        status = 'friend'
-      } else if (user.receivedRequests.length > 0) {
-        status = 'sent' // Siz yuborgansiz
-      } else if (user.sentRequests.length > 0) {
-        status = 'received' // Sizga yuborilgan
-        requestId = user.sentRequests[0].id
-      }
+        const dostmi = status === 'friend'
+        const maxfiylik = tozala(user.privacySettings)
+        const profilOchiq = korinadimi(maxfiylik, 'profil', { ozimniki: false, dost: dostmi })
 
-      const dostmi = status === 'friend'
-      const maxfiylik = tozala(user.privacySettings)
-      const profilOchiq = korinadimi(maxfiylik, 'profil', { ozimniki: false, dost: dostmi })
+        // Qulflangan profilga ega foydalanuvchini email orqali qidirib topishni yopamiz
+        if (emailQidiruv && !profilOchiq) return null
 
-      return {
-        id: user.id,
-        userId: user.userId,
-        username: user.username,
-        fullName: user.fullName,
-        isVerified: user.isVerified,
-        avatar: user.avatar,
-        university: user.university,
-        role: user.role,
-        bio: profilOchiq ? user.bio : null,
-        status,
-        requestId
-      }
-    })
+        return {
+          id: user.id,
+          userId: profilOchiq ? user.userId : null,
+          username: profilOchiq ? user.username : null,
+          fullName: profilOchiq ? user.fullName : 'Maxfiy foydalanuvchi',
+          isVerified: profilOchiq ? user.isVerified : false,
+          avatar: profilOchiq ? user.avatar : null,
+          university: profilOchiq ? user.university : null,
+          role: profilOchiq ? user.role : null,
+          bio: profilOchiq ? user.bio : null,
+          profilOchiq,
+          status,
+          requestId,
+        }
+      })
+      .filter(Boolean)
 
     return NextResponse.json({ users: usersWithStatus })
 

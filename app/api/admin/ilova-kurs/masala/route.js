@@ -1,6 +1,7 @@
 // app/api/admin/ilova-kurs/masala/route.js
 // Admin panel uchun v1 Masala to'plamlari (1 ta umumiy PDF + 1..30 kalitlar, 1..10 usul raqami,
 // tayyor daftar yechimlari) hamda Claude Haiku / Gemini / DeepSeek model sinov (elaklash) API.
+import { masalaQayd, bahoTafsiloti, jurnalOl, etirozYop } from '@/lib/ilova-masala-jurnal'
 import { NextResponse } from 'next/server'
 import { del, put } from '@vercel/blob'
 import { PDFDocument } from 'pdf-lib'
@@ -8,7 +9,7 @@ import { prisma } from '@/lib/prisma'
 import { checkAdminAuth } from '@/lib/admin-auth'
 import { r2ImzolanganHavola, r2KonfigOl, r2ObyektniOchir } from '@/lib/ilova-video'
 import { adminCsrfTekshir, rasmSehrliBaytTuri, xavfsizPublicHavola } from '@/lib/xavfsiz'
-import { adminRasmKorishHavolasi, omborRasminiYuklabOl, savollarKalitXeshi } from '@/lib/ilova-masala-ombor'
+import { adminRasmKorishHavolasi, omborRasminiYuklabOl, kalitMos, savollarKalitXeshi } from '@/lib/ilova-masala-ombor'
 import {
   daftarRasmlariniTekshir,
   foydalanuvchiMatniniTozala,
@@ -23,6 +24,14 @@ export const maxDuration = 60
 
 const MAX_PDF_BYTES = 25 * 1024 * 1024
 const ADMIN_LOCK_TTL_MS = 65_000
+
+function tahrirBelgisi(savollar = []) {
+  return savollar.map(s => s.raqam + '-' + new Date(s.updatedAt ?? 0).getTime()).sort().join('|') || 'yangi'
+}
+
+function tahrirZiddiyati() {
+  return NextResponse.json({ error: 'Kalitlar o‘zgargan. Tahriringiz saqlanmadi. O‘zgarishlaringizni nusxalab, to‘plamni qayta oching.' }, { status: 409 })
+}
 
 function tozaAdminMeta(meta) {
   if (!meta || typeof meta !== 'object') return {}
@@ -43,6 +52,7 @@ async function adminTopshiriqQulfOl(top) {
   const lock = await prisma.kursMasalaTopshiriq.updateMany({
     where: {
       id: top.id,
+      updatedAt: top.updatedAt,
       OR: [{ tekshiruvBoshlandiAt: null }, { tekshiruvBoshlandiAt: { lt: lockCutoff } }],
     },
     data: { tekshiruvBoshlandiAt: adminLock },
@@ -101,6 +111,12 @@ export async function GET(request) {
     }
 
     const url = new URL(request.url)
+    if (url.searchParams.has('jurnal')) {
+      if (!huquq.foydalanuvchilar) {
+        return NextResponse.json({ error: "Ruxsat yo'q" }, { status: 403 })
+      }
+      return NextResponse.json(await jurnalOl(url.searchParams), { headers: { 'Cache-Control': 'private, no-store' } })
+    }
     const toplamId = (url.searchParams.get('toplamId') || '').trim()
     const kursId = (url.searchParams.get('kursId') || '').trim()
     const topshiriqId = (url.searchParams.get('topshiriqId') || '').trim()
@@ -157,8 +173,14 @@ export async function GET(request) {
           sariqSoni: top.sariqSoni,
           qizilSoni: top.qizilSoni,
           updatedAt: top.updatedAt,
+          kalitVersiyasi: savollarKalitXeshi(top.toplam?.masalalar || []),
+          arxivQisqargan: Boolean(meta.arxivQisqargan),
           korishRasmlar,
+          oxirgiBetlar: korishRasmlar.length === xomRasmlar.length ? meta.oxirgiBetlar || {} : {},
           navbatKorishRasmlar,
+          farqlar: meta.farqlar || {},
+          taklif: meta.savollarHash === savollarKalitXeshi(top.toplam.masalalar) ? meta.taklif || {} : {},
+          noaniqRaqamlar: Array.isArray(meta.noaniqRaqamlar) ? meta.noaniqRaqamlar : [],
           navbatSababi: meta.navbatSababi || null,
           navbatVaqt: meta.navbatVaqt || null,
           tekshiruvUsuli: meta.tekshiruvUsuli || meta.visionProvayder || null,
@@ -184,7 +206,7 @@ export async function GET(request) {
         select: { id: true, turRaqami: true, darsRaqam: true, nomi: true },
         orderBy: [{ turRaqami: 'asc' }],
       })
-      return NextResponse.json({ success: true, toplam, usulVideolar })
+      return NextResponse.json({ success: true, toplam: { ...toplam, tahrir: tahrirBelgisi(toplam.masalalar) }, usulVideolar })
     }
 
     const toplamlar = await prisma.kursMasalaToplam.findMany({
@@ -196,6 +218,8 @@ export async function GET(request) {
       },
     })
 
+    const sahifa = Math.max(1, Math.min(100000, Number.parseInt(url.searchParams.get('sahifa'), 10) || 1))
+    let yanaBor = false
     let navbatTopshiriqlar = []
     let kutilayotganSoni = 0
     try {
@@ -210,8 +234,9 @@ export async function GET(request) {
       const [royxat, kutSoni] = await Promise.all([
         prisma.kursMasalaTopshiriq.findMany({
           where: whereTop,
-          orderBy: [{ updatedAt: 'desc' }],
-          take: 50,
+          orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
+          skip: (sahifa - 1) * 50,
+          take: 51,
           select: {
             id: true,
             toplamId: true,
@@ -234,6 +259,8 @@ export async function GET(request) {
                 masalaSoni: true,
                 yashilMin: true,
                 binafshaMax: true,
+                masalalar: { select: { raqam: true, togriKalit: true, muqobilKalitlar: true,
+                  asosiySon: true, birlik: true, ruxsatXatoFoiz: true, shartMatn: true } },
                 kurs: { select: { id: true, nomi: true } },
               },
             },
@@ -242,7 +269,11 @@ export async function GET(request) {
         prisma.kursMasalaTopshiriq.count({ where: { holat: 'tekshirilmoqda' } }),
       ])
       kutilayotganSoni = kutSoni
-      navbatTopshiriqlar = royxat.map((t) => {
+      yanaBor = royxat.length > 50
+      const versiyalar = new Map()
+      navbatTopshiriqlar = royxat.slice(0, 50).map((t) => {
+        const { masalalar, ...toplam } = t.toplam || {}
+        if (!versiyalar.has(t.toplamId)) versiyalar.set(t.toplamId, savollarKalitXeshi(masalalar))
         const meta = t.providerMeta && typeof t.providerMeta === 'object' ? t.providerMeta : {}
         const rasmSoni =
           Number(meta.rasmSoni) || (Array.isArray(t.rasmUrllar) ? t.rasmUrllar.length : 0)
@@ -256,7 +287,9 @@ export async function GET(request) {
                 email: huquq.foydalanuvchilar ? t.user.email : null,
               }
             : null,
-          toplam: t.toplam,
+          toplam,
+          qaytaKorish: Boolean(meta.savollarHash && !kalitMos(meta.savollarHash, versiyalar.get(t.toplamId))),
+          versiyasiz: (!meta.savollarHash || meta.savollarHash.length === 16) && t.holat === 'tekshirildi',
           holat: t.holat,
           otdi: t.otdi,
           yashilSoni: t.yashilSoni,
@@ -265,20 +298,22 @@ export async function GET(request) {
           sariqSoni: t.sariqSoni,
           qizilSoni: t.qizilSoni,
           rasmSoni,
+          noaniqRaqamlar: Array.isArray(meta.noaniqRaqamlar) ? meta.noaniqRaqamlar : [],
           navbatSababi: meta.navbatSababi || null,
           navbatVaqt: meta.navbatVaqt || null,
           tekshiruvUsuli: meta.tekshiruvUsuli || meta.visionProvayder || null,
           updatedAt: t.updatedAt,
         }
       })
-    } catch {
-      // Minimal test mocklarida topshiriq jadvali bo'lmasa ro'yxat bo'sh qaytadi
+    } catch (e) {
+      console.error('[masala navbat]', e?.name)
+      return NextResponse.json({ error: 'Daftarlar olinmadi. Navbatni yangilang.' }, { status: 503 })
     }
 
     return NextResponse.json({
       success: true,
       toplamlar,
-      navbatTopshiriqlar,
+      navbatTopshiriqlar, sahifa, yanaBor,
       kutilayotganSoni,
       provayderlar: {
         claudeHaiku: Boolean(process.env.ANTHROPIC_API_KEY),
@@ -462,6 +497,14 @@ export async function POST(request) {
 
     const body = await request.json().catch(() => ({}))
     const { amal } = body
+    if (amal === 'etiroz_yop') {
+      if (!huquq.foydalanuvchilar) {
+        return NextResponse.json({ error: "Ruxsat yo'q" }, { status: 403 })
+      }
+      if (typeof body.id !== 'string' || !body.id.startsWith('me_')) return NextResponse.json({ success: false }, { status: 400 })
+      const success = await etirozYop(body.id, user.id)
+      return NextResponse.json({ success }, { status: success ? 200 : 409 })
+    }
 
     if (amal === 'savollar_saqla') {
       const toplamId = String(body.toplamId || '').trim()
@@ -469,24 +512,48 @@ export async function POST(request) {
       if (!toplamId) {
         return NextResponse.json({ error: 'To‘plam ID ko‘rsatilmagan.' }, { status: 400 })
       }
-      if (royxat.length === 0 && body.toliqRoyxat === false) {
+      if (!Array.isArray(body.masalalar) || (royxat.length === 0 && body.toliqRoyxat === false)) {
         return NextResponse.json({ error: 'Masalalar ro‘yxatini yuboring.' }, { status: 400 })
       }
       const toplamBor = await prisma.kursMasalaToplam.findUnique({
         where: { id: toplamId },
-        select: { id: true },
+        select: { id: true, updatedAt: true, masalaSoni: true, masalalar: { select: { raqam: true, updatedAt: true } } },
       })
       if (!toplamBor) {
         return NextResponse.json({ error: 'Masalalar to‘plami topilmadi.' }, { status: 404 })
       }
 
-      const saqlanganRaqamlar = []
-      const amallar = []
+      const raqamlar = new Set()
+      for (const m of royxat) {
+        const raqam = Number(m?.raqam)
+        if (!Number.isSafeInteger(raqam) || raqam < 1 || raqam > (toplamBor.masalaSoni || 100) ||
+            raqamlar.has(raqam) || !String(m?.togriKalit ?? '').trim()) {
+          return NextResponse.json({ error: 'Raqamlar yoki javoblarda xato bor. Kalitlar o‘zgartirilmadi.' }, { status: 400 })
+        }
+        raqamlar.add(raqam)
+      }
+      const avvalgi = toplamBor.masalalar || []
+      if (body.toliqRoyxat !== false) {
+        const ochirish = avvalgi.filter(m => !raqamlar.has(m.raqam)).map(m => m.raqam).sort((a,b) => a-b)
+        const tasdiq = Array.isArray(body.ochirish) ? [...body.ochirish].sort((a,b) => a-b) : []
+        if (JSON.stringify(ochirish) !== JSON.stringify(tasdiq) || (!royxat.length && !tasdiq.length)) {
+          return NextResponse.json({ error: 'O‘chiriladigan kalitlar ro‘yxati mos emas. To‘plamni qayta oching.' }, { status: 409 })
+        }
+      }
+      if (body.tahrir !== tahrirBelgisi(avvalgi)) return tahrirZiddiyati()
+      // Bir xil nusxani ochgan ikki muharrir bir-birining yozuvini bosib ketmasin.
+      const amallar = [prisma.kursMasalaToplam.update({
+        where: { id: toplamId, updatedAt: toplamBor.updatedAt },
+        data: {
+          updatedAt: new Date(Math.max(Date.now(), Number(toplamBor.updatedAt ?? 0) + 1)),
+          ...(body.usulVaqtKodlari !== undefined ? { usulVaqtKodlari: usulVaqtKodlariniNormallashtir(body.usulVaqtKodlari) } : {}),
+        },
+        select: { id: true },
+      })]
       for (const m of royxat) {
         const raqam = Math.floor(Number(m.raqam) || 0)
         const togriKalit = String(m.togriKalit ?? '').trim()
         if (raqam <= 0 || !togriKalit) continue
-        saqlanganRaqamlar.push(raqam)
         const ajr = kalitdanSonVaBirlik(togriKalit)
         const usulRaqami = Math.max(1, Math.min(20, parseInt(m.usulRaqami ?? '1', 10) || 1))
         const xomAsosiy =
@@ -545,27 +612,26 @@ export async function POST(request) {
           }),
         )
       }
-      if (body.toliqRoyxat !== false) {
+      if (body.toliqRoyxat !== false && body.ochirish?.length) {
         amallar.push(
           prisma.kursMasalaSavol.deleteMany({
             where: {
               toplamId,
-              ...(saqlanganRaqamlar.length > 0 ? { raqam: { notIn: saqlanganRaqamlar } } : {}),
+              raqam: { in: body.ochirish },
             },
           }),
         )
       }
-      if (amallar.length > 0) {
-        await prisma.$transaction(amallar)
+      amallar.push(prisma.kursMasalaSavol.findMany({
+        where: { toplamId }, select: { raqam: true, updatedAt: true },
+      }))
+      try {
+        const natija = await prisma.$transaction(amallar)
+        return NextResponse.json({ success: true, saqlandi: raqamlar.size, tahrir: tahrirBelgisi(natija.at(-1)) })
+      } catch (e) {
+        if (e?.code === 'P2025' || e?.code === 'P2034') return tahrirZiddiyati()
+        throw e
       }
-      if (body.usulVaqtKodlari !== undefined) {
-        const normUsullar = usulVaqtKodlariniNormallashtir(body.usulVaqtKodlari)
-        await prisma.kursMasalaToplam.update({
-          where: { id: toplamId },
-          data: { usulVaqtKodlari: normUsullar },
-        })
-      }
-      return NextResponse.json({ success: true, saqlandi: saqlanganRaqamlar.length })
     }
 
     if (amal === 'usullar_saqla') {
@@ -663,6 +729,10 @@ export async function POST(request) {
         )
       }
 
+      if ((body.korilganVaqt != null && Date.parse(body.korilganVaqt) !== new Date(top.updatedAt).getTime()) ||
+          (body.kalitVersiyasi != null && body.kalitVersiyasi !== savollarKalitXeshi(top.toplam.masalalar))) {
+        return NextResponse.json({ kod: 'ESKI_BAHO', error: 'Daftar yoki kalitlar yangilandi. Oynani qayta ochib, yangi holatni tekshiring.' }, { status: 409 })
+      }
       const adminLock = await adminTopshiriqQulfOl(top)
       if (!adminLock) {
         return NextResponse.json(
@@ -673,6 +743,10 @@ export async function POST(request) {
 
       try {
         const eskiMeta = tozaAdminMeta(top.providerMeta)
+        if (Object.keys(eskiMeta.farqlar || {}).length && (provayder !== 'auto' ||
+            !process.env.ANTHROPIC_API_KEY || !(process.env.GEMINI_API_KEY || process.env.GEMINI_API_KEY_2))) {
+          return NextResponse.json({error:'Farqlarni qo‘lda tekshiring yoki ikkala xizmat bilan qayta tekshiring.'},{status:409})
+        }
         const barchaRasmUrllar = Array.isArray(top.rasmUrllar) ? top.rasmUrllar : []
         const navbatSoni = Number(eskiMeta.navbatRasmSoni) || 0
         const navbatSlice =
@@ -683,8 +757,11 @@ export async function POST(request) {
               : []
         const joriySavollarHash = savollarKalitXeshi(top.toplam.masalalar)
         const kalitlarOzgarganmi = Boolean(
-          eskiMeta.savollarHash && eskiMeta.savollarHash !== joriySavollarHash,
+          eskiMeta.savollarHash && !kalitMos(eskiMeta.savollarHash, joriySavollarHash),
         )
+        if (navbatSlice.length > 6 || navbatSoni > navbatSlice.length || ((!navbatSlice.length || kalitlarOzgarganmi || body.barchaBetlar) && barchaRasmUrllar.length > 6)) {
+          return NextResponse.json({ error: 'Barcha sahifalarni birgalikda tekshirib bo‘lmaydi. Navbat saqlandi. Sahifalarni ko‘rib, qo‘lda baholang.' }, { status: 409 })
+        }
         const nomzodUrllar =
           !body.barchaBetlar && !kalitlarOzgarganmi && navbatSlice.length > 0
             ? navbatSlice.slice(-6)
@@ -698,7 +775,7 @@ export async function POST(request) {
         }
 
         const yuklanganRasmlar = (await Promise.all(nomzodUrllar.map((u) => omborRasminiYuklabOl(u)))).filter(Boolean)
-        if (yuklanganRasmlar.length === 0) {
+        if (yuklanganRasmlar.length !== nomzodUrllar.length) {
           return NextResponse.json(
             { error: 'Saqlangan daftar rasmlarini ombordan o‘qib bo‘lmadi — qo‘lda baholang.' },
             { status: 400 },
@@ -718,9 +795,13 @@ export async function POST(request) {
           toplam: top.toplam,
           oldingiNatijalar: mosOldingiNatijalar,
           afzalProvayder: provayder,
+          solishtir: provayder === 'auto',
           qatIyProvayder: provayder !== 'auto',
         })
 
+        if (nat.ok && new Set(nat.qabulQilinganBetIndekslari || []).size !== yuklanganRasmlar.length) {
+          return NextResponse.json({ error: 'Ayrim sahifalar o‘qilmadi. Oldingi natija saqlandi. Sahifalarni ko‘rib, qo‘lda baholang.' }, { status: 409 })
+        }
         if (!nat.ok) {
           const yangiSabab = String(nat.texnikSabab || nat.xato || 'Tekshiruv muvaffaqiyatsiz tugadi').slice(0, 400)
           await prisma.kursMasalaTopshiriq.updateMany({
@@ -730,6 +811,10 @@ export async function POST(request) {
               providerMeta: {
                 ...eskiMeta,
                 rasmSoni: barchaRasmUrllar.length,
+                ...(nat.xatoTuri === 'korik' && !body.barchaBetlar && navbatSlice.length ? {
+                  farqlar:nat.providerMeta.farqlar, noaniqRaqamlar:nat.providerMeta.noaniqRaqamlar,
+                  taklif:nat.providerMeta.taklif,
+                } : {}),
                 navbatSababi: yangiSabab,
                 oxirgiAdminUrinishVaqt: new Date().toISOString(),
               },
@@ -741,6 +826,16 @@ export async function POST(request) {
           )
         }
 
+        // Faqat navbatda turgan yangi yechim urinish sanaladi.
+        const urinishlar = { ...eskiMeta.urinishlar }
+        if (navbatSlice.length && !kalitlarOzgarganmi && !body.barchaBetlar) {
+          for (const raqam of new Set(nat.uringanRaqamlar || [])) {
+            const old = top.natijalar?.find(n => n.raqam === raqam)
+            if (nat.natijalar.some(n => n.raqam === raqam && n.rang !== MASALA_RANG.QIZIL)) {
+              urinishlar[raqam] = (urinishlar[raqam] ?? (old && old.rang !== MASALA_RANG.QIZIL ? 1 : 0)) + 1
+            }
+          }
+        }
         const korilganMap = new Map(
           (top.natijalar || []).filter((n) => n.yechimKorildi).map((n) => [n.raqam, n.yechimKorilganAt]),
         )
@@ -762,7 +857,7 @@ export async function POST(request) {
             ...(Array.isArray(eskiMeta.yuklanganHashlar) ? eskiMeta.yuklanganHashlar : []),
             ...(Array.isArray(eskiMeta.navbatHashlar) ? eskiMeta.navbatHashlar : []),
           ]),
-        ).slice(-40)
+        ).slice(-300)
 
         let yangilangan
         try {
@@ -777,6 +872,9 @@ export async function POST(request) {
                 providerMeta: {
                   ...eskiMeta,
                   ...nat.providerMeta,
+                  farqlar: {}, taklif: {},
+                  oxirgiBetlar: {},
+                  urinishlar,
                   savollarHash: joriySavollarHash,
                   rasmSoni: barchaRasmUrllar.length,
                   avvalOtdi,
@@ -811,7 +909,7 @@ export async function POST(request) {
                   maydaXato: item.maydaXato,
                   tavsif: item.tavsif,
                   yechimKorildi: item.yechimKorildi,
-                  yechimKorilganAt: korilganMap.get(item.raqam) || (item.yechimKorildi ? new Date() : null),
+                  yechimKorilganAt: korilganMap.get(item.raqam) || top.natijalar?.find(n => n.raqam === item.raqam)?.yechimKorilganAt || (item.yechimKorildi ? new Date() : null),
                 })),
               })
             }
@@ -838,6 +936,8 @@ export async function POST(request) {
           })
           .catch(() => {})
 
+        await masalaQayd(top.userId, top.toplam, amal === 'topshiriq_qolda_bahola' ? 'Ustoz baholadi' : 'Ustoz qayta tekshirtirdi',
+          { topshiriqId: top.id, ...bahoTafsiloti(yakuniyJami, yakuniyNatijalar) })
         return NextResponse.json({
           success: true,
           topshiriq: yangilangan,
@@ -872,6 +972,10 @@ export async function POST(request) {
         return NextResponse.json({ error: 'Topshiriq topilmadi' }, { status: 404 })
       }
 
+      if ((body.korilganVaqt != null && Date.parse(body.korilganVaqt) !== new Date(top.updatedAt).getTime()) ||
+          (body.kalitVersiyasi != null && body.kalitVersiyasi !== savollarKalitXeshi(top.toplam.masalalar))) {
+        return NextResponse.json({ kod: 'ESKI_BAHO', error: 'Daftar yoki kalitlar yangilandi. Oynani qayta ochib, yangi holatni tekshiring.' }, { status: 409 })
+      }
       const adminLock = await adminTopshiriqQulfOl(top)
       if (!adminLock) {
         return NextResponse.json(
@@ -890,9 +994,14 @@ export async function POST(request) {
         ])
         const kiruvchiMap = new Map()
         for (const b of kiruvchiBaholar) {
-          const raq = Math.floor(Number(b?.raqam) || 0)
-          if (raq <= 0) continue
-          const rang = ruxsatRanglar.has(b?.rang) ? b.rang : MASALA_RANG.QIZIL
+          const raq = Number(b?.raqam)
+          if (!Number.isSafeInteger(raq) || raq < 1 || kiruvchiMap.has(raq) || !ruxsatRanglar.has(b?.rang)) {
+            return NextResponse.json({ error: 'Masala raqami takrorlangan yoki baho noto‘g‘ri. Baholar saqlanmadi.' }, { status: 400 })
+          }
+          if (top.providerMeta?.farqlar?.[raq] && b.korildi !== true) {
+            return NextResponse.json({error: raq+'-masala yozuvini tekshirib baho tanlang.'},{status:400})
+          }
+          const rang = b.rang
           kiruvchiMap.set(raq, {
             rang,
             maydaXato: foydalanuvchiMatniniTozala(b?.maydaXato, null),
@@ -909,6 +1018,12 @@ export async function POST(request) {
             ? top.toplam.masalalar.map((s) => Number(s.raqam))
             : Array.from({ length: jamiSoni }, (_, i) => i + 1)
 
+        if ([...kiruvchiMap.keys()].some(r => !raqamlarRoyxati.includes(r)) ||
+            ((top.holat === 'tekshirilmoqda' || (top.providerMeta?.savollarHash &&
+              !kalitMos(top.providerMeta.savollarHash, savollarKalitXeshi(top.toplam.masalalar)))) &&
+              kiruvchiMap.size !== raqamlarRoyxati.length)) {
+          return NextResponse.json({ error: 'Masala raqamlarini tekshiring. Navbat yoki yangi kalit uchun barcha baholar kerak.' }, { status: 400 })
+        }
         const eskiNatMap = new Map((top.natijalar || []).map((n) => [Number(n.raqam), n]))
         const defaultTavsif = {
           [MASALA_RANG.YASHIL]: 'Ustoz tomonidan tekshirildi: yechim va javob to‘liq to‘g‘ri!',
@@ -928,8 +1043,8 @@ export async function POST(request) {
             raqam,
             haqiqiyRaqam: raqam,
             rang: mosRang,
-            oqilganYechim: eski?.oqilganYechim || null,
-            oqilganKalit: eski?.oqilganKalit || null,
+            oqilganYechim: top.providerMeta?.farqlar?.[raqam] || top.providerMeta?.taklif?.[raqam] ? null : eski?.oqilganYechim || null,
+            oqilganKalit: top.providerMeta?.farqlar?.[raqam] ? null : top.providerMeta?.taklif?.[raqam]?.oqilganKalit || eski?.oqilganKalit || null,
             raqamAlmashgan: Boolean(eski?.raqamAlmashgan),
             maydaXato: tanlov ? tanlov.maydaXato : foydalanuvchiMatniniTozala(eski?.maydaXato, null),
             tavsif:
@@ -951,7 +1066,7 @@ export async function POST(request) {
             ...(Array.isArray(eskiMeta.yuklanganHashlar) ? eskiMeta.yuklanganHashlar : []),
             ...(Array.isArray(eskiMeta.navbatHashlar) ? eskiMeta.navbatHashlar : []),
           ]),
-        ).slice(-40)
+        ).slice(-300)
         const barchaRasmSoni = Array.isArray(top.rasmUrllar) ? top.rasmUrllar.length : Number(eskiMeta.rasmSoni) || 0
 
         let yangilangan
@@ -975,6 +1090,7 @@ export async function POST(request) {
                   navbatVaqt: null,
                   navbatRasmSoni: 0,
                   navbatHashlar: [],
+                  noaniqRaqamlar: [], farqlar: {}, taklif: {},
                   tekshiruvUsuli: 'admin_qolda',
                   tekshirganAdminId: user.id,
                   tekshirilganVaqt: new Date().toISOString(),
@@ -1028,6 +1144,8 @@ export async function POST(request) {
           })
           .catch(() => {})
 
+        await masalaQayd(top.userId, top.toplam, amal === 'topshiriq_qolda_bahola' ? 'Ustoz baholadi' : 'Ustoz qayta tekshirtirdi',
+          { topshiriqId: top.id, ...bahoTafsiloti(yakuniyJami, yakuniyNatijalar) })
         return NextResponse.json({
           success: true,
           topshiriq: yangilangan,

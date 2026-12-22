@@ -1,7 +1,7 @@
 'use client'
 
 import Ikon from '@/components/Ikon'
-import uslub from './IlovaObuna.module.css'
+import uslub from './IlovaOquvShishasi.module.css'
 
 export default function BulutliChorakBloki({ chorak, mavzuRangi, onTolovOch, sinovHuquqi, kelajak = false }) {
   const rasm = mavzuRangi === 'violet' ? 'organika-benzol' : 'molekula-emerald'
@@ -10,31 +10,37 @@ export default function BulutliChorakBloki({ chorak, mavzuRangi, onTolovOch, sin
     (sinovHuquqi?.mumkin || sinovHuquqi?.sabab === 'tg_ulanmagan')
 
   return (
-    <section className={`${uslub.oyna} relative rounded-3xl my-3 p-4 space-y-3`}>
-      <div className={uslub.sarlavha}>
+    <section className={uslub.bulut}>
+      <div className={uslub.bulutBosh}>
         <div>
-          <span className={`${uslub.urgu} inline-flex gap-1.5 items-center text-xs font-bold`}>
+          <span className={uslub.bulutHolat}>
             <Ikon nom={kelajak ? 'yulduz' : 'qulf'} olcham={14} />
             {kelajak ? 'Keyingi bosqich' : 'Yopiq chorak'}
           </span>
-          <h3 className="mt-1 text-lg leading-tight font-bold">{chorak.nomi}</h3>
-          {chorak.tavsif && <p className="mt-2 text-sm text-slate-300">{chorak.tavsif}</p>}
+          <h3>{chorak.nomi}</h3>
+          {chorak.tavsif && <p>{chorak.tavsif}</p>}
         </div>
-        <img src={`/ilova/kurs/rasmlar/${rasm}.png`} alt="" />
+        <div className={uslub.bulutRasm} aria-hidden="true">
+          <img src={`/ilova/kurs/rasmlar/${rasm}.webp`} loading="lazy" alt="" />
+          <span><Ikon nom={kelajak ? 'yulduz' : 'qulf'} olcham={26} /></span>
+        </div>
       </div>
       {!kelajak && (
         <>
-          {sinov && <p className={`${uslub.urgu} text-sm font-bold`}>
-            Dastlabki {sinovHuquqi.sinovDarsSoni} ta dars · {sinovHuquqi.sinovKun} kun bepul
+          {sinov && <p className={uslub.bulutHolat}>
+            {sinovHuquqi.sinovDarsSoni && sinovHuquqi.sinovKun
+              ? `Dastlabki ${sinovHuquqi.sinovDarsSoni} ta dars · ${sinovHuquqi.sinovKun} kun bepul`
+              : 'Bepul sinov mavjud'}
           </p>}
           {chorak.narxSom > 0 && (
-            <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+            <div className={uslub.bulutNarx}>
               <span>{chorak.obunaKun > 0 ? `${chorak.obunaKun} kunlik obuna` : 'Doimiy kirish'}</span>
               <strong>{Number(chorak.narxSom).toLocaleString('uz-UZ')} so‘m</strong>
             </div>
           )}
-          <button type="button" onClick={() => onTolovOch?.(chorak)} className={uslub.asosiy}>
+          <button type="button" onClick={() => onTolovOch?.(chorak)}>
             {sinov ? 'Sinov va obuna shartlari' : 'Kursga yozilish'}
+            <Ikon nom="ong" olcham={17} />
           </button>
         </>
       )}

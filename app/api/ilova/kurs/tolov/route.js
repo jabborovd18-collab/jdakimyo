@@ -7,6 +7,7 @@ import { del, put } from '@vercel/blob'
 import { ilovaSessiyaOl } from '@/lib/ilova-sessiya'
 import { prisma } from '@/lib/prisma'
 import { ILOVA_ROBOTS_SARLAVHA } from '@/lib/ilova-kurs'
+import { BEPUL_YOPILGAN_XABARLAR, ilovaFaqatBepulBosqichmi } from '@/lib/ilova-bepul'
 import {
   chekRasmImzola,
   chekSkrinshotiniOqi,
@@ -131,6 +132,9 @@ export async function GET(request) {
     if (!session?.user?.id) {
       return NextResponse.json({ error: 'Kirish talab qilinadi' }, { status: 401, headers: ILOVA_ROBOTS_SARLAVHA })
     }
+    if (ilovaFaqatBepulBosqichmi()) {
+      return NextResponse.json({ error: BEPUL_YOPILGAN_XABARLAR.tolov, sabab: 'bepul_bosqich' }, { status: 403, headers: ILOVA_ROBOTS_SARLAVHA })
+    }
 
     const url = new URL(request.url)
     const tanlanganKursId = (url.searchParams.get('kursId') || '').trim()
@@ -216,6 +220,9 @@ export async function POST(request) {
     const session = await ilovaSessiyaOl(request)
     if (!session?.user?.id) {
       return NextResponse.json({ error: 'Avval tizimga kiring.' }, { status: 401, headers: ILOVA_ROBOTS_SARLAVHA })
+    }
+    if (ilovaFaqatBepulBosqichmi()) {
+      return NextResponse.json({ error: BEPUL_YOPILGAN_XABARLAR.tolov, sabab: 'bepul_bosqich' }, { status: 403, headers: ILOVA_ROBOTS_SARLAVHA })
     }
 
     const user = await prisma.user.findUnique({
@@ -304,6 +311,18 @@ export async function POST(request) {
       })
 
       const saqlandi = await prisma.$transaction(async (tx) => {
+        if (typeof tx?.$queryRaw === 'function') {
+          await tx.$queryRaw`SELECT "id" FROM "Tolov" WHERE "id" = ${tolov.id} FOR UPDATE`
+        }
+        const dublikatTx = await tx.tolov.findFirst({
+          where: {
+            chekHash,
+            holat: { in: ['kutilmoqda', 'tasdiqlandi'] },
+            id: { not: tolov.id },
+          },
+          select: { id: true },
+        })
+        if (dublikatTx) return { sabab: 'dublikat' }
         const joriy = await tx.tolov.findUnique({
           where: { id: tolov.id },
           select: { holat: true, aiTahlil: true, chekRasmUrl: true },
@@ -331,9 +350,11 @@ export async function POST(request) {
         }
         const status = saqlandi?.sabab === 'limit' ? 429 : 409
         const msg =
-          saqlandi?.sabab === 'limit'
-            ? 'Bu to‘lovga chek maksimal 2 marta yuklanadi.'
-            : 'To‘lov holati parallel ravishda o‘zgartirilgan.'
+          saqlandi?.sabab === 'dublikat'
+            ? 'Ushbu chek skrinshoti allaqachon boshqa to‘lovda ishlatilgan.'
+            : saqlandi?.sabab === 'limit'
+              ? 'Bu to‘lovga chek maksimal 2 marta yuklanadi.'
+              : 'To‘lov holati parallel ravishda o‘zgartirilgan.'
         return NextResponse.json({ error: msg }, { status, headers: ILOVA_ROBOTS_SARLAVHA })
       }
       const tahlil = saqlandi.tahlil
@@ -390,7 +411,7 @@ export async function POST(request) {
     if (!kurs || !kurs.faol) {
       return NextResponse.json({ error: 'Kurs topilmadi.' }, { status: 404, headers: ILOVA_ROBOTS_SARLAVHA })
     }
-    if (!sozlama?.tolovKartaRaqam) {
+    if (!String(sozlama?.tolovKartaRaqam || '').trim()) {
       return NextResponse.json(
         { error: 'Karta raqami hali sozlanmagan. Admin bilan bog‘laning.' },
         { status: 400, headers: ILOVA_ROBOTS_SARLAVHA },
@@ -474,7 +495,7 @@ export async function POST(request) {
           })
         }
 
-        const yangiNoyob = await noyobSummaTop(asosiySumma)
+        const yangiNoyob = await noyobSummaTop(asosiySumma, db)
         let yaratilgan = null
         for (let ur = 0; ur < 5 && !yaratilgan; ur += 1) {
           try {
@@ -483,7 +504,7 @@ export async function POST(request) {
                 userId: user.id,
                 kursId: kurs.id,
                 summa: asosiySumma,
-                noyobSumma: ur === 0 ? yangiNoyob : await noyobSummaTop(asosiySumma),
+                noyobSumma: ur === 0 ? yangiNoyob : await noyobSummaTop(asosiySumma, db),
                 tranzaksiyaId: tranzaksiyaKodYarat(),
                 holat: 'kutilmoqda',
                 manba: 'karta_chek',

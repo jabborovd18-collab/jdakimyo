@@ -6,7 +6,7 @@ import { checkAdminAuth } from '@/lib/admin-auth'
 // GET - Bloklangan foydalanuvchilar
 export async function GET() {
   try {
-    const { isAdmin } = await checkAdminAuth()
+    const { isAdmin } = await checkAdminAuth('foydalanuvchilar')
     if (!isAdmin) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
 
     const bannedUsers = await prisma.user.findMany({
@@ -47,13 +47,27 @@ export async function GET() {
 // PUT - Foydalanuvchini ochish (unban)
 export async function PUT(request) {
   try {
-    const { isAdmin, user: admin } = await checkAdminAuth()
+    const { isAdmin, isSuperAdmin, user: admin } = await checkAdminAuth('foydalanuvchilar')
     if (!isAdmin) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    if (!isSuperAdmin && admin?.role !== 'admin') {
+      return NextResponse.json({ error: 'Faqat admin blokdan chiqara oladi' }, { status: 403 })
+    }
 
     const { userId } = await request.json()
 
     if (!userId) {
       return NextResponse.json({ error: 'userId majburiy' }, { status: 400 })
+    }
+
+    const target = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, username: true, role: true },
+    })
+    if (!target) {
+      return NextResponse.json({ error: 'Foydalanuvchi topilmadi' }, { status: 404 })
+    }
+    if (!isSuperAdmin && ['admin', 'superadmin'].includes(target.role)) {
+      return NextResponse.json({ error: 'Admin hisobini faqat superadmin boshqaradi' }, { status: 403 })
     }
 
     const user = await prisma.user.update({

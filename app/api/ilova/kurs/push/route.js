@@ -5,16 +5,15 @@ import { NextResponse } from 'next/server'
 import { ilovaSessiyaOl } from '@/lib/ilova-sessiya'
 import { prisma } from '@/lib/prisma'
 import { ILOVA_ROBOTS_SARLAVHA } from '@/lib/ilova-kurs'
+import { ilovaFaqatBepulBosqichmi } from '@/lib/ilova-bepul'
 import { isAdminRole } from '@/lib/roles'
 import { telegramSozlanganmi } from '@/lib/telegram'
 import { xavfsizPushEndpointmi } from '@/lib/xavfsiz'
 import { tezlikOshdimiDb } from '@/lib/tezlik-cheklov'
+import { doskaBloklaJavob } from '@/lib/doska-himoya'
 import {
-  foydalanuvchiIsminiOl,
   kreativEslatmaYoqilganmi,
-  kreativShablonTanla,
   kursOquvchisigaTelefongaYubor,
-  matnniToldir,
   obunachiFaolmi,
   pushKonfigOl,
 } from '@/lib/ilova-bildirishnoma'
@@ -60,7 +59,9 @@ async function foydalanuvchiVaObunaTekshir(userId) {
   })
   if (!user || user.isBanned) return null
   const adminmi = isAdminRole(user.role)
-  const obunachimi = adminmi || obunachiFaolmi(user.kursAzoliklar)
+  const obunachimi = ilovaFaqatBepulBosqichmi()
+    ? false
+    : adminmi || obunachiFaolmi(user.kursAzoliklar)
   return { user, adminmi, obunachimi }
 }
 
@@ -73,6 +74,8 @@ export async function GET(request) {
         { status: 401, headers: ILOVA_ROBOTS_SARLAVHA },
       )
     }
+    const doskaXato = doskaBloklaJavob(session, 'Elektron doskada push sozlamalari yopiq')
+    if (doskaXato) return doskaXato
 
     const holat = await foydalanuvchiVaObunaTekshir(session.user.id)
     if (!holat) {
@@ -123,6 +126,8 @@ export async function POST(request) {
         { status: 401, headers: ILOVA_ROBOTS_SARLAVHA },
       )
     }
+    const doskaXato = doskaBloklaJavob(session, 'Elektron doskada push sozlamalari yopiq')
+    if (doskaXato) return doskaXato
 
     const holat = await foydalanuvchiVaObunaTekshir(session.user.id)
     if (!holat) {
@@ -173,17 +178,13 @@ export async function POST(request) {
       if (cheklov) {
         return NextResponse.json({ error: cheklov }, { status: 429, headers: ILOVA_ROBOTS_SARLAVHA })
       }
-      const ism = foydalanuvchiIsminiOl(holat.user)
-      const streak = Math.max(1, Number(holat.user.currentStreak) || 1)
-      const shablon = kreativShablonTanla('kechki_choy', { urug: Date.now() })
       const natija = await kursOquvchisigaTelefongaYubor(holat.user.id, {
         sabab: 'sinov_turtki',
-        shablonKod: shablon.kod,
-        sarlavha: matnniToldir(shablon.sarlavha, { ism, days: 1, streak }),
-        matn: matnniToldir(shablon.matn, { ism, days: 1, streak }),
-        havola: shablon.havola,
-        rasm: shablon.rasm,
-        tugma: shablon.tugma,
+        shablonKod: 'sinov_turtki',
+        sarlavha: 'Sinov xabari',
+        matn: 'JDA Kimyo bildirishnomasi sizga yetib keldi.',
+        havola: '/ilova/profil',
+        tugma: 'Profilni ochish',
         unikalKalit: null,
       })
       if (!natija.ok) {
@@ -201,6 +202,13 @@ export async function POST(request) {
     }
 
     // Default: brauzer PushSubscription ni saqlash
+    const pushCheklov = await tezlikOshdimiDb(`ilova_push_sub:${holat.user.id}`, [
+      { soni: 15, oynaMs: 60_000, xabar: 'Juda ko‘p push obuna so‘rovi — biroz kuting.' },
+    ]).catch(() => null)
+    if (pushCheklov) {
+      return NextResponse.json({ error: pushCheklov }, { status: 429, headers: ILOVA_ROBOTS_SARLAVHA })
+    }
+
     const sub = tana?.subscription || tana
     const endpoint = String(sub?.endpoint || '').trim()
     const p256dh = String(sub?.keys?.p256dh || '').trim()
@@ -245,7 +253,7 @@ export async function POST(request) {
     if (faollar.length > 5) {
       const eskirganIds = faollar.slice(5).map((x) => x.id)
       await prisma.ilovaPushObuna
-        .updateMany({ where: { id: { in: eskirganIds } }, data: { faol: false } })
+        .deleteMany({ where: { id: { in: eskirganIds }, userId: holat.user.id } })
         .catch(() => {})
     }
 
@@ -273,6 +281,8 @@ export async function DELETE(request) {
         { status: 401, headers: ILOVA_ROBOTS_SARLAVHA },
       )
     }
+    const doskaXato = doskaBloklaJavob(session, 'Elektron doskada push sozlamalari yopiq')
+    if (doskaXato) return doskaXato
     const tana = await request.json().catch(() => ({}))
     const endpoint = String(tana?.endpoint || '').trim()
 

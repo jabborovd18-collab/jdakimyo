@@ -10,6 +10,12 @@ import {
 } from '@/lib/doska'
 import { ustozPaneliOchiqmi } from '@/lib/roles'
 import { soravchiIp, chekloqniTekshir, urinishniQayd, kutishMatni } from '@/lib/ip-cheklov'
+import { tezlikOshdimi } from '@/lib/tezlik-cheklov'
+import {
+  DOSKA_KALIT_COOKIE,
+  cookieOl,
+  mijozCookieParametrlari,
+} from '@/lib/auth-mijoz-kalit'
 
 /** So'rovdan qurilma va IP — telefonda "kim so'rayapti" ni ko'rsatish uchun */
 function manba(request) {
@@ -33,8 +39,10 @@ export async function POST(request) {
     }
     await urinishniQayd('doskaqr', ip)
 
-    const { token, amalQiladi } = await sessiyaYarat(manba(request))
-    return NextResponse.json({ success: true, token, amalQiladi })
+    const { token, amalQiladi, mijozKalit } = await sessiyaYarat(manba(request))
+    const javob = NextResponse.json({ success: true, token, amalQiladi })
+    javob.cookies.set(DOSKA_KALIT_COOKIE, mijozKalit, mijozCookieParametrlari(600))
+    return javob
   } catch (error) {
     // XATO MATNI CHIQARILMAYDI. Bu javob AUDITORIYADAGI EKRANGA
     // boradi: baza manzili yoki ichki yo'llar proyektorda ko'rinib
@@ -58,6 +66,13 @@ export async function GET(request) {
 
     // ── Doska so'rayapti ──
     if (token) {
+      const ip = soravchiIp(request)
+      const cheklov = tezlikOshdimi(`doska-get:${ip || 'unknown'}`, [
+        { soni: 240, oynaMs: 60_000, xabar: "Juda ko'p so'rov — biroz kuting." },
+      ])
+      if (cheklov) {
+        return NextResponse.json({ error: cheklov }, { status: 429 })
+      }
       const s = await sessiyaniOl(token)
       if (!s) return NextResponse.json({ error: 'QR topilmadi' }, { status: 404 })
 
@@ -170,8 +185,9 @@ export async function DELETE(request) {
     }
 
     // Telefondan yoki doskaning o'zidan uzilganda (`session?.user?.id` bor);
-    // kirmagan doskada taymer tugaganda faqat `'kutilmoqda'` QR bekor qilinadi.
-    const ok = await bekorQil(token, session?.user?.id || null, null)
+    // kirmagan doskada taymer tugaganda faqat o'zi yaratgan (cookie mos) `'kutilmoqda'` QR bekor qilinadi.
+    const mijozKalit = cookieOl(request, DOSKA_KALIT_COOKIE)
+    const ok = await bekorQil(token, session?.user?.id || null, null, mijozKalit)
 
     if (!ok) {
       return NextResponse.json({ error: 'Sessiya topilmadi' }, { status: 404 })

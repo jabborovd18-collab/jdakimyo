@@ -20,6 +20,7 @@ import {
   hikoyaOchir,
 } from '@/lib/hikoya-baza'
 import { postlarniBoyit } from '@/lib/post-baza'
+import { doskaBloklaJavob } from '@/lib/doska-himoya'
 
 const MUALLIF_SELECT = {
   id: true,
@@ -151,6 +152,8 @@ export async function POST(request) {
     if (!session?.user?.id) {
       return NextResponse.json({ error: 'Tizimga kirmagansiz' }, { status: 401 })
     }
+    const doskaXato = doskaBloklaJavob(session, 'Elektron doskada hikoyalarni o‘zgartirib bo‘lmaydi')
+    if (doskaXato) return doskaXato
 
     const body = await request.json().catch(() => ({}))
     const { turi, uslub, matn, postId } = body
@@ -164,6 +167,39 @@ export async function POST(request) {
       })
       if (!xomPost || !xomPost.user || xomPost.user.isBanned) {
         return NextResponse.json({ error: 'Post topilmadi' }, { status: 404 })
+      }
+
+      const ozimniki = xomPost.userId === session.user.id
+      if (!ozimniki) {
+        const [blok, dostlik] = await Promise.all([
+          prisma.userBlock.findFirst({
+            where: {
+              OR: [
+                { blockerId: session.user.id, blockedId: xomPost.userId },
+                { blockerId: xomPost.userId, blockedId: session.user.id },
+              ],
+            },
+            select: { id: true },
+          }),
+          prisma.friendship.findFirst({
+            where: {
+              OR: [
+                { user1Id: session.user.id, user2Id: xomPost.userId },
+                { user1Id: xomPost.userId, user2Id: session.user.id },
+              ],
+            },
+            select: { id: true },
+          }),
+        ])
+        const dost = Boolean(dostlik)
+        const maxfiy = tozala(xomPost.user.privacySettings)
+        if (
+          blok ||
+          !korinadimi(maxfiy, 'profil', { ozimniki: false, dost }) ||
+          !korinadimi(maxfiy, 'postlar', { ozimniki: false, dost })
+        ) {
+          return NextResponse.json({ error: 'Bu postni hikoyaga ulashishga ruxsat yo‘q' }, { status: 403 })
+        }
       }
 
       const [boyitilgan] = await postlarniBoyit([xomPost], session.user.id)
@@ -232,6 +268,8 @@ export async function PUT(request) {
     if (!session?.user?.id) {
       return NextResponse.json({ error: 'Tizimga kirmagansiz' }, { status: 401 })
     }
+    const doskaXato = doskaBloklaJavob(session, 'Elektron doskada hikoyalarni o‘zgartirib bo‘lmaydi')
+    if (doskaXato) return doskaXato
 
     const body = await request.json().catch(() => ({}))
     const { id, amal = 'korildi' } = body
@@ -283,6 +321,8 @@ export async function DELETE(request) {
     if (!session?.user?.id) {
       return NextResponse.json({ error: 'Tizimga kirmagansiz' }, { status: 401 })
     }
+    const doskaXato = doskaBloklaJavob(session, 'Elektron doskada hikoyalarni o‘zgartirib bo‘lmaydi')
+    if (doskaXato) return doskaXato
 
     const { searchParams } = new URL(request.url)
     const id = searchParams.get('id')

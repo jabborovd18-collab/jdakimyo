@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Ikon from '@/components/Ikon'
+import BoyitilganMatn from '@/components/BoyitilganMatn'
 import { useFon } from '@/components/FonTanlagich'
 
 const XOTIRA_KALITI = 'jda_nazorat_kimyo0dan_1chorak_v1'
@@ -675,7 +676,7 @@ export default function NazoratTest() {
                   ref={savolBoshRef}
                   className="text-[18px] sm:text-xl font-bold leading-relaxed text-[var(--v3-matn)] break-words"
                 >
-                  {joriySavol.savol}
+                  <BoyitilganMatn matn={joriySavol.savol} />
                 </h1>
               </div>
 
@@ -722,7 +723,7 @@ export default function NazoratTest() {
                         {HARFLAR[vIdx]}
                       </span>
                       <span className="min-w-0 flex-1 break-words font-medium text-[var(--v3-matn)]">
-                        {matn}
+                        <BoyitilganMatn matn={matn} />
                       </span>
                     </button>
                   )

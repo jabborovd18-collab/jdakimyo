@@ -18,8 +18,10 @@ import {
   emailniTekshir,
   PAROL_MAX,
   PAROL_MIN,
+  parolniTekshir,
   registerMaydonNormallashtir,
-  USERNAME_PATTERN,
+  tozaIsmTekshir,
+  usernameTekshir,
   xavfsizQaytishManzili,
 } from '@/lib/auth-tekshiruv'
 
@@ -43,15 +45,18 @@ function RegisterForm() {
   })
 
   const rawCallbackUrl = searchParams?.get('callbackUrl')
-  const joriyOrigin = typeof window !== 'undefined' ? window.location.origin : null
-  const safeCallbackUrl = xavfsizQaytishManzili(rawCallbackUrl, '/profil', joriyOrigin)
+  // SSR va mijoz hydration mos bo'lishi uchun window.location.origin ga tayanmaymiz (O'RTA #12)
+  const safeCallbackUrl = xavfsizQaytishManzili(rawCallbackUrl, '/profil', null)
+  const [navigatsiyaBoshlandi, setNavigatsiyaBoshlandi] = useState(false)
 
-  // Allaqachon kirgan foydalanuvchini kabinetga yo'naltiramiz
+  // Allaqachon kirgan foydalanuvchini kabinetga yo'naltiramiz (dublikat redirect siz)
   useEffect(() => {
+    if (navigatsiyaBoshlandi) return
     if (status === 'authenticated' && session?.user?.id) {
+      setNavigatsiyaBoshlandi(true)
       router.replace(safeCallbackUrl)
     }
-  }, [status, session?.user?.id, safeCallbackUrl, router])
+  }, [status, session?.user?.id, safeCallbackUrl, router, navigatsiyaBoshlandi])
 
   // Google OAuth yoki URL xatoliklarini ko'rsatamiz
   useEffect(() => {
@@ -100,47 +105,49 @@ function RegisterForm() {
 
   // Jonli validatsiya
   const username = formData.username
-  const usernameValid = username === '' || USERNAME_PATTERN.test(username)
+  const userNatija = username === '' ? { ok: true } : usernameTekshir(username)
+  const usernameValid = userNatija.ok
   const emailNatija = formData.email.trim() ? emailniTekshir(formData.email) : { ok: true }
   const emailValid = emailNatija.ok
-  const passwordValid =
-    formData.password === '' ||
-    (formData.password.length >= PAROL_MIN && formData.password.length <= PAROL_MAX)
+  const parolNatija = formData.password === '' ? { ok: true } : parolniTekshir(formData.password)
+  const passwordValid = parolNatija.ok
   const passwordsMatch =
     formData.confirmPassword === '' || formData.password === formData.confirmPassword
 
-  const canSubmit =
-    !isLoading &&
-    !isGoogleLoading &&
-    formData.fullName.trim().length > 0 &&
-    USERNAME_PATTERN.test(username) &&
-    emailniTekshir(formData.email).ok &&
-    formData.password.length >= PAROL_MIN &&
-    formData.password.length <= PAROL_MAX &&
-    formData.password === formData.confirmPassword
+  // Parol menejeri autofill qilganida React state hali bo'sh bo'lishi mumkin —
+  // tugmani disabled qotirib qo'ymaymiz, submit vaqtida DOM FormData dan o'qiymiz (O'RTA #12).
+  const band = isLoading || isGoogleLoading
 
   const handleSubmit = async (e) => {
     e.preventDefault()
-    if (isLoading || isGoogleLoading) return
+    if (band) return
 
     setFormError('')
     setIsLoading(true)
 
     try {
-      if (!formData.fullName.trim()) {
-        throw new Error('Ism-familiyangizni kiriting')
-      }
-      if (!USERNAME_PATTERN.test(formData.username)) {
-        throw new Error('Username faqat kichik harflar, raqamlar, "." va "_" dan iborat bo\'lishi kerak (3-30 ta belgi)')
-      }
-      const emailTek = emailniTekshir(formData.email)
-      if (!emailTek.ok) {
-        throw new Error(emailTek.xato)
-      }
-      if (formData.password.length < PAROL_MIN || formData.password.length > PAROL_MAX) {
-        throw new Error(`Parol ${PAROL_MIN} dan ${PAROL_MAX} tagacha belgidan iborat bo'lsin`)
-      }
-      if (formData.password !== formData.confirmPassword) {
+      const dom = new FormData(e.currentTarget)
+      const qFullName = String(dom.get('fullName') || formData.fullName || '').trim()
+      const qUsername = registerMaydonNormallashtir('username', String(dom.get('username') || formData.username || ''))
+      const qEmail = registerMaydonNormallashtir('email', String(dom.get('email') || formData.email || '')).toLowerCase()
+      const qPassword = String(dom.get('password') || formData.password || '')
+      const qConfirm = String(dom.get('confirmPassword') || formData.confirmPassword || '')
+      const qRole = String(dom.get('role') || formData.role || DEFAULT_ROLE)
+      const qUniversity = String(dom.get('university') || formData.university || '').trim()
+
+      const ismTek = tozaIsmTekshir(qFullName, 100)
+      if (!ismTek.ok) throw new Error(ismTek.xato)
+
+      const uTek = usernameTekshir(qUsername)
+      if (!uTek.ok) throw new Error(uTek.xato)
+
+      const emailTek = emailniTekshir(qEmail)
+      if (!emailTek.ok) throw new Error(emailTek.xato)
+
+      const pTek = parolniTekshir(qPassword)
+      if (!pTek.ok) throw new Error(pTek.xato)
+
+      if (qPassword !== qConfirm) {
         throw new Error('Parollar mos kelmadi')
       }
 
@@ -148,12 +155,12 @@ function RegisterForm() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          fullName: formData.fullName.trim(),
-          username: formData.username.trim().toLowerCase(),
-          email: formData.email.trim().toLowerCase(),
-          password: formData.password,
-          role: formData.role,
-          university: formData.university.trim(),
+          fullName: ismTek.qiymat,
+          username: uTek.qiymat,
+          email: emailTek.email,
+          password: qPassword,
+          role: qRole,
+          university: qUniversity,
         }),
       })
 
@@ -165,23 +172,30 @@ function RegisterForm() {
 
       if (data?.xatYuborildi) {
         toast.success("Hisob yaratildi! Tasdiqlash kodi pochtangizga yuborildi.", { duration: 4500 })
+      } else if (data?.xatXatosi) {
+        toast("Hisob yaratildi, ammo tasdiqlash xati hozircha ketmadi — kabinetdan qayta yuboring.", { duration: 5500 })
       } else {
-        toast.success("Hisob yaratildi! Email tasdiqlash kodini kabinetdan qayta yuborishingiz mumkin.", { duration: 5000 })
+        toast.success("Hisob yaratildi! Email tasdiqlash kodini kabinetdan kiritishingiz mumkin.", { duration: 5000 })
       }
 
       // Darhol tizimga kiritamiz
       const loginRes = await signIn('credentials', {
-        login: formData.username.trim().toLowerCase(),
-        password: formData.password,
+        login: uTek.qiymat,
+        password: qPassword,
         redirect: false,
       })
 
+      const maqsad = data?.tasdiqKerak && safeCallbackUrl === '/profil'
+        ? '/profil#email-tasdiqlash'
+        : safeCallbackUrl
+
       if (loginRes && !loginRes.error && loginRes.ok !== false) {
-        router.push(safeCallbackUrl)
+        setNavigatsiyaBoshlandi(true)
+        router.replace(maqsad)
         router.refresh()
       } else {
         toast("Hisobingiz ochildi, endi login bilan kiring.", { duration: 4000 })
-        router.push(`/login?callbackUrl=${encodeURIComponent(safeCallbackUrl)}`)
+        router.push(`/login?callbackUrl=${encodeURIComponent(maqsad)}`)
       }
     } catch (error) {
       const matn = authXatoMatni(error?.message, { kontekst: 'royxat' })
@@ -269,7 +283,7 @@ function RegisterForm() {
           <p className={`text-[11px] mt-1 leading-snug ${usernameValid ? 'text-[var(--v3-xira)]' : 'text-red-400'}`}>
             {usernameValid
               ? 'Kichik harf, raqam, "." va "_" — 3–30 belgi. Saytga shu nom bilan kirasiz.'
-              : 'Faqat kichik harflar, raqamlar, "." va "_" ishlatiladi (3–30 ta belgi).'}
+              : userNatija.xato}
           </p>
         </div>
 
@@ -306,7 +320,7 @@ function RegisterForm() {
               value={formData.password}
               onChange={handleChange}
               onAnimationStart={handleAutofillStart}
-              placeholder="Kamida 6 ta belgi"
+              placeholder={`Kamida ${PAROL_MIN} ta belgi`}
               autoComplete="new-password"
               minLength={PAROL_MIN}
               maxLength={PAROL_MAX}
@@ -324,7 +338,7 @@ function RegisterForm() {
           </div>
           {!passwordValid && (
             <p className="text-[11px] text-red-400 mt-1">
-              Parol {PAROL_MIN} dan {PAROL_MAX} tagacha belgidan iborat bo&apos;lsin
+              {parolNatija.xato}
             </p>
           )}
         </div>
@@ -389,7 +403,7 @@ function RegisterForm() {
 
         <button
           type="submit"
-          disabled={!canSubmit}
+          disabled={band}
           className="v3-tugma v3-tugma-asosiy w-full min-h-[46px] justify-center text-sm font-bold disabled:opacity-50 disabled:cursor-not-allowed"
         >
           <span>{isLoading ? 'Saqlanmoqda...' : "Ro'yxatdan o'tish"}</span>

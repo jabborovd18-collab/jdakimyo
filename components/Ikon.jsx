@@ -664,6 +664,17 @@ const YOLLAR = {
       <path d="M11.6 16.8a3 3 0 1 1-5.8-1.6" />
     </>
   ),
+  arena: (
+    <>
+      <path d="M8 5h8c3 0 4.1 2.1 4.8 5l1.3 6.3c.7 3.3-2.1 4.5-4.1 2.6L15 16H9l-3 2.9c-2 1.9-4.8.7-4.1-2.6L3.2 10C3.9 7.1 5 5 8 5Z" fill="currentColor" fillOpacity=".13" />
+      <path d="M5.1 9Q5.8 6.8 8 6.8h8q2.2 0 2.9 2.2" strokeWidth=".9" strokeOpacity=".6" />
+      <path d="M5.7 11h4M7.7 9v4" strokeWidth="1.9" />
+      <g stroke="none" fill="currentColor">
+        <circle cx="15" cy="12" r="1.2" />
+        <circle cx="17.6" cy="9.6" r="1.2" />
+      </g>
+    </>
+  ),
   oyin: (
     <>
       <rect x="2" y="6" width="20" height="12" rx="4" />

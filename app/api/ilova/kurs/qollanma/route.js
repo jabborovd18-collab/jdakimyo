@@ -4,6 +4,7 @@ import { NextResponse } from 'next/server'
 import { ilovaSessiyaOl } from '@/lib/ilova-sessiya'
 import { prisma } from '@/lib/prisma'
 import { ILOVA_ROBOTS_SARLAVHA } from '@/lib/ilova-kurs'
+import { BEPUL_YOPILGAN_XABARLAR, ilovaFaqatBepulBosqichmi } from '@/lib/ilova-bepul'
 import { kursAzolikHolati, kursZanjiriniYukle } from '@/lib/ilova-kurs-reyting'
 import { r2ImzolanganHavola, r2KonfigOl } from '@/lib/ilova-video'
 import { xavfsizTashqiHttpsTekshir } from '@/lib/xavfsiz'
@@ -25,6 +26,9 @@ export async function GET(request) {
     const session = await ilovaSessiyaOl(request)
     if (!session?.user?.id) {
       return NextResponse.json({ error: 'Kirish talab qilinadi' }, { status: 401, headers: ILOVA_ROBOTS_SARLAVHA })
+    }
+    if (ilovaFaqatBepulBosqichmi()) {
+      return NextResponse.json({ error: BEPUL_YOPILGAN_XABARLAR.qollanma }, { status: 403, headers: ILOVA_ROBOTS_SARLAVHA })
     }
 
     const url = new URL(request.url)
@@ -134,7 +138,8 @@ export async function GET(request) {
           })
         }
 
-        if (reqRange && /^bytes=\d*-\d*$/i.test(reqRange)) {
+        const clNum = Number(pdfRes.headers.get('content-length')) || 0
+        if (reqRange && /^bytes=\d*-\d*$/i.test(reqRange) && clNum <= 4 * 1024 * 1024) {
           const buf = Buffer.from(await pdfRes.arrayBuffer())
           const total = buf.length
           const m = reqRange.match(/^bytes=(\d*)-(\d*)$/i)
@@ -219,6 +224,9 @@ export async function POST(request) {
     const session = await ilovaSessiyaOl(request)
     if (!session?.user?.id) {
       return NextResponse.json({ error: 'Kirish talab qilinadi' }, { status: 401, headers: ILOVA_ROBOTS_SARLAVHA })
+    }
+    if (ilovaFaqatBepulBosqichmi()) {
+      return NextResponse.json({ error: BEPUL_YOPILGAN_XABARLAR.qollanma }, { status: 403, headers: ILOVA_ROBOTS_SARLAVHA })
     }
 
     const body = await request.json().catch(() => ({}))

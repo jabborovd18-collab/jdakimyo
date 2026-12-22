@@ -3,6 +3,7 @@ import { getServerSession } from 'next-auth'
 import { authOptions } from '../../auth/[...nextauth]/route'
 import { prisma } from '@/lib/prisma'
 import { createNotification } from '@/lib/bildirishnoma'
+import { xavfsizHavolaRoyxatiTekshir } from '@/lib/xavfsiz-havola'
 
 export async function GET() {
   try {
@@ -103,7 +104,14 @@ export async function POST(request) {
     const body = await request.json()
     const assignmentId = body?.assignmentId
     const textAnswer = typeof body?.textAnswer === 'string' ? body.textAnswer.trim() : ''
-    const fileUrls = Array.isArray(body?.fileUrls) ? body.fileUrls : []
+    const fileTek = xavfsizHavolaRoyxatiTekshir(
+      Array.isArray(body?.fileUrls) ? body.fileUrls : [],
+      { maxSoni: 10, nisbiyRuxsat: false },
+    )
+    if (!fileTek.ok) {
+      return NextResponse.json({ error: fileTek.xato }, { status: 400 })
+    }
+    const fileUrls = fileTek.qiymat || []
 
     if (!assignmentId) {
       return NextResponse.json({ error: 'Vazifa tanlanmagan' }, { status: 400 })

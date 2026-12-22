@@ -8,6 +8,12 @@
 import { NextResponse } from 'next/server'
 import { put } from '@vercel/blob'
 import { checkAdminAuth } from '@/lib/admin-auth'
+import { rasmSehrliBaytTuri } from '@/lib/xavfsiz'
+
+const SEAL_EXT = {
+  'image/png': 'png',
+  'image/jpeg': 'jpg',
+}
 
 export async function POST(request) {
   try {
@@ -42,9 +48,20 @@ export async function POST(request) {
       )
     }
 
-    const kengaytma = file.name.split('.').pop()
-    const blob = await put(`sertifikat-muhrlari/${Date.now()}.${kengaytma}`, file, {
+    const buf = Buffer.from(await file.arrayBuffer())
+    const haqiqiyMime = rasmSehrliBaytTuri(buf)
+    const kengaytma = haqiqiyMime ? SEAL_EXT[haqiqiyMime] : null
+    if (!kengaytma) {
+      return NextResponse.json(
+        { error: 'Fayl tarkibi haqiqiy PNG yoki JPEG rasm emas' },
+        { status: 400 }
+      )
+    }
+
+    const blob = await put(`sertifikat-muhrlari/${Date.now()}.${kengaytma}`, buf, {
       access: 'public',
+      addRandomSuffix: true,
+      contentType: haqiqiyMime,
     })
 
     return NextResponse.json({ success: true, url: blob.url })

@@ -10,7 +10,13 @@ import { tokenniAlmashtir, doskaSessiyaYaroqlimi } from '@/lib/doska'
 import { ilovaTokenniAlmashtir } from '@/lib/ilova-kurs-auth'
 import { soravchiIp } from '@/lib/ip-cheklov'
 import { authMaxfiyKaliti } from '@/lib/auth-maxfiy-kalit'
-import { parolIzi, sessiyaYaroqlimi } from '@/lib/auth-sessiya'
+import { parolIzi, sessiyaYangilaTokenTekshir, sessiyaYaroqlimi } from '@/lib/auth-sessiya'
+import { isAdminRole } from '@/lib/roles'
+import {
+  DOSKA_KALIT_COOKIE,
+  ILOVA_KALIT_COOKIE,
+  cookieOl,
+} from '@/lib/auth-mijoz-kalit'
 import {
   nextAuthYonaltirishManzili,
   sessiyaYaroqliPayload,
@@ -63,8 +69,9 @@ export const authOptions = {
       credentials: {
         token: { label: 'QR token', type: 'text' },
       },
-      async authorize(credentials) {
-        const natija = await tokenniAlmashtir(credentials?.token)
+      async authorize(credentials, req) {
+        const mijozKalit = cookieOl(req, DOSKA_KALIT_COOKIE)
+        const natija = await tokenniAlmashtir(credentials?.token, mijozKalit)
         if (!natija) return null
         // `doskaTugaydi` va `doskaSessiyaId` tokenga tushadi va jwt callback ularni tekshiradi
         return {
@@ -81,8 +88,9 @@ export const authOptions = {
       credentials: {
         token: { label: 'Ilova tokeni', type: 'text' },
       },
-      async authorize(credentials) {
-        return await ilovaTokenniAlmashtir(credentials?.token)
+      async authorize(credentials, req) {
+        const mijozKalit = cookieOl(req, ILOVA_KALIT_COOKIE)
+        return await ilovaTokenniAlmashtir(credentials?.token, mijozKalit)
       }
     })
   ],
@@ -111,7 +119,8 @@ export const authOptions = {
       }
       const email = (user?.email || profile?.email || '').trim().toLowerCase()
       if (account?.provider === 'google') {
-        if (profile?.email_verified === false) {
+        // YUQORI #10: fail-closed — email_verified aynan true bo'lishi shart
+        if (profile?.email_verified !== true) {
           return '/login?error=TasdiqlanmaganGoogleEmail'
         }
         if (!email) {
@@ -137,6 +146,7 @@ export const authOptions = {
           }
         } catch (e) {
           console.error('[auth] signIn tekshiruvida xatolik:', e.message)
+          return '/login?error=Default'
         }
       }
       return true
@@ -144,7 +154,7 @@ export const authOptions = {
     async redirect({ url, baseUrl }) {
       return nextAuthYonaltirishManzili(url, baseUrl)
     },
-    async jwt({ token, user, trigger }) {
+    async jwt({ token, user, trigger, session }) {
       if (user) {
         let dbUser = user
 
@@ -171,6 +181,7 @@ export const authOptions = {
                   isVerified: true,
                   isBanned: true,
                   password: true,
+                  sessiyaVersiya: true,
                 },
               })
               if (fetched) dbUser = fetched
@@ -197,17 +208,19 @@ export const authOptions = {
         token.doskaSessiyaId = dbUser.doskaSessiyaId || null
         token.yangilangan = Date.now()
 
-        // Agar dbUser da password allaqachon olingan bo'lsa (Credentials yoki yuqoridagi select),
+        // Agar dbUser da password va sessiyaVersiya allaqachon olingan bo'lsa,
         // ortiqcha bazaga murojaat qilmaymiz.
-        if (typeof dbUser.password === 'string') {
+        if (typeof dbUser.password === 'string' && typeof dbUser.sessiyaVersiya === 'number') {
           token.parolIzi = parolIzi(dbUser.password)
+          token.sessiyaVersiya = dbUser.sessiyaVersiya
         } else {
           try {
             const hisob = await prisma.user.findUnique({
               where: { id: token.sub },
-              select: { password: true },
+              select: { password: true, sessiyaVersiya: true },
             })
             token.parolIzi = parolIzi(hisob?.password)
+            token.sessiyaVersiya = hisob?.sessiyaVersiya ?? 1
           } catch (e) {
             console.error('[auth] parol izini olib bo\'lmadi:', e.message)
           }
@@ -230,7 +243,35 @@ export const authOptions = {
         }
       }
 
-      const ESKIRISH = 5 * 60 * 1000
+      // YUQORI #7: parolni almashtirganda joriy brauzer imzolangan 60s token bilan
+      // o'z parolIzi/sessiyaVersiya ni yangilab qoladi; boshqa qurilmalar esa uziladi.
+      if (trigger === 'update' && session?.sessiyaYangilaToken) {
+        const tek = sessiyaYangilaTokenTekshir(session.sessiyaYangilaToken, token.sub)
+        if (tek) {
+          try {
+            const yangi = await prisma.user.findUnique({
+              where: { id: token.sub },
+              select: { password: true, sessiyaVersiya: true, isBanned: true },
+            })
+            if (
+              yangi &&
+              !yangi.isBanned &&
+              parolIzi(yangi.password) === tek.iz &&
+              yangi.sessiyaVersiya === tek.versiya
+            ) {
+              token.parolIzi = tek.iz
+              token.sessiyaVersiya = yangi.sessiyaVersiya
+              token.yangilangan = Date.now()
+              return token
+            }
+          } catch (e) {
+            console.error('[auth] parol sessiya yangilashda xato:', e.message)
+          }
+        }
+      }
+
+      // YUQORI #6: 5 daqiqalik eskirish oynasini 60s ga (admin/superadmin uchun 15s ga) tushiramiz
+      const ESKIRISH = isAdminRole(token.role) ? 15 * 1000 : 60 * 1000
       const eski = !token.yangilangan || Date.now() - token.yangilangan > ESKIRISH
 
       if (trigger === 'update' || eski) {
@@ -248,18 +289,20 @@ export const authOptions = {
               isBanned: true,
               password: true,
               emailVerified: true,
+              sessiyaVersiya: true,
             },
           })
-          if (!yangi) {
+          if (!yangi || yangi.isBanned) {
             return {}
           }
-          if (yangi.isBanned) {
+          if (!sessiyaYaroqlimi(token.parolIzi, token.iat, yangi, token.sessiyaVersiya)) {
             return {}
           }
-          if (!sessiyaYaroqlimi(token.parolIzi, token.iat, yangi)) {
-            return {}
+          // Eski izsiz tokenlarni parol izi bilan jimgina boyitmaymiz (YUQORI #6)
+          if (token.parolIzi) {
+            token.parolIzi = parolIzi(yangi.password)
           }
-          token.parolIzi = parolIzi(yangi.password)
+          token.sessiyaVersiya = yangi.sessiyaVersiya ?? 1
           if (yangi.userId) token.userId = yangi.userId
           token.role = yangi.role
           token.isTeacher = yangi.isTeacher
@@ -270,6 +313,10 @@ export const authOptions = {
           token.yangilangan = Date.now()
         } catch (e) {
           console.error('[auth] tokenni yangilab bo\'lmadi:', e.message)
+          // Fail-closed: token 2x tekshiruv oynasidan eski bo'lsa baza uzilishida ochiq qoldirmaymiz
+          if (!token.yangilangan || Date.now() - token.yangilangan > ESKIRISH * 2) {
+            return {}
+          }
         }
       }
 

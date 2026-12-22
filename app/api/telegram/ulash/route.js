@@ -3,12 +3,12 @@
 // Telegram bilan bog'lanishni saytdan boshqarish: holatni ko'rish,
 // bog'lash kodini olish va ulanishni uzish.
 import { NextResponse } from 'next/server'
-import { getServerSession } from 'next-auth'
-import { authOptions } from '@/app/api/auth/[...nextauth]/route'
+import { ilovaSessiyaOl } from '@/lib/ilova-sessiya'
 import { prisma } from '@/lib/prisma'
 import { telegramSozlanganmi, telegramYubor } from '@/lib/telegram'
 import { xabarYubor } from '@/lib/bildirishnoma'
 import { soravchiIp, chekloqniTekshir, urinishniQayd, kutishMatni } from '@/lib/ip-cheklov'
+import { tezlikOshdimiDb } from '@/lib/tezlik-cheklov'
 import { profilLogYoz } from '@/lib/profil-log'
 import { tasodifiyKod } from '@/lib/xavfsiz'
 
@@ -31,17 +31,26 @@ function botNomi() {
 }
 
 // GET — holat
-export async function GET() {
+export async function GET(request) {
   try {
-    const session = await getServerSession(authOptions)
+    const session = await ilovaSessiyaOl(request)
     if (!session?.user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
-    const ulanish = await prisma.telegramUlanish.findUnique({
-      where: { userId: session.user.id },
-      select: { username: true, xabarlar: true, bogladi: true },
-    })
+    const [ulanish, hisob] = await Promise.all([
+      prisma.telegramUlanish.findUnique({
+        where: { userId: session.user.id },
+        select: { username: true, xabarlar: true, bogladi: true },
+      }),
+      prisma.user.findUnique({
+        where: { id: session.user.id },
+        select: { email: true, parolOrnatilgan: true },
+      }),
+    ])
+    const faqatTelegramHisob = Boolean(
+      hisob && !hisob.parolOrnatilgan && String(hisob.email || '').endsWith('@telegram.jdakimyo.uz')
+    )
 
     return NextResponse.json({
       success: true,
@@ -51,6 +60,8 @@ export async function GET() {
       bot: botNomi() || null,
       ulangan: Boolean(ulanish),
       ulanish: ulanish || null,
+      parolOrnatilgan: Boolean(hisob?.parolOrnatilgan),
+      faqatTelegramHisob,
     })
   } catch (error) {
     console.error('[Telegram ulash GET]', error)
@@ -59,9 +70,9 @@ export async function GET() {
 }
 
 // POST — yangi bog'lash kodi
-export async function POST() {
+export async function POST(request) {
   try {
-    const session = await getServerSession(authOptions)
+    const session = await ilovaSessiyaOl(request)
     if (!session?.user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
@@ -72,10 +83,37 @@ export async function POST() {
       )
     }
 
+    const ip = soravchiIp(request)
+    const tez = await tezlikOshdimiDb(
+      `tg-ulash-post:${session.user.id}:${ip || 'unknown'}`,
+      [{ soni: 10, oynaMs: 60_000, xabar: "Juda ko'p so'rov. Bir daqiqadan keyin urinib ko'ring." }],
+      prisma
+    )
+    if (tez) {
+      return NextResponse.json({ error: tez }, { status: 429 })
+    }
+
     if (!telegramSozlanganmi() || !botNomi()) {
       return NextResponse.json(
         { error: 'Telegram boti hali sozlanmagan' },
         { status: 503 }
+      )
+    }
+
+    // K-1 Pre-Account-Takeover himoyasi: tasdiqlanmagan email hisobiga Telegram
+    // ulash taqiqlanadi (aks holda begona odam birovning emailiga o'z Telegramini
+    // oldindan ulab, haqiqiy egasi Google/OTP kirgach ham ichkarida qolardi).
+    const hisob = await prisma.user.findUnique({
+      where: { id: session.user.id },
+      select: { emailVerified: true, isBanned: true },
+    })
+    if (!hisob || hisob.isBanned) {
+      return NextResponse.json({ error: 'Hisobingiz faol emas' }, { status: 403 })
+    }
+    if (!hisob.emailVerified) {
+      return NextResponse.json(
+        { error: 'Telegram ulashdan oldin email manzilingizni tasdiqlang.' },
+        { status: 403 }
       )
     }
 
@@ -89,17 +127,28 @@ export async function POST() {
       )
     }
 
-    const kod = kodYarat()
     const amalQiladi = new Date(Date.now() + AMAL_DAQIQA * 60 * 1000)
 
-    // Har so'rovda ESKI kod almashtiriladi: bir vaqtda ikkita amal
-    // qiluvchi kod qolsa, birinchisini ko'rib qolgan odam keyin ham
-    // ishlatib qolardi.
-    await prisma.telegramKod.upsert({
-      where: { userId: session.user.id },
-      create: { userId: session.user.id, kod, amalQiladi },
-      update: { kod, amalQiladi },
-    })
+    // Har so'rovda ESKI kod almashtiriladi; tasodifiy P2002 to'qnashuvida qayta yaratamiz.
+    let kod = null
+    for (let urinish = 0; urinish < 5; urinish += 1) {
+      const nomzod = kodYarat()
+      try {
+        await prisma.telegramKod.upsert({
+          where: { userId: session.user.id },
+          create: { userId: session.user.id, kod: nomzod, amalQiladi },
+          update: { kod: nomzod, amalQiladi },
+        })
+        kod = nomzod
+        break
+      } catch (err) {
+        if (err?.code === 'P2002' && urinish < 4) continue
+        throw err
+      }
+    }
+    if (!kod) {
+      return NextResponse.json({ error: 'Kod yaratib bo‘lmadi. Qayta urinib ko‘ring.' }, { status: 500 })
+    }
 
     return NextResponse.json({
       success: true,
@@ -127,7 +176,7 @@ export async function POST() {
  */
 export async function PUT(request) {
   try {
-    const session = await getServerSession(authOptions)
+    const session = await ilovaSessiyaOl(request)
     if (!session?.user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
@@ -138,11 +187,25 @@ export async function PUT(request) {
       )
     }
 
-    const { kod } = await request.json().catch(() => ({}))
+    const hisob = await prisma.user.findUnique({
+      where: { id: session.user.id },
+      select: { emailVerified: true, isBanned: true },
+    })
+    if (!hisob || hisob.isBanned) {
+      return NextResponse.json({ error: 'Hisobingiz faol emas' }, { status: 403 })
+    }
+    if (!hisob.emailVerified) {
+      return NextResponse.json(
+        { error: 'Telegram ulashdan oldin email manzilingizni tasdiqlang.' },
+        { status: 403 }
+      )
+    }
+
+    const { kod, tasdiqlandi = false } = await request.json().catch(() => ({}))
     const tozaKod = String(kod || '').trim().toUpperCase()
 
-    if (!tozaKod) {
-      return NextResponse.json({ error: 'Kodni kiriting' }, { status: 400 })
+    if (!tozaKod || !/^[A-Z0-9]{6,10}$/.test(tozaKod)) {
+      return NextResponse.json({ error: 'Kod formati noto‘g‘ri. Botdan olingan kodni kiriting.' }, { status: 400 })
     }
 
     // Taxmin qilishdan himoya IP darajasida: noto'g'ri kod bo'yicha
@@ -207,6 +270,19 @@ export async function PUT(request) {
       )
     }
 
+    // Fishingga qarshi 2-bosqichli tasdiq: avval kod egasining Telegram @username
+    // va maskalangan ID sini ko'rsatamiz, foydalanuvchi tasdiqlagach ulaymiz.
+    if (tasdiqlandi !== true) {
+      const chatSatr = String(yozuv.chatId || '')
+      const maskChatId = chatSatr.length > 4 ? `***${chatSatr.slice(-4)}` : '***'
+      return NextResponse.json({
+        success: true,
+        tasdiqKerak: true,
+        tgUsername: yozuv.username || null,
+        maskChatId,
+      })
+    }
+
     // Kod ISHLATILDI — darhol o'chiriladi. Bir martalik bo'lmasa,
     // kodni ko'rib qolgan odam keyin ham ishlatib qolardi.
     await prisma.$transaction([
@@ -240,8 +316,23 @@ export async function PUT(request) {
       request,
     })
 
-    return NextResponse.json({ success: true, message: '✓ Telegram ulandi' })
+    return NextResponse.json({
+      success: true,
+      message: yozuv.username ? `✓ Telegram ulandi (@${yozuv.username})` : '✓ Telegram ulandi',
+    })
   } catch (error) {
+    if (error?.code === 'P2002') {
+      return NextResponse.json(
+        { error: 'Bu Telegram hisobi yoki profil allaqachon ulangan' },
+        { status: 409 }
+      )
+    }
+    if (error?.code === 'P2025') {
+      return NextResponse.json(
+        { error: 'Kod allaqachon ishlatilgan. Botdan yangi kod oling.' },
+        { status: 409 }
+      )
+    }
     console.error('[Telegram ulash PUT]', error)
     return NextResponse.json({ error: 'Xatolik' }, { status: 500 })
   }
@@ -250,7 +341,7 @@ export async function PUT(request) {
 // DELETE — ulanishni uzish
 export async function DELETE(request) {
   try {
-    const session = await getServerSession(authOptions)
+    const session = await ilovaSessiyaOl(request)
     if (!session?.user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
@@ -259,6 +350,16 @@ export async function DELETE(request) {
         { error: "Elektron doskada Telegram ulanishini uzib bo'lmaydi" },
         { status: 403 }
       )
+    }
+
+    const ip = soravchiIp(request)
+    const tez = await tezlikOshdimiDb(
+      `tg-ulash-del:${session.user.id}:${ip || 'unknown'}`,
+      [{ soni: 10, oynaMs: 60_000, xabar: "Juda ko'p so'rov. Biroz kuting." }],
+      prisma
+    )
+    if (tez) {
+      return NextResponse.json({ error: tez }, { status: 429 })
     }
 
     // Chat id si kerak: o'sha chatning kutib turgan bot kodi ham
@@ -281,6 +382,17 @@ export async function DELETE(request) {
         .deleteMany({ where: { chatId: ulangan.chatId } })
         .catch(() => {})
     }
+    // Kutilayotgan/tasdiqlangan Telegram ilova kirish tokenlarini darhol bekor qilamiz
+    await prisma.ilovaKirishKod
+      .updateMany({
+        where: {
+          turi: 'telegram',
+          holat: { in: ['kutilmoqda', 'jarayonda', 'tasdiqlangan'] },
+          OR: [{ userId: session.user.id }, ...(ulangan ? [{ chatId: ulangan.chatId }] : [])],
+        },
+        data: { holat: 'bekor' },
+      })
+      .catch(() => {})
 
     // Uzilish izsiz qolmasin — botdagi /uzish bilan bir xil sabab
     if (ochirildi.count > 0) {

@@ -4,22 +4,10 @@ import { useEffect } from 'react'
 import { signIn } from 'next-auth/react'
 import toast from 'react-hot-toast'
 import { ilovaFetch } from '@/lib/ilova-fetch'
+import { barchaFoydalanuvchiKeshiniTozala } from '@/lib/profil-kesh'
 
 export function eskiKeshniTozala() {
-  try {
-    for (let i = localStorage.length - 1; i >= 0; i -= 1) {
-      const k = localStorage.key(i)
-      if (
-        k &&
-        (k.startsWith('jda_ilova_holat_cache_') ||
-          k.startsWith('jda_ilova_reyting_cache_') ||
-          k.startsWith('jda_ilova_test_') ||
-          k === 'jda_ilova_uid_v1')
-      ) {
-        localStorage.removeItem(k)
-      }
-    }
-  } catch {}
+  barchaFoydalanuvchiKeshiniTozala()
 }
 
 export function useIlovaAuthPolling({
@@ -27,6 +15,7 @@ export function useIlovaAuthPolling({
   tgToken,
   setTgToken,
   setTgUrl,
+  setTgQrUrl,
   qrToken,
   setQrToken,
   setQrKod,
@@ -51,26 +40,47 @@ export function useIlovaAuthPolling({
           cache: 'no-store',
           timeoutMs: 10000,
         })
-        const data = await res.json()
+        const data = await res.json().catch(() => ({}))
         if (toxtadi) return
         if (data.holat === 'tasdiqlangan') {
           clearInterval(timer)
           setYuklanmoqda(true)
-          eskiKeshniTozala()
-          const authRes = await signIn('ilova-kod', { token: tgToken, redirect: false })
-          setYuklanmoqda(false)
-          if (authRes?.ok) {
-            toast.success('Telegram orqali kirdingiz!')
-            setTgToken('')
-            await onSuccess()
-          } else {
-            setXato('Sessiyani ochishda xatolik. Qayta urinib ko‘ring.')
+          try {
+            eskiKeshniTozala()
+            const authRes = await signIn('ilova-kod', { token: tgToken, redirect: false })
+            if (toxtadi) return
+            if (authRes?.ok) {
+              toast.success('Telegram orqali kirdingiz!')
+              setTgToken('')
+              setTgUrl('')
+              setTgQrUrl?.('')
+              await onSuccess()
+            } else {
+              setTgToken('')
+              setTgUrl('')
+              setTgQrUrl?.('')
+              setXato('Sessiyani ochishda xatolik. Qayta urinib ko‘ring.')
+            }
+          } catch {
+            if (!toxtadi) {
+              setTgToken('')
+              setTgUrl('')
+              setTgQrUrl?.('')
+              setXato('Sessiyani ochishda tarmoq xatosi. Qayta urinib ko‘ring.')
+            }
+          } finally {
+            setYuklanmoqda(false)
           }
         } else if (data.holat === 'muddati_tugagan' || data.holat === 'bekor') {
           clearInterval(timer)
           setTgToken('')
           setTgUrl('')
-          setXato('Telegram havolasi eskirgan. Qaytadan bosing.')
+          setTgQrUrl?.('')
+          setXato(
+            data.holat === 'bekor'
+              ? 'Kirish so‘rovi Telegramda bekor qilindi.'
+              : 'Telegram havolasi eskirgan. Qaytadan bosing.',
+          )
         }
       } catch {
       } finally {
@@ -90,10 +100,13 @@ export function useIlovaAuthPolling({
       window.removeEventListener('focus', onFocusOrVis)
       document.removeEventListener('visibilitychange', onFocusOrVis)
     }
-  }, [tab, tgToken, onSuccess, setTgToken, setTgUrl, setYuklanmoqda, setXato])
+  }, [tgToken, onSuccess, setTgToken, setTgUrl, setTgQrUrl, setYuklanmoqda, setXato])
 
   useEffect(() => {
     if (!qrTugashMs || tab !== 'qr') return undefined
+    const qolganBosh = Math.max(0, Math.ceil((qrTugashMs - Date.now()) / 1000))
+    setQrQolganSoniya(qolganBosh)
+    if (qolganBosh <= 0) return undefined
     const t = setInterval(() => {
       const qol = Math.max(0, Math.ceil((qrTugashMs - Date.now()) / 1000))
       setQrQolganSoniya(qol)
@@ -120,15 +133,29 @@ export function useIlovaAuthPolling({
         if (data.holat === 'tasdiqlangan') {
           clearInterval(timer)
           setYuklanmoqda(true)
-          eskiKeshniTozala()
-          const authRes = await signIn('ilova-kod', { token: qrToken, redirect: false })
-          setYuklanmoqda(false)
-          if (authRes?.ok) {
-            toast.success('Kompyuterda kirdingiz!')
-            setQrToken('')
-            await onSuccess()
-          } else {
-            setXato('Sessiya ochilmadi. Qayta urinib ko‘ring.')
+          try {
+            eskiKeshniTozala()
+            const authRes = await signIn('ilova-kod', { token: qrToken, redirect: false })
+            if (toxtadi) return
+            if (authRes?.ok) {
+              toast.success('Kompyuterda kirdingiz!')
+              setQrToken('')
+              await onSuccess()
+            } else {
+              setQrToken('')
+              setQrKod('')
+              setQrRasmUrl('')
+              setXato('Sessiya ochilmadi. Qayta urinib ko‘ring.')
+            }
+          } catch {
+            if (!toxtadi) {
+              setQrToken('')
+              setQrKod('')
+              setQrRasmUrl('')
+              setXato('Sessiyani ochishda tarmoq xatosi. Qayta urinib ko‘ring.')
+            }
+          } finally {
+            setYuklanmoqda(false)
           }
         } else if (data.holat === 'muddati_tugagan' || data.holat === 'bekor') {
           clearInterval(timer)

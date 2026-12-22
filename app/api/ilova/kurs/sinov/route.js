@@ -4,6 +4,7 @@ import { NextResponse } from 'next/server'
 import { ilovaSessiyaOl } from '@/lib/ilova-sessiya'
 import { prisma } from '@/lib/prisma'
 import { ILOVA_ROBOTS_SARLAVHA } from '@/lib/ilova-kurs'
+import { BEPUL_YOPILGAN_XABARLAR, ilovaFaqatBepulBosqichmi } from '@/lib/ilova-bepul'
 import { sinovHuquqiniTekshir, sinovKursiniAniqla, yettiKategoriyaTaminla } from '@/lib/ilova-daraxt'
 import { telegramYubor, tgHimoyala } from '@/lib/telegram'
 
@@ -35,6 +36,13 @@ export async function POST(request) {
     const session = await ilovaSessiyaOl(request)
     if (!session?.user?.id) {
       return NextResponse.json({ error: 'Avval tizimga kiring.' }, { status: 401, headers: ILOVA_ROBOTS_SARLAVHA })
+    }
+
+    if (ilovaFaqatBepulBosqichmi()) {
+      return NextResponse.json(
+        { error: BEPUL_YOPILGAN_XABARLAR.sinov, sabab: 'bepul_bosqich' },
+        { status: 403, headers: ILOVA_ROBOTS_SARLAVHA },
+      )
     }
 
     const body = typeof request?.json === 'function' ? await request.json().catch(() => ({})) : {}
@@ -235,7 +243,7 @@ export async function POST(request) {
         `👤 ${tgHimoyala(user.fullName || user.username)}\n` +
         `📚 Bo‘lim: <b>${tgHimoyala(maqsadKurs.nomi)}</b>\n` +
         `🔓 Ochiq darslar: <b>1–${huquq.sinovDarsSoni}-darslar</b> (${huquq.sinovKun} kun davomida).`,
-      { havola: { matn: '📱 Ilovani ochish', url: 'https://www.jdakimyo.uz/ilova/kurs' } },
+      { havola: { matn: '📱 Ilovani ochish', url: 'https://www.jdakimyo.uz/ilova' } },
     ).catch(() => {})
 
     return NextResponse.json(

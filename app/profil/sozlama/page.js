@@ -98,15 +98,32 @@ function userdanForma(u) {
 export default function SozlamaPage() {
   const { data: session, update } = useSession()
   const [activeSection, setActiveSection] = useState('personal')
-  const [isLoading, setIsLoading] = useState(() => !keshdanProfilniOl(null)?.user)
+  const [isLoading, setIsLoading] = useState(true)
   const [isSaving, setIsSaving] = useState(false)
   const [hasChanges, setHasChanges] = useState(false)
-  const [avatar, setAvatar] = useState(() => keshdanProfilniOl(null)?.user?.avatar || null)
-  const [securityMeta, setSecurityMeta] = useState({ emailVerified: null, boglanganHisoblar: null })
+  const [avatar, setAvatar] = useState(null)
+  const [securityMeta, setSecurityMeta] = useState({
+    emailVerified: null,
+    boglanganHisoblar: null,
+    parolBor: true,
+    email: '',
+  })
 
-  const [formData, setFormData] = useState(() =>
-    userdanForma(keshdanProfilniOl(null)?.user)
-  )
+  const [formData, setFormData] = useState(() => userdanForma(null))
+
+  // K-6: foydalanuvchi o'zgarganda eski forma holatini tozalaymiz
+  useEffect(() => {
+    setHasChanges(false)
+    const kesh = keshdanProfilniOl(session?.user)
+    if (kesh?.user) {
+      setAvatar(kesh.user.avatar || null)
+      setFormData(userdanForma(kesh.user))
+      setIsLoading(false)
+    } else {
+      setAvatar(null)
+      setFormData(userdanForma(null))
+    }
+  }, [session?.user?.id])
 
   // Xavfsizlik bo'limi
   const [passwords, setPasswords] = useState({
@@ -145,6 +162,8 @@ export default function SozlamaPage() {
         setSecurityMeta({
           emailVerified: u.emailVerified || null,
           boglanganHisoblar: data.boglanganHisoblar || null,
+          parolBor: data.parolBor !== false && u.parolOrnatilgan !== false,
+          email: u.email || '',
         })
       }
     } catch {
@@ -209,8 +228,8 @@ export default function SozlamaPage() {
       toast.error('Parollarni to\'liq kiriting')
       return
     }
-    if (passwords.newPassword.length < 8 || passwords.newPassword.length > 128) {
-      toast.error("Yangi parol 8–128 ta belgidan iborat bo'lsin")
+    if (passwords.newPassword.length < 8 || passwords.newPassword.length > 72) {
+      toast.error("Yangi parol 8–72 ta belgidan iborat bo'lsin")
       return
     }
     if (passwords.newPassword !== passwords.confirmPassword) {
@@ -231,6 +250,11 @@ export default function SozlamaPage() {
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || 'Parolni o\'zgartirib bo\'lmadi')
 
+      // YUQORI #7: joriy brauzer sessiyasini imzolangan token bilan darhol yangilab qolamiz
+      if (update && data?.sessiyaYangilaToken) {
+        await update({ sessiyaYangilaToken: data.sessiyaYangilaToken }).catch(() => null)
+      }
+      setSecurityMeta((prev) => ({ ...prev, parolBor: true }))
       toast.success('Parol muvaffaqiyatli o\'zgartirildi!')
       setPasswords({ currentPassword: '', newPassword: '', confirmPassword: '' })
     } catch (err) {
@@ -894,13 +918,37 @@ export default function SozlamaPage() {
 
           <div className="v3-panel-karta p-5 sm:p-6 space-y-4 max-w-lg">
             <div className="font-bold text-sm text-[var(--v3-matn)] pb-2 border-b border-[var(--v3-chiziq)]">
-              Parolni Almashtirish
+              {securityMeta.parolBor ? 'Parolni Almashtirish' : 'Birinchi Parolni O‘rnatish'}
             </div>
 
           <p className="text-[11.5px] text-[var(--v3-xira)] leading-relaxed">
-            Yangi parol kamida 8 ta belgidan iborat bo{"'"}lishi kerak. Google orqali kirilgan hisoblarda parol o{"'"}rnatish uchun parolni tiklash sahifasidan foydalaning.
+            {securityMeta.parolBor ? (
+              <>
+                Yangi parol kamida 8 ta belgidan iborat bo&apos;lishi kerak. Parolni unutgan bo&apos;lsangiz,{' '}
+                <Link
+                  href={securityMeta.email ? `/parol-tiklash?email=${encodeURIComponent(securityMeta.email)}` : '/parol-tiklash'}
+                  className="text-[var(--v3-urgu)] underline font-semibold"
+                >
+                  parolni tiklash sahifasi
+                </Link>
+                dan foydalaning.
+              </>
+            ) : (
+              <>
+                Hisobingizga hali oddiy parol o&apos;rnatilmagan (Google yoki Telegram orqali kirilgan). Email tasdiqlash kodi orqali birinchi parolni o&apos;rnatishingiz mumkin:
+              </>
+            )}
           </p>
 
+          {!securityMeta.parolBor ? (
+            <Link
+              href={securityMeta.email ? `/parol-tiklash?email=${encodeURIComponent(securityMeta.email)}` : '/parol-tiklash'}
+              className="v3-tugma v3-tugma-asosiy inline-flex text-xs py-2.5 px-5 font-bold"
+            >
+              <span>Email kodi bilan parol o&apos;rnatish</span>
+              <Ikon nom="ong" olcham={14} />
+            </Link>
+          ) : (
           <form onSubmit={handleChangePassword} className="space-y-4">
             <div>
               <label className="v3-yorliq">Hozirgi parol</label>
@@ -917,7 +965,7 @@ export default function SozlamaPage() {
               <input
                 type="password"
                 minLength={8}
-                maxLength={128}
+                maxLength={72}
                 value={passwords.newPassword}
                 onChange={(e) => setPasswords({ ...passwords, newPassword: e.target.value })}
                 className="v3-kiritish"
@@ -929,7 +977,7 @@ export default function SozlamaPage() {
               <input
                 type="password"
                 minLength={8}
-                maxLength={128}
+                maxLength={72}
                 value={passwords.confirmPassword}
                 onChange={(e) => setPasswords({ ...passwords, confirmPassword: e.target.value })}
                 className="v3-kiritish"
@@ -945,6 +993,7 @@ export default function SozlamaPage() {
               <span>{isChangingPassword ? 'Yangilanmoqda...' : 'Parolni yangilash'}</span>
             </button>
           </form>
+          )}
           </div>
         </div>
       )}

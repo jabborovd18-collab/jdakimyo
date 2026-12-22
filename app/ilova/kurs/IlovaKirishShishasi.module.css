@@ -1,5 +1,5 @@
 .sahifa {
-  width: min(100%, 490px); margin: 0 auto; padding: 16px 16px max(32px,env(safe-area-inset-bottom));
+  width: min(100%, 490px); margin: 0 auto; padding: max(16px, env(safe-area-inset-top)) 16px max(32px,env(safe-area-inset-bottom));
   display: grid; gap: 16px; align-items: start; color: var(--ilova-text);
 }
 .sarlavha, .brend, .mavzu { display: flex; align-items: center; }
@@ -32,3 +32,26 @@
   .sahna img { height: 200px; }
 }
 
+
+.videoTugma {
+  display: flex; gap: 8px; align-items: center; justify-content: center;
+  width: 100%; min-height: 44px; margin-top: 8px; color: var(--ilova-text);
+  font-size: .83rem; font-weight: 650; background: var(--ilova-surface);
+  border: 1px solid var(--ilova-border); border-radius: 15px;
+}
+.videoTugma svg { color: var(--ilova-accent); }
+.videoOyna {
+  margin: auto; width: min(92vw, 420px, 44dvh); max-height: 96dvh;
+  background: #061b20; color: #effffa; border: 1px solid #6dffe657;
+  border-radius: 22px; padding: 0; color-scheme: dark;
+}
+.videoOyna::backdrop { background: #000a10de; }
+.videoOyna header { display: flex; align-items: center; justify-content: space-between; padding-left: 16px; }
+.videoOyna button { width: 46px; height: 46px; display: grid; place-items: center; }
+.videoOyna video { width: 100%; aspect-ratio: 9 / 16; max-height: 72dvh; background: #000; }
+.videoOyna select { width: calc(100% - 24px); margin: 10px 12px; padding: 0 12px; height: 44px; background: #103439; border-radius: 12px; }
+.videoOyna p { padding: 16px; }
+@media (orientation: landscape) and (max-height: 590px) {
+  .videoOyna { width: min(92vw, 420px); }
+  .videoOyna video { height: calc(94dvh - 112px); }
+}

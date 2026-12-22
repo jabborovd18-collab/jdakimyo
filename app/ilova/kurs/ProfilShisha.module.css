@@ -1,3 +1,40 @@
+.natija {
+  border-radius: 24px;
+  padding: 17px;
+  display: grid;
+  gap: 15px;
+  font-size: 13px;
+  color: var(--ilova-text);
+  font-variant-numeric: tabular-nums;
+}
+.natija h3, .manbalar > div, .progress > div:first-child {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.natija h3 { font-size: 16px; font-weight: 800; }
+.natija b, .natija svg, .baholar strong { color: var(--ilova-accent); }
+.natija h3 b, .manbalar strong, .progress strong { margin-left: auto; }
+.natija p, .baholar small { font-size: 12px; line-height: 1.5; color: var(--ilova-muted); }
+.progress b { width: 3.4em; text-align: right; }
+.yol { height: 7px; border-radius: 12px; margin-top: 7px; overflow: hidden; background: var(--ilova-border); }
+.yol > div { height: 100%; border-radius: inherit; background: linear-gradient(95deg,#078bac,#58dff7); }
+.progress + .progress .yol > div { background: linear-gradient(95deg,#049978,#45edb1); }
+.baholar { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px; }
+.baholar > div {
+  display: grid;
+  gap: 5px;
+  padding: 11px;
+  border-radius: 16px;
+  border: 1px solid var(--ilova-border);
+  box-shadow: inset 0 1px #ffffff24;
+  background: linear-gradient(145deg, #41bdff1f, transparent), var(--ilova-surface-2);
+}
+.baholar > div + div { background: linear-gradient(145deg, #18ffad1a, transparent), var(--ilova-surface-2); }
+.baholar strong { font-size: 24px; font-weight: 850; line-height: 1.2; }
+.manbalar > div { padding: 9px 0; border-bottom: 1px solid var(--ilova-border); }
+.manbalar > div:first-child { padding-top: 0; }
+.manbalar > div:nth-child(3) svg { color: #d29c2c; }
 .stat {
   min-width: 0;
   padding: 10px 3px;

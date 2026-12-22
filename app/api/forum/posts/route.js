@@ -14,6 +14,7 @@ import {
   cleanText, tezlikChekloviOshdimi, postniTayyorla,
   royxatParametrlari, mavzularniOl, taqiqXabari,
 } from '@/lib/forum'
+import { doskaBloklaJavob } from '@/lib/doska-himoya'
 
 // ─── GET: mavzular ro'yxati ───
 //
@@ -45,6 +46,8 @@ export async function POST(request) {
     if (!session?.user?.id) {
       return NextResponse.json({ error: 'Yozish uchun tizimga kiring' }, { status: 401 })
     }
+    const doskaXato = doskaBloklaJavob(session, 'Elektron doskada forumga yozib bo‘lmaydi')
+    if (doskaXato) return doskaXato
 
     // Bloklangan yoki yozish taqiqlangan foydalanuvchi yoza olmasligi kerak
     const user = await prisma.user.findUnique({

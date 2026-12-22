@@ -13,10 +13,13 @@ import { isPartnerRole } from '@/lib/roles'
 import {
   KANAL_TURLARI, KanalXatosi, kanalimniOl, kanallarim, sorovdanKanalId,
 } from '@/lib/kanal'
+import { doskaBloklaJavob } from '@/lib/doska-himoya'
 
 async function hamkorTekshir() {
   const session = await getServerSession(authOptions)
   if (!session?.user) return { xato: NextResponse.json({ error: 'Tizimga kirmagansiz' }, { status: 401 }) }
+  const doskaXato = doskaBloklaJavob(session, 'Elektron doskada hamkor kanali yopiq')
+  if (doskaXato) return { xato: doskaXato }
   if (!isPartnerRole(session.user.role)) {
     return {
       xato: NextResponse.json(

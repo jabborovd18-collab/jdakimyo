@@ -3,20 +3,49 @@
 import { NextResponse } from 'next/server'
 import { ilovaSessiyaOl } from '@/lib/ilova-sessiya'
 import { prisma } from '@/lib/prisma'
-import { ILOVA_ROBOTS_SARLAVHA } from '@/lib/ilova-kurs'
+import { ILOVA_ROBOTS_SARLAVHA, qolganSoniyalar } from '@/lib/ilova-kurs'
+import {
+  BEPUL_YOPILGAN_XABARLAR,
+  bepulOchiqTestlarniAjrat,
+  ilovaFaqatBepulBosqichmi,
+} from '@/lib/ilova-bepul'
 import { kursAzolikHolati } from '@/lib/ilova-kurs-reyting'
 import { testDarsRaqaminiAjrat } from '@/lib/ilova-video'
-import { ketmaKetOtdiHisobla } from '@/lib/ilova-zanjir'
+import { ketmaKetOtdiHisobla, urinishVaqtDaqiqaOl } from '@/lib/ilova-zanjir'
 
 export const dynamic = 'force-dynamic'
 
-async function testBirlashganSavollariMap(testlar = []) {
+function ixtiyoriyMetodOl(obyekt, metod) {
+  if (!obyekt) return null
+  try {
+    const fn = obyekt[metod]
+    return typeof fn === 'function' ? fn.bind(obyekt) : null
+  } catch {
+    return null
+  }
+}
+
+async function testBirlashganSavollariMap(testlar = [], { savolIds = null } = {}) {
   const map = new Map()
-  const kerakliKursIds = [...new Set(testlar.map((t) => t.kursId).filter(Boolean))]
+  // Nega faqat bankli yoki ichki savolsiz testlar uchun: savolBankDanSoni=0 bo'lgan testlarda
+  // butun KursSavolBank jadvalini har mashq/belgilash so'rovida tortmaslik uchun.
+  const bankKerakTestlar = testlar.filter(
+    (t) => (t.savolBankDanSoni || 0) > 0 || !Array.isArray(t.savollar) || t.savollar.length === 0,
+  )
+  const kerakliKursIds = [...new Set(bankKerakTestlar.map((t) => t.kursId).filter(Boolean))]
+  const kerakliSavolIds = Array.isArray(savolIds)
+    ? [...new Set(savolIds.map((id) => String(id || '').trim()).filter(Boolean))]
+    : null
   const banklar =
-    kerakliKursIds.length > 0
+    kerakliKursIds.length > 0 &&
+    (kerakliSavolIds === null || kerakliSavolIds.length > 0) &&
+    typeof prisma?.kursSavolBank?.findMany === 'function'
       ? await prisma.kursSavolBank.findMany({
-          where: { kursId: { in: kerakliKursIds }, faol: true },
+          where: {
+            kursId: { in: kerakliKursIds },
+            ...(kerakliSavolIds ? { id: { in: kerakliSavolIds } } : {}),
+            faol: true,
+          },
           orderBy: { createdAt: 'asc' },
         })
       : []
@@ -30,7 +59,7 @@ async function testBirlashganSavollariMap(testlar = []) {
 
   for (const t of testlar) {
     const asosiy = Array.isArray(t.savollar) ? t.savollar : []
-    const r = testDarsRaqaminiAjrat(t) || 0
+    const r = (Number.isInteger(t.darsRaqam) ? t.darsRaqam : testDarsRaqaminiAjrat(t)) || 0
     const bank = bankByKursDars.get(`${t.kursId}:${r}`) || []
     const korilgan = new Set()
     const jami = []
@@ -56,7 +85,8 @@ export async function GET(request) {
     if (!dbUser || dbUser.isBanned) {
       return NextResponse.json({ error: 'Kirish cheklangan' }, { status: 403, headers: ILOVA_ROBOTS_SARLAVHA })
     }
-    const azolik = await kursAzolikHolati(userId, dbUser.role || session.user.role)
+    const bepulBosqich = ilovaFaqatBepulBosqichmi()
+    const azolik = bepulBosqich ? { adminmi: false, kirishRuxsati: true, biriktirilganKurslar: [] } : await kursAzolikHolati(userId, dbUser.role || session.user.role)
     if (!azolik.kirishRuxsati) {
       return NextResponse.json({ error: 'Kurs a’zoligi topilmadi' }, { status: 403, headers: ILOVA_ROBOTS_SARLAVHA })
     }
@@ -67,26 +97,41 @@ export async function GET(request) {
 
     const [barchaUrinishlar, belgilar] = await Promise.all([
       prisma.kursMavzuUrinish.findMany({
-        where: { userId, test: { kursId: { in: kursIds } } },
+        where: bepulBosqich
+          ? { userId, test: { holat: 'faol', testTuri: { in: ['sinf', 'abituriyent'] } } }
+          : { userId, test: { kursId: { in: kursIds } } },
         select: {
           testId: true,
           holat: true,
           foiz: true,
+          jamiSavollar: true,
           boshlanganVaqt: true,
           yakunlanganVaqt: true,
+          test: { select: { vaqtDaqiqa: true, testTuri: true, sinf: true, savolBankDanSoni: true } },
         },
       }),
       prisma.ilovaSavolBelgi.findMany({
-        where: { userId },
+        where: bepulBosqich
+          ? { userId, test: { holat: 'faol', testTuri: { in: ['sinf', 'abituriyent'] } } }
+          : { userId },
         select: { testId: true, savolId: true, turi: true },
         orderBy: { createdAt: 'desc' },
       }),
     ])
 
-    // MUHIM XAVFSIZLIK: faqat kamida 1 marta YAKUNLANGAN, hozir davom etmayotgan
-    // va ketma-ket 3x80% kalit qulfidan o'tgan test savollari mashq ekraniga beriladi!
+    // MUHIM XAVFSIZLIK: faqat kamida 1 marta YAKUNLANGAN, hozir muddat ichida davom etmayotgan
+    // va (pullik kursda) ketma-ket 3x80% kalit qulfidan o'tgan test savollari mashq ekraniga beriladi!
     const jarayonTestIds = new Set(
-      barchaUrinishlar.filter((u) => u.holat === 'jarayonda').map((u) => u.testId),
+      barchaUrinishlar
+        .filter((u) => {
+          if (u.holat !== 'jarayonda') return false
+          const vaqt = qolganSoniyalar({
+            boshlanganVaqt: u.boshlanganVaqt,
+            vaqtDaqiqa: urinishVaqtDaqiqaOl(u.test, u),
+          })
+          return !vaqt.muddatTugadimi
+        })
+        .map((u) => u.testId),
     )
     const urinishByTest = new Map()
     for (const u of barchaUrinishlar) {
@@ -98,7 +143,7 @@ export async function GET(request) {
     const ruxsatTestmi = (tId) =>
       azolik.adminmi || (yakunlanganTestIds.has(tId) && !jarayonTestIds.has(tId))
     const kalitOchiqmi = (t) => {
-      if (azolik.adminmi) return true
+      if (bepulBosqich || azolik.adminmi) return true
       if (!t?.kurs?.ketmaKet) return true
       const otishFoiz = Number(t.kurs?.otishFoiz) || 80
       const kerakli = Math.max(1, Number(t.kurs?.quizKetmaKetSoni) || 3)
@@ -125,27 +170,43 @@ export async function GET(request) {
         return NextResponse.json({ success: true, turi, savollar: [] }, { headers: ILOVA_ROBOTS_SARLAVHA })
       }
 
-      const testlar = await prisma.kursMavzuTest.findMany({
-        where: {
-          id: { in: saqTestIds },
-          kursId: { in: kursIds },
-          ...(azolik.adminmi ? {} : { holat: { not: 'qoralama' } }),
-        },
+      const xomTestlar = await prisma.kursMavzuTest.findMany({
+        where: bepulBosqich
+          ? {
+              id: { in: saqTestIds },
+              holat: 'faol',
+              testTuri: { in: ['sinf', 'abituriyent'] },
+              majburiyVideoId: null,
+            }
+          : {
+              id: { in: saqTestIds },
+              kursId: { in: kursIds },
+              ...(azolik.adminmi ? {} : { holat: { not: 'qoralama' } }),
+            },
         select: {
           id: true,
           kursId: true,
           slug: true,
           nomi: true,
           mavzuNomi: true,
+          testTuri: true,
+          sinf: true,
+          holat: true,
+          majburiyVideoId: true,
           darsRaqam: true,
           tartib: true,
           izohKorsat: true,
           savollar: true,
-          kurs: { select: { ketmaKet: true, otishFoiz: true, quizKetmaKetSoni: true } },
+          savolBankDanSoni: true,
+          kurs: { select: { id: true, faol: true, ketmaKet: true, turkumTuri: true, otishFoiz: true, quizKetmaKetSoni: true } },
         },
       })
+      const testlar = bepulBosqich ? await bepulOchiqTestlarniAjrat(xomTestlar, prisma) : xomTestlar
 
-      const savollarMap = await testBirlashganSavollariMap(testlar)
+      const saqSavolIds = belgilar
+        .filter((b) => b.turi === 'saqlangan' && ruxsatTestmi(b.testId))
+        .map((b) => b.savolId)
+      const savollarMap = await testBirlashganSavollariMap(testlar, { savolIds: saqSavolIds })
       const savollar = []
       let qulflanganTestSoni = 0
       for (const t of testlar) {
@@ -192,26 +253,43 @@ export async function GET(request) {
       return NextResponse.json({ success: true, turi, savollar: [] }, { headers: ILOVA_ROBOTS_SARLAVHA })
     }
 
-    const testlar = await prisma.kursMavzuTest.findMany({
-      where: {
-        id: { in: xatoTestIds },
-        kursId: { in: kursIds },
-        ...(azolik.adminmi ? {} : { holat: { not: 'qoralama' } }),
-      },
+    const xomXatoTestlar = await prisma.kursMavzuTest.findMany({
+      where: bepulBosqich
+        ? {
+            id: { in: xatoTestIds },
+            holat: 'faol',
+            testTuri: { in: ['sinf', 'abituriyent'] },
+            majburiyVideoId: null,
+          }
+        : {
+            id: { in: xatoTestIds },
+            kursId: { in: kursIds },
+            ...(azolik.adminmi ? {} : { holat: { not: 'qoralama' } }),
+          },
       select: {
         id: true,
         kursId: true,
         slug: true,
         nomi: true,
         mavzuNomi: true,
+        testTuri: true,
+        sinf: true,
+        holat: true,
+        majburiyVideoId: true,
+        darsRaqam: true,
         tartib: true,
         izohKorsat: true,
         savollar: true,
-        kurs: { select: { ketmaKet: true, otishFoiz: true, quizKetmaKetSoni: true } },
+        savolBankDanSoni: true,
+        kurs: { select: { id: true, faol: true, ketmaKet: true, turkumTuri: true, otishFoiz: true, quizKetmaKetSoni: true } },
       },
     })
+    const testlar = bepulBosqich ? await bepulOchiqTestlarniAjrat(xomXatoTestlar, prisma) : xomXatoTestlar
 
-    const savollarMap = await testBirlashganSavollariMap(testlar)
+    const xatoSavolIds = belgilar
+      .filter((b) => b.turi === 'xato' && ruxsatTestmi(b.testId))
+      .map((b) => b.savolId)
+    const savollarMap = await testBirlashganSavollariMap(testlar, { savolIds: xatoSavolIds })
     const xatolar = []
     let qulflanganTestSoni = 0
     for (const t of testlar) {
@@ -273,20 +351,44 @@ export async function POST(request) {
     if (!dbUser || dbUser.isBanned) {
       return NextResponse.json({ error: 'Kirish cheklangan' }, { status: 403, headers: ILOVA_ROBOTS_SARLAVHA })
     }
-    const azolik = await kursAzolikHolati(userId, dbUser.role || session.user.role)
+    const bepulBosqich = ilovaFaqatBepulBosqichmi()
+    const azolik = bepulBosqich ? { adminmi: false, kirishRuxsati: true, biriktirilganKurslar: [] } : await kursAzolikHolati(userId, dbUser.role || session.user.role)
     if (!azolik.kirishRuxsati) {
       return NextResponse.json({ error: 'Ruxsat yo‘q' }, { status: 403, headers: ILOVA_ROBOTS_SARLAVHA })
     }
 
     const test = await prisma.kursMavzuTest.findUnique({
       where: { id: testId },
-      select: { id: true, kursId: true, nomi: true, slug: true, darsRaqam: true, tartib: true, mavzuNomi: true, savollar: true, savolBankDanSoni: true },
+      select: {
+        id: true,
+        kursId: true,
+        nomi: true,
+        slug: true,
+        testTuri: true,
+        sinf: true,
+        holat: true,
+        majburiyVideoId: true,
+        darsRaqam: true,
+        tartib: true,
+        mavzuNomi: true,
+        savollar: true,
+        savolBankDanSoni: true,
+        kurs: { select: { id: true, faol: true, ketmaKet: true, turkumTuri: true } },
+      },
     })
-    if (!test || (!azolik.adminmi && !azolik.biriktirilganKurslar.some((k) => k.id === test.kursId))) {
+    if (!test) {
+      return NextResponse.json({ error: 'Test topilmadi' }, { status: 404, headers: ILOVA_ROBOTS_SARLAVHA })
+    }
+    if (bepulBosqich) {
+      const ochiq = await bepulOchiqTestlarniAjrat([test], prisma)
+      if (!ochiq.length) {
+        return NextResponse.json({ error: BEPUL_YOPILGAN_XABARLAR.test }, { status: 403, headers: ILOVA_ROBOTS_SARLAVHA })
+      }
+    } else if (!azolik.adminmi && !azolik.biriktirilganKurslar.some((k) => k.id === test.kursId)) {
       return NextResponse.json({ error: 'Test topilmadi' }, { status: 404, headers: ILOVA_ROBOTS_SARLAVHA })
     }
 
-    const savollarMap = await testBirlashganSavollariMap([test])
+    const savollarMap = await testBirlashganSavollariMap([test], { savolIds: [savolId] })
     const savollar = savollarMap.get(test.id) || []
     if (!savollar.some((s) => s && s.id === savolId)) {
       return NextResponse.json({ error: 'Savol topilmadi' }, { status: 404, headers: ILOVA_ROBOTS_SARLAVHA })
@@ -313,7 +415,16 @@ export async function POST(request) {
         select: { id: true },
       })
       if (mavjud) {
-        await prisma.ilovaSavolBelgi.delete({ where: { id: mavjud.id } })
+        // Nega deleteMany / P2025 himoyasi: sekin mobil tarmoqda ikki marta tez bosilganda
+        // 2-so'rov allaqachon o'chgan yozuv ustidan 500 xato tashlamasligi uchun.
+        const belgiDeleteMany = ixtiyoriyMetodOl(prisma.ilovaSavolBelgi, 'deleteMany')
+        if (belgiDeleteMany) {
+          await belgiDeleteMany({ where: { id: mavjud.id } })
+        } else {
+          await prisma.ilovaSavolBelgi.delete({ where: { id: mavjud.id } }).catch((err) => {
+            if (err?.code !== 'P2025') throw err
+          })
+        }
         return NextResponse.json({ success: true, saqlangan: false }, { headers: ILOVA_ROBOTS_SARLAVHA })
       }
       try {

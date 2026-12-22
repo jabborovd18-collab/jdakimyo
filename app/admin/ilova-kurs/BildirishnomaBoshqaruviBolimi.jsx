@@ -14,69 +14,77 @@ import { sanaVaqt } from '@/lib/sana'
 
 const KREATIV_PRESETLAR = [
   {
-    id: 'avto',
-    nom: 'Aqlli Asabiy Mushuk (18+ hazil avtomatik)',
-    sabab: '',
-    sarlavha: '',
-    matn: '',
-    izoh: 'Kirmagan kuni, seriyasi va qizil mavzusiga qarab choy, entropiya, asabiy mushuk, seriya yoki motivatsiyadan tanlaydi.',
+    "id": "avto",
+    "nom": "Avtomatik eslatma",
+    "sabab": "",
+    "sarlavha": "",
+    "matn": "",
+    "izoh": "Faollik va takrorlash zaruratiga qarab tanlanadi."
   },
   {
-    id: 'choy',
-    nom: 'Choy ichib bo‘lgan bo‘lsangiz...',
-    sabab: 'kechki_choy',
-    sarlavha: 'Tungi Mushuk biroz xafa...',
-    matn: '{ism}, choyingizni ichib bo‘lgan bo‘lsangiz, darsni ham qiling! Laboratoriya stolida sizni kutaverib kolbam sovib qoldi.',
-    izoh: 'Kundalik o‘zbekcha kechki hazil.',
+    "id": "choy",
+    "nom": "Bugungi dars",
+    "sabab": "kechki_choy",
+    "sarlavha": "Bugungi dars",
+    "matn": "{ism}, oxirgi darsingizni qolgan joyidan davom ettirishingiz mumkin.",
+    "izoh": "Matnni yuborishdan oldin tekshiring."
   },
   {
-    id: 'entropiya',
-    nom: 'Entropiya oshib ketyapti! (Kimyoviy hazil)',
-    sabab: 'kechki_choy',
-    sarlavha: 'Entropiya oshib ketyapti!',
-    matn: '{ism}, miyangizdagi kechagi bilimlar tartibsizlikka (entropiyaga) uchrab tarqalib ketyapti! Darrov 10 ta savol bilan tartibga soling.',
-    izoh: 'Kimyogarlar uchun o‘ziga xos hazil.',
+    "id": "entropiya",
+    "nom": "Formulani takrorlash",
+    "sabab": "kechki_choy",
+    "sarlavha": "Formulani takrorlash",
+    "matn": "{ism}, bugun o‘rgangan bitta formulani yoddan yozib ko‘ring.",
+    "izoh": "Matnni yuborishdan oldin tekshiring."
   },
   {
-    id: 'seriya',
-    nom: 'Soat 00:00 gacha vaqt qoldi! (Seriya himoyasi)',
-    sabab: 'seriya_xavf',
-    sarlavha: 'Soat 00:00 gacha vaqt qoldi!',
-    matn: '{ism}, {streak}-kunlik seriyangiz bugun tunda kuyib ketishi mumkin! 3 daqiqa kirib bitta mashqni yoping — seriyani saqlab qoling!',
-    izoh: 'Kunlik seriyani yo‘qotmaslik uchun.',
+    "id": "seriya",
+    "nom": "O‘quv eslatmasi",
+    "sabab": "seriya_xavf",
+    "sarlavha": "O‘quv eslatmasi",
+    "matn": "{ism}, bugungi mashg‘ulotingiz uchun qulay vaqt tanlang.",
+    "izoh": "Matnni yuborishdan oldin tekshiring."
   },
   {
-    id: 'asabiy',
-    nom: 'Ko‘zoynakni yechib qarab turibman (Asabiy)',
-    sabab: 'asabiy_2_3kun',
-    sarlavha: 'Ko‘zoynakni yechib qarab turibman',
-    matn: '{ism}, men endi kulmayapman — himoya ko‘zoynakni ko‘zga tushirib, eshik oldida kutib o‘tiribman. Bitta video ko‘rmasangiz qo‘ymayman!',
-    izoh: '2–3 kun yo‘qolganlar uchun.',
+    "id": "asabiy",
+    "nom": "Darsni davom ettirish",
+    "sabab": "asabiy_2_3kun",
+    "sarlavha": "Darsni davom ettirish",
+    "matn": "{ism}, oxirgi mavzuni takrorlashdan boshlashingiz mumkin.",
+    "izoh": "Matnni yuborishdan oldin tekshiring."
   },
   {
-    id: 'top5',
-    nom: 'TOP-5 va Reyting FOMO',
-    sabab: 'top5_xavf',
-    sarlavha: 'TOP-5 dan chiqib ketishingizga oz qoldi',
-    matn: '24 soatlik TOP-5 +100 XP sovrini sizdan uzoqlashyapti, {ism}! Atigi 1 ta mavzu testi bilan qaytib chiqing.',
-    izoh: 'Musobaqaga qaytarish uchun.',
+    "id": "top5",
+    "nom": "Mavzu reytingi",
+    "sabab": "top5_xavf",
+    "sarlavha": "Mavzu reytingi",
+    "matn": "{ism}, joriy o‘rningiz va mukofot holatini reytingda ko‘ring.",
+    "izoh": "Matnni yuborishdan oldin tekshiring."
   },
   {
-    id: 'duel',
-    nom: 'Tungi Mushuk Duelga chaqiryapti',
-    sabab: 'duel_chaqiruv',
-    sarlavha: 'Tungi Mushuk Duelga chaqiryapti',
-    matn: 'Qo‘lingiz qichiyaptimi, {ism}? 1v1 Duelda 5 ta savol — bor-yo‘g‘i 2 daqiqada g‘alaba va XP yuting!',
-    izoh: 'Duel faolligini oshirish uchun.',
+    "id": "duel",
+    "nom": "Kimyo dueli",
+    "sabab": "duel_chaqiruv",
+    "sarlavha": "Kimyo dueli",
+    "matn": "{ism}, kursdoshingiz bilan beshta savolda bilimingizni sinab ko‘ring.",
+    "izoh": "Matnni yuborishdan oldin tekshiring."
   },
   {
-    id: 'milliy',
-    nom: 'Bugungi 15 daqiqa — imtihondagi 1 ball',
-    sabab: 'ertalab_motiv',
-    sarlavha: 'Bugungi 15 daqiqa — imtihondagi 1 ball',
-    matn: '{ism}, hozir boshqalar charchadim deb telefon titkilayotganda, siz 1 ta mavzuni yopsangiz — Milliy sertifikatdagi A+ ga 1 qadam yaqinlashasiz.',
-    izoh: 'Jiddiy va ruhlantiruvchi eslatma.',
+    "id": "milliy",
+    "nom": "Bugungi reja",
+    "sabab": "ertalab_motiv",
+    "sarlavha": "Bugungi reja",
+    "matn": "{ism}, bugun qaysi mavzuni o‘rganasiz? Darslar ro‘yxatidan tanlang.",
+    "izoh": "Matnni yuborishdan oldin tekshiring."
   },
+  {
+    "id": "test",
+    "nom": "Mavzu testlari",
+    "sabab": "test_elon",
+    "sarlavha": "Mavzu testlari",
+    "matn": "{ism}, mavjud testlar va ularning ochilish shartlarini ko‘ring.",
+    "izoh": "Test xabarlarini yoqqan obunachilarga yuboriladi."
+  }
 ]
 
 export default function BildirishnomaBoshqaruviBolimi() {

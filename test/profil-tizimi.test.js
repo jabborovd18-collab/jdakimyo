@@ -101,7 +101,7 @@ describe('Tezkor profil keshi (lib/profil-kesh.js)', () => {
     profilKeshUserYangila({ bio: 'Yangi tezkor bio', location: 'Toshkent' })
     obunaniBekorQil()
 
-    const yangilangan = keshdanProfilniOl()
+    const yangilangan = keshdanProfilniOl({ id: 'u_1' })
     assert.equal(yangilangan.user.bio, 'Yangi tezkor bio')
     assert.equal(yangilangan.user.location, 'Toshkent')
     assert.ok(xabarKeldi)

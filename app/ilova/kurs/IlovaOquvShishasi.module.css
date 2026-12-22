@@ -22,6 +22,23 @@
 .xulosa { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); padding-top: 10px; border-top: 1px solid var(--ilova-border); text-align: center; }
 .xulosa > div + div { border-left: 1px solid var(--ilova-border); }
 .chiziq { height: 5px; border-radius: 6px; background: var(--ilova-border); overflow: hidden; }
+.testXato {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid rgb(251 191 36 / 32%);
+  border-radius: 14px;
+  background: linear-gradient(115deg, rgb(251 191 36 / 12%), rgb(251 191 36 / 4%));
+  color: #ffe4a3;
+  font-size: 13px;
+  line-height: 1.45;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.testXato svg { flex-shrink: 0; }
+:global([data-tema="light"]) .testXato { color: #733c05; background: rgb(255 247 217 / 85%); border-color: #d6ad56; }
+.test button { scroll-margin-bottom: calc(96px + env(safe-area-inset-bottom)); }
 .testRoyxati { display: grid; align-items: start; gap: 12px; }
 .test, .dars {
   background: linear-gradient(135deg, var(--ilova-surface-soft), var(--ilova-bg));
@@ -69,7 +86,7 @@
   border-bottom: 2px solid transparent;
 }
 .korinishlar button[aria-pressed="true"] { color: var(--yolak-nur); border-color: currentColor; }
-.xarita { min-width: 0; display: grid; gap: 18px; }
+.xarita { min-width: 0; display: grid; grid-template-columns: minmax(0,1fr); gap: 18px; }
 .xarita .chorak { background: none; border: 0; overflow: visible; }
 .chorakBoshi { padding: 0 2px 12px; }
 .chorakBoshi progress {
@@ -96,22 +113,26 @@
 .stansiya[data-holat="joriy"] .tugun, .stansiya[data-holat="tayyor"] .tugun {
   border-color: var(--yolak-nur); color: var(--yolak-nur); background: var(--yolak-faol);
 }
-.stansiya[data-holat="joriy"] .tugun { box-shadow: 0 0 0 4px var(--ilova-border), 0 0 12px #0fb58b50; }
+.stansiya[data-holat="joriy"] .tugun { color: var(--yolak-yuza); background: var(--yolak-nur); box-shadow: 0 0 0 4px var(--ilova-border), 0 0 12px #0fb58b50; }
 .stansiya .dars {
   display: grid; grid-template-columns: minmax(0,1fr) clamp(52px,16vw,90px); align-items: center; gap: 6px;
   padding: 12px 12px 12px 15px; min-height: 88px; isolation: isolate;
   background: linear-gradient(155deg, var(--ilova-surface-soft), transparent 56%), var(--yolak-yuza);
 }
+.stansiya .dars[data-holat="yopiq"] {
+  background: radial-gradient(ellipse at 92% 78%, #79c3d420, transparent 44%), linear-gradient(150deg, #c3e9ff10, transparent 55%), var(--yolak-yuza);
+  box-shadow: inset 0 1px #cfffff30;
+}
 .stansiya .dars[data-holat="joriy"] {
-  background: radial-gradient(ellipse at 95% 80%, #20c89b33, transparent 48%), linear-gradient(145deg,var(--yolak-faol),var(--yolak-yuza));
-  border-color: var(--yolak-nur); box-shadow: inset 0 1px 0 #c6ffedba, inset 0 -2px 8px #11c79640, 0 4px 15px #00291f25;
+  background: radial-gradient(ellipse at 88% 85%, #20d7a64d, transparent 45%), linear-gradient(135deg,#aeffe320,transparent 35%), linear-gradient(145deg,var(--yolak-faol),var(--yolak-yuza));
+  border-color: var(--yolak-nur); box-shadow: inset 0 1px 0 #c6ffedba, inset 0 -2px 8px #11c79640, 0 0 15px #00d6942b, 0 4px 15px #00291f25;
 }
 .darsMatni { display: grid; gap: 4px; overflow-wrap: anywhere; }
 .darsRaqam { font-size: .72rem; font-weight: 750; color: var(--ilova-muted); }
 .dars[data-holat="joriy"] .darsRaqam { color: var(--yolak-nur); }
 .darsMatni strong { font-size: 1rem; line-height: 1.18; letter-spacing: -.018em; }
 .darsMatni small { font-size: .75rem; line-height: 1.4; color: var(--ilova-muted); }
-.darsRasm { display: grid; place-items: center; height: 68px; }
+.darsRasm { background: radial-gradient(ellipse, #00deb326, transparent 72%); display: grid; place-items: center; height: 68px; }
 .darsRasm img { object-fit: contain; max-height: 68px; max-width: 100%; }
 .dars[data-holat="yopiq"] .darsRasm { opacity: .65; }
 @media (min-width: 900px) {
@@ -121,5 +142,56 @@
   .xarita { grid-column: 2; }
 }
 
+
+
+.bulut {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  gap: 14px;
+  padding: 17px;
+  border-radius: 23px;
+  color: var(--ilova-text);
+  border: 1px solid var(--ilova-border);
+  background: radial-gradient(ellipse at 92% 10%, #16cfad36, transparent 55%),
+    linear-gradient(148deg, #aefff117, transparent 34%), var(--yolak-yuza);
+  box-shadow: inset 0 1px #e0fffdb0, inset 0 -3px 9px #00ac9a1c, 0 8px 22px #012d3914;
+  overflow-wrap: anywhere;
+}
+.bulut::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 28% 17% at 97% 44%, #baffff4d, transparent),
+    radial-gradient(ellipse 31% 14% at 71% 49%, #99e7fd3d, transparent),
+    radial-gradient(ellipse 29% 18% at 84% 35%, #53f8d52b, transparent),
+    linear-gradient(122deg, transparent 61%, #c2fff710 61.4%, transparent 75%);
+}
+.bulutBosh { display: grid; grid-template-columns: minmax(0,1fr) 30%; align-items: center; gap: 8px; }
+.bulutBosh h3 { margin-top: 6px; font-size: 1.19rem; line-height: 1.2; font-weight: 800; }
+.bulutBosh p { margin-top: 6px; line-height: 1.45; font-size: .82rem; color: var(--ilova-muted); }
+.bulutHolat { display: flex; align-items: center; gap: 6px; font-size: .75rem; font-weight: 700; color: var(--yolak-nur); }
+.bulutRasm { position: relative; display: grid; place-items: center; height: 104px; }
+.bulutRasm img { position: absolute; width: 100%; height: 100%; object-fit: contain; opacity: .72; }
+.bulutRasm span {
+  display: grid; place-items: center; position: relative;
+  width: 54px; height: 54px; border-radius: 19px;
+  color: var(--yolak-nur); border: 1px solid #a1ffe3a6;
+  background: linear-gradient(145deg,#cefff74d,transparent 55%),color-mix(in srgb,var(--yolak-faol) 88%, transparent);
+  box-shadow: inset 0 1px 2px #ffffffbf, inset 0 -4px 10px #00cfa22b, 0 4px 18px #003c4342;
+}
+.bulutNarx { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; font-size: .84rem; padding-top: 12px; border-top: 1px solid var(--ilova-border); }
+.bulutNarx strong { color: var(--yolak-nur); }
+.bulut button {
+  min-height: 48px; border-radius: 16px; display: flex; align-items: center; justify-content: center; gap: 9px;
+  font-weight: 750; font-size: .9rem; color: #03241e;
+  background: linear-gradient(175deg,#8affdf,#38e9b3 50%,#16ce9c);
+  box-shadow: inset 0 1px 1px #fff9, inset 0 -2px 3px #008e6a66;
+}
+:global([data-tema="light"]) .bulut button { background: linear-gradient(170deg,#078e72,#00634f); color: white; }
+.bulut button:active, .stansiya .dars:active { transform: scale(.987); }
 
 .stansiya .dars::before { content: ""; position: absolute; inset: 0 100% 0 -39px; }

@@ -5,6 +5,8 @@ import { describe, test, beforeEach, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 
+// Ikkinchi bosqich (pullik kurslar) regressiya sinovlari; amaldagi 1-bosqich test/ilova-kurs-bepul-bosqich.test.js da sukut holatda tekshiriladi.
+process.env.ILOVA_BEPUL_BOSQICH = 'false'
 register('./helpers/ilova-loader-hooks.mjs', import.meta.url)
 
 const { mockState, resetMocks } = await import('./helpers/mocks/state.mjs')
@@ -317,7 +319,7 @@ describe('Batch 1A — P0 server qulashi, webhook, sinov, push va model nomlari'
     assert.equal(azolikOpened, true)
   })
 
-  test('K-04: PWA SW scope "/ilova/kurs" ga moslashgan va VAPID kaliti almashganda qayta obuna qiladi', async () => {
+  test('K-04 / K05: PWA SW scope "/ilova" ga moslashgan va VAPID kaliti almashganda qayta obuna qiladi', async () => {
     let registeredScope = null
     let unsubscribed = false
     let subscribedNew = false
@@ -365,7 +367,7 @@ describe('Batch 1A — P0 server qulashi, webhook, sinov, push va model nomlari'
           serviceWorker: {
             ready: Promise.resolve(fakeReg),
             async getRegistration(scope) {
-              return scope === '/ilova/kurs' ? fakeReg : null
+              return scope === '/ilova' ? fakeReg : null
             },
             async register(_url, opts) {
               registeredScope = opts?.scope
@@ -384,7 +386,7 @@ describe('Batch 1A — P0 server qulashi, webhook, sinov, push va model nomlari'
 
       const res = await pushClientMod.pushgaUlan({ sessiz: true })
       assert.equal(res.ok, true)
-      assert.equal(registeredScope, '/ilova/kurs', 'SW scope trailing slashsiz /ilova/kurs bolishi shart')
+      assert.equal(registeredScope, '/ilova', 'SW scope trailing slashsiz /ilova bolishi shart')
       assert.equal(unsubscribed, true, 'VAPID kalit ozgarganda eski obuna bekor qilinishi shart')
       assert.equal(subscribedNew, true, 'Yangi VAPID kalit bilan qayta subscribe qilinishi shart')
     } finally {

@@ -2,12 +2,21 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { signIn } from 'next-auth/react'
+import Ikon from '@/components/Ikon'
 import QRCode from 'qrcode'
 import toast from 'react-hot-toast'
 import shisha from './IlovaKirishShishasi.module.css'
 import { ilovaFetch } from '@/lib/ilova-fetch'
 import { IlovaAuthEmailTab, IlovaAuthQrTab, IlovaAuthTelegramTab } from './IlovaAuthTelegramQr'
 import { eskiKeshniTozala, useIlovaAuthPolling } from './useIlovaAuthPolling'
+import {
+  authXatoMatni,
+  loginFormQiymatlari,
+  PAROL_MAX,
+  PAROL_MIN,
+  parolniTekshir,
+  registerMaydonNormallashtir,
+} from '@/lib/auth-tekshiruv'
 
 const AUTH_TABS = [
   { id: 'kirish', label: 'Parol' },
@@ -15,6 +24,73 @@ const AUTH_TABS = [
   { id: 'email', label: 'Pochta' },
   { id: 'royxat', label: 'Yangi hisob' },
 ]
+
+function ParolMaydoni(props) {
+  const [ochiq, setOchiq] = useState(false)
+  return (
+    <div className="relative">
+      <input {...props} type={ochiq ? 'text' : 'password'}
+        className="w-full min-h-12 rounded-xl border border-[var(--ilova-border)] bg-[var(--ilova-bg)] pl-3.5 pr-24 py-2.5 text-[16px] text-white outline-none focus:border-cyan-400" />
+      <button type="button" aria-controls={props.id} aria-label={ochiq ? 'Parolni yashirish' : 'Parolni ko‘rsatish'}
+        onClick={() => setOchiq(!ochiq)}
+        className="absolute inset-y-0 right-0 min-w-20 rounded-xl px-3 text-xs font-bold text-cyan-300">
+        {ochiq ? 'Yashirish' : 'Ko‘rsatish'}
+      </button>
+    </div>
+  )
+}
+
+const kirishBoblari = [
+  [0, 'Kirish usullari'], [4.16, 'Telegram'], [16, 'Parol'],
+  [23.48, 'Pochta kodi'], [35.6, 'Yangi hisob'], [46.92, 'Kompyuterda QR kod'],
+]
+
+function KirishVideo() {
+  const dialog = useRef(null)
+  const video = useRef(null)
+  const [ochiq, setOchiq] = useState(false)
+  const [bob, setBob] = useState(0)
+  const [xato, setXato] = useState(false)
+  return <>
+    <button type="button" className={shisha.videoTugma} aria-haspopup="dialog"
+      onClick={() => {
+        setXato(false); setBob(0); setOchiq(true)
+        try {
+          if (dialog.current && !dialog.current.open && typeof dialog.current.showModal === 'function') {
+            dialog.current.showModal()
+          }
+        } catch {}
+      }}>
+      <Ikon nom="play" olcham={17} /> Hisobga qanday kiraman?
+    </button>
+    <dialog ref={dialog} className={shisha.videoOyna} aria-label="Hisobga kirish bo‘yicha video"
+      onClose={() => setOchiq(false)} onClick={e => { if (e.target === e.currentTarget) dialog.current.close() }}>
+      <div>
+        <header>
+          <strong>Hisobga kirish</strong>
+          <button type="button" aria-label="Videoni yopish" onClick={() => dialog.current.close()}>
+            <Ikon nom="yopish" olcham={20} />
+          </button>
+        </header>
+        {ochiq && (xato ? <p role="status">Video ochilmadi. Oynani yopib, qayta urinib ko‘ring.</p> : <>
+          <video ref={video} controls playsInline autoPlay aria-label="Kirish usullari" src="/ilova/kurs/kirish/kirish.mp4?v=ovoz1"
+            onError={() => setXato(true)}
+            onTimeUpdate={e => setBob(kirishBoblari.filter(([t]) => t <= e.currentTarget.currentTime).at(-1)?.[0] ?? 0)}>
+            <track kind="captions" src="/ilova/kurs/kirish/uz.vtt?v=ovoz1" srcLang="uz" label="O‘zbekcha" />
+          </video>
+          <select aria-label="Video bo‘limi" value={bob} onChange={e => {
+            const t = Number(e.target.value)
+            setBob(t)
+            video.current.currentTime = t
+            video.current.play().catch(() => {})
+          }}>
+            {kirishBoblari.map(([t, nom]) => <option key={t} value={t}>{nom}</option>)}
+          </select>
+        </>)}
+      </div>
+    </dialog>
+  </>
+}
 
 export default function IlovaAuthEkrani({
   onSuccess,
@@ -46,6 +122,7 @@ export default function IlovaAuthEkrani({
   const [regUser, setRegUser] = useState('')
   const [regEmail, setRegEmail] = useState('')
   const [regParol, setRegParol] = useState('')
+  const [regParolTasdiq, setRegParolTasdiq] = useState('')
 
   // Telegram holati
   const [tgToken, setTgToken] = useState('')
@@ -59,18 +136,12 @@ export default function IlovaAuthEkrani({
   const [qrTugashMs, setQrTugashMs] = useState(0)
   const [qrQolganSoniya, setQrQolganSoniya] = useState(0)
   const [qrYuklanmoqda, setQrYuklanmoqda] = useState(false)
-  const qrAvtoBoshlandiRef = useRef(false)
+  const qrSorovRef = useRef(false)
 
   // Email OTP holati
   const [otpEmail, setOtpEmail] = useState('')
   const [otpToken, setOtpToken] = useState('')
   const [otpKod, setOtpKod] = useState('')
-
-  useEffect(() => {
-    if (!hideQr && typeof window !== 'undefined' && window.innerWidth >= 768) {
-      setTab('qr')
-    }
-  }, [hideQr])
 
   const qrMuddatiOtgan = !qrTugashMs || qrQolganSoniya <= 0
 
@@ -79,6 +150,7 @@ export default function IlovaAuthEkrani({
     tgToken,
     setTgToken,
     setTgUrl,
+    setTgQrUrl,
     qrToken,
     setQrToken,
     setQrKod,
@@ -93,17 +165,24 @@ export default function IlovaAuthEkrani({
 
   const kirishYubor = async (e) => {
     e.preventDefault()
+    if (yuklanmoqda) return
     setXato('')
     setYuklanmoqda(true)
     try {
+      const dom = new FormData(e.currentTarget)
+      const { login: qLogin, password: qPassword } = loginFormQiymatlari({ login, password }, dom)
+      if (!qLogin || !qPassword) {
+        setXato('Login (yoki email) va parolni kiriting.')
+        return
+      }
       eskiKeshniTozala()
       const res = await signIn('credentials', {
-        login: login.trim(),
-        password,
+        login: qLogin,
+        password: qPassword,
         redirect: false,
       })
       if (!res?.ok) {
-        setXato('Login, pochta manzili yoki parol noto‘g‘ri.')
+        setXato(authXatoMatni(res?.error || 'CredentialsSignin', { kontekst: 'kirish' }))
         return
       }
       toast.success('Xush kelibsiz!')
@@ -117,22 +196,34 @@ export default function IlovaAuthEkrani({
 
   const royxatYubor = async (e) => {
     e.preventDefault()
+    if (yuklanmoqda) return
     setXato('')
+    const parolTek = parolniTekshir(regParol)
+    if (!parolTek.ok) {
+      setXato(parolTek.xato)
+      return
+    }
+    if (regParol !== regParolTasdiq) {
+      setXato('Parollar mos kelmadi.')
+      return
+    }
     setYuklanmoqda(true)
     try {
+      const tozaUser = registerMaydonNormallashtir('username', regUser)
+      const tozaEmail = registerMaydonNormallashtir('email', regEmail).toLowerCase()
       const res = await ilovaFetch('/api/ilova/kurs/auth', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           amal: 'royxat',
-          fullName: regIsm,
-          username: regUser,
-          email: regEmail,
+          fullName: regIsm.trim(),
+          username: tozaUser,
+          email: tozaEmail,
           password: regParol,
         }),
         timeoutMs: 15000,
       })
-      const data = await res.json()
+      const data = await res.json().catch(() => ({}))
       if (!res.ok) {
         setXato(data.error || 'Ro‘yxatdan o‘tishda xatolik')
         return
@@ -144,7 +235,12 @@ export default function IlovaAuthEkrani({
         setTab('kirish')
         return
       }
-      toast.success('Hisob ochildi va tizimga kirdingiz!')
+      toast.success(
+        data.tasdiqYuborildi
+          ? 'Hisob ochildi! Tasdiqlash kodi pochtangizga yuborildi.'
+          : 'Hisob ochildi va tizimga kirdingiz!',
+        { duration: 4500 },
+      )
       await onSuccess()
     } catch {
       setXato('Tarmoq xatosi')
@@ -154,6 +250,7 @@ export default function IlovaAuthEkrani({
   }
 
   const tgBoshla = async () => {
+    if (yuklanmoqda) return
     setXato('')
     setYuklanmoqda(true)
     const popup = typeof window !== 'undefined' ? window.open('about:blank', '_blank') : null
@@ -165,7 +262,7 @@ export default function IlovaAuthEkrani({
         body: JSON.stringify({ amal: 'tg_boshla' }),
         timeoutMs: 14000,
       })
-      const data = await res.json()
+      const data = await res.json().catch(() => ({}))
       if (!res.ok) {
         if (popup && !popup.closed) popup.close()
         setXato(data.error || 'Xatolik')
@@ -200,6 +297,8 @@ export default function IlovaAuthEkrani({
   }
 
   const qrBoshla = useCallback(async () => {
+    if (qrSorovRef.current) return
+    qrSorovRef.current = true
     setXato('')
     setQrYuklanmoqda(true)
     setQrRasmUrl('')
@@ -217,7 +316,7 @@ export default function IlovaAuthEkrani({
         setXato(data.error || 'QR kod yaratib bo‘lmadi')
         return
       }
-      const manzil = `${window.location.origin}/ilova/kurs/qr/${data.token}`
+      const manzil = `${window.location.origin}/ilova/qr/${data.token}`
       const qr = await QRCode.toDataURL(manzil, {
         width: 340,
         margin: 2,
@@ -233,39 +332,30 @@ export default function IlovaAuthEkrani({
     } catch {
       setXato('QR kod yaratishda tarmoq xatosi')
     } finally {
+      qrSorovRef.current = false
       setQrYuklanmoqda(false)
     }
   }, [])
 
-  useEffect(() => {
-    if (tab !== 'qr') {
-      qrAvtoBoshlandiRef.current = false
-      return
-    }
-    if (!hideQr && !qrAvtoBoshlandiRef.current && !qrToken && !qrTugashMs && !qrYuklanmoqda) {
-      qrAvtoBoshlandiRef.current = true
-      qrBoshla()
-    }
-  }, [tab, hideQr, qrToken, qrTugashMs, qrYuklanmoqda, qrBoshla])
-
   const emailKodYubor = async (e) => {
     e.preventDefault()
+    if (yuklanmoqda) return
     setXato('')
     setYuklanmoqda(true)
     try {
       const res = await ilovaFetch('/api/ilova/kurs/auth', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ amal: 'email_kod_yubor', email: otpEmail }),
+        body: JSON.stringify({ amal: 'email_kod_yubor', email: otpEmail.trim().toLowerCase() }),
         timeoutMs: 15000,
       })
-      const data = await res.json()
+      const data = await res.json().catch(() => ({}))
       if (!res.ok) {
         setXato(data.error || 'Kod yuborilmadi')
         return
       }
       setOtpToken(data.token)
-      toast.success('6 xonali kod pochtangizga yuborildi!')
+      toast.success(data.xabar || '6 xonali kod pochtangizga yuborildi!')
     } catch {
       setXato('Tarmoq xatosi')
     } finally {
@@ -275,6 +365,7 @@ export default function IlovaAuthEkrani({
 
   const emailKodTekshir = async (e) => {
     e.preventDefault()
+    if (yuklanmoqda) return
     setXato('')
     setYuklanmoqda(true)
     try {
@@ -284,7 +375,7 @@ export default function IlovaAuthEkrani({
         body: JSON.stringify({ amal: 'email_kod_tekshir', token: otpToken, kod: otpKod }),
         timeoutMs: 14000,
       })
-      const data = await res.json()
+      const data = await res.json().catch(() => ({}))
       if (!res.ok) {
         setXato(data.error || 'Kod noto‘g‘ri')
         return
@@ -295,7 +386,9 @@ export default function IlovaAuthEkrani({
         setXato('Sessiya ochilmadi')
         return
       }
-      toast.success('Muvaffaqiyatli kirdingiz!')
+      toast.success(data.parolYangilandi ? data.xabar : 'Muvaffaqiyatli kirdingiz!', {
+        duration: data.parolYangilandi ? 6000 : 3500,
+      })
       await onSuccess()
     } catch {
       setXato('Tarmoq xatosi')
@@ -319,7 +412,7 @@ export default function IlovaAuthEkrani({
         <>
           <header className={shisha.sarlavha}>
             <div className={shisha.brend}>
-              <img src="/ilova/kurs/icon-192.png" alt="" width="34" height="34" />
+              <img src="/ilova/kurs/icon-192.png?v=jda-original" alt="" width="34" height="34" />
               JDA Kimyo
             </div>
             {onTemaTanla && (
@@ -335,10 +428,10 @@ export default function IlovaAuthEkrani({
           <section className={shisha.taklif}>
             <div className={shisha.sahna}>
               <div>
-                <h1>Kimyoni 0 dan boshlang</h1>
-                <p>Video darslar, qo‘llanmalar va mavzu testlari.</p>
+                <h1>Kimyoni birga o‘rganamiz</h1>
+                <p>Bepul testlar, duel va tanlangan audioboblar.</p>
               </div>
-              <img src="/ilova/kurs/rasmlar/hero-kolba.png" alt="" width="230" height="344" />
+              <img src="/ilova/kurs/rasmlar/hero-kolba.webp" alt="" width="230" height="344" />
             </div>
             <IlovaAuthTelegramTab
               tgUrl={tgUrl}
@@ -348,8 +441,19 @@ export default function IlovaAuthEkrani({
               onBekor={() => { setTgToken(''); setTgUrl(''); setTgQrUrl('') }}
             />
             <p className={shisha.izoh}>Birinchi marta kirsangiz, Telegram orqali hisob ochiladi.</p>
+            <KirishVideo />
           </section>
         </>
+      )}
+
+      {compact && (
+        <IlovaAuthTelegramTab
+          tgUrl={tgUrl}
+          tgQrUrl={tgQrUrl}
+          yuklanmoqda={yuklanmoqda}
+          tgBoshla={tgBoshla}
+          onBekor={() => { setTgToken(''); setTgUrl(''); setTgQrUrl('') }}
+        />
       )}
 
       <div className={compact ? 'space-y-3' : shisha.shakl}>
@@ -363,6 +467,9 @@ export default function IlovaAuthEkrani({
               onClick={() => {
                 setTab(t.id)
                 setXato('')
+                if (t.id === 'qr' && !qrToken && !qrYuklanmoqda) {
+                  qrBoshla()
+                }
               }}
               className={`min-h-[44px] rounded-xl py-2 px-1 text-xs font-bold transition-all ${
                 tab === t.id
@@ -389,26 +496,29 @@ export default function IlovaAuthEkrani({
               </label>
               <input
                 type="text"
+                name="login"
                 required
                 id={maydonId + "-login"}
                 value={login}
                 onChange={(e) => setLogin(e.target.value)}
                 placeholder="Login yoki pochta manzili"
                 autoComplete="username"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 className="w-full min-h-[44px] rounded-xl border border-[var(--ilova-border)] bg-[var(--ilova-bg)] px-3.5 py-2.5 text-[16px] text-white outline-none focus:border-cyan-400"
               />
             </div>
             <div>
               <label htmlFor={maydonId + "-password"} className="block text-xs font-semibold text-slate-300 mb-1">Parol</label>
-              <input
-                type="password"
+              <ParolMaydoni key="current-password"
+                name="password"
                 required
                 id={maydonId + "-password"}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••"
+                placeholder="••••••••"
                 autoComplete="current-password"
-                className="w-full min-h-[44px] rounded-xl border border-[var(--ilova-border)] bg-[var(--ilova-bg)] px-3.5 py-2.5 text-[16px] text-white outline-none focus:border-cyan-400"
               />
             </div>
             <button
@@ -418,9 +528,14 @@ export default function IlovaAuthEkrani({
             >
               {yuklanmoqda ? 'Kirilmoqda...' : 'Profilga kirish'}
             </button>
-            <p className="text-xs text-slate-400 text-center">
-              Google bilan kirgan bo‘lsangiz: <button type="button" onClick={() => setTab('email')} className="text-cyan-300 underline min-h-[44px] px-1">Pochta kodi</button> yoki yuqoridagi <button type="button" onClick={tgBoshla} className="text-emerald-400 underline min-h-[44px] px-1">Telegram</button> dan foydalaning
-            </p>
+            <button type="button" className="block w-full min-h-11 text-sm font-semibold text-[var(--ilova-text)] underline underline-offset-4"
+              onClick={() => {
+                setXato('')
+                if (!otpToken && login.includes('@')) setOtpEmail(login.trim())
+                setTab('email')
+              }}>
+              Parol esdan chiqdimi?
+            </button>
           </form>
         )}
 
@@ -439,14 +554,20 @@ export default function IlovaAuthEkrani({
               />
             </div>
             <div>
-              <label htmlFor={maydonId + "-regUser"} className="block text-xs font-semibold text-slate-300 mb-1">Login (lotin harflari va raqamlar)</label>
+              <label htmlFor={maydonId + "-regUser"} className="block text-xs font-semibold text-slate-300 mb-1">Login (kichik lotin harflari va raqamlar)</label>
               <input
                 type="text"
+                name="username"
                 required
                 id={maydonId + "-regUser"}
                 value={regUser}
-                onChange={(e) => setRegUser(e.target.value)}
+                onChange={(e) => setRegUser(registerMaydonNormallashtir('username', e.target.value))}
                 placeholder="sardor_07"
+                autoComplete="username"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                maxLength={30}
                 className="w-full min-h-[44px] rounded-xl border border-[var(--ilova-border)] bg-[var(--ilova-bg)] px-3.5 py-2.5 text-[16px] text-white outline-none focus:border-cyan-400"
               />
             </div>
@@ -454,26 +575,46 @@ export default function IlovaAuthEkrani({
               <label htmlFor={maydonId + "-regEmail"} className="block text-xs font-semibold text-slate-300 mb-1">Elektron pochta</label>
               <input
                 type="email"
+                name="email"
                 required
                 id={maydonId + "-regEmail"}
                 value={regEmail}
-                onChange={(e) => setRegEmail(e.target.value)}
+                onChange={(e) => setRegEmail(registerMaydonNormallashtir('email', e.target.value))}
                 placeholder="ismingiz@gmail.com"
+                autoComplete="email"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                maxLength={254}
                 className="w-full min-h-[44px] rounded-xl border border-[var(--ilova-border)] bg-[var(--ilova-bg)] px-3.5 py-2.5 text-[16px] text-white outline-none focus:border-cyan-400"
               />
             </div>
             <div>
-              <label htmlFor={maydonId + "-regParol"} className="block text-xs font-semibold text-slate-300 mb-1">Parol (kamida 6 belgi)</label>
-              <input
-                type="password"
+              <label htmlFor={maydonId + "-regParol"} className="block text-xs font-semibold text-slate-300 mb-1">Parol (kamida {PAROL_MIN} belgi)</label>
+              <ParolMaydoni key="new-password"
+                name="password"
                 required
-                minLength={6}
+                minLength={PAROL_MIN}
+                maxLength={PAROL_MAX}
                 id={maydonId + "-regParol"}
                 value={regParol}
                 onChange={(e) => setRegParol(e.target.value)}
-                placeholder="••••••"
+                placeholder="••••••••"
                 autoComplete="new-password"
-                className="w-full min-h-[44px] rounded-xl border border-[var(--ilova-border)] bg-[var(--ilova-bg)] px-3.5 py-2.5 text-[16px] text-white outline-none focus:border-cyan-400"
+              />
+            </div>
+            <div>
+              <label htmlFor={maydonId + "-regParolTasdiq"} className="block text-xs font-semibold text-slate-300 mb-1">Parolni tasdiqlang</label>
+              <ParolMaydoni key="confirm-password"
+                name="confirmPassword"
+                required
+                minLength={PAROL_MIN}
+                maxLength={PAROL_MAX}
+                id={maydonId + "-regParolTasdiq"}
+                value={regParolTasdiq}
+                onChange={(e) => setRegParolTasdiq(e.target.value)}
+                placeholder="••••••••"
+                autoComplete="new-password"
               />
             </div>
             <button

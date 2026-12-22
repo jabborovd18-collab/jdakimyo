@@ -6,6 +6,7 @@ import jsQR from 'jsqr'
 import toast from 'react-hot-toast'
 import Ikon from '@/components/Ikon'
 import { ilovaFetch } from '@/lib/ilova-fetch'
+import { scrollQulfla } from '@/lib/scroll-qulf'
 
 const MAX_KADR_ENI = 400
 const MAX_KADR_BOYI = 300
@@ -28,7 +29,7 @@ function tokenAjrat(xomMatn) {
     const host = u.hostname.toLowerCase()
     const joriyHost = typeof window !== 'undefined' ? window.location.hostname.toLowerCase() : ''
     if (!RUXSAT_HOSTLAR.has(host) && (!joriyHost || host !== joriyHost)) return null
-    const m = u.pathname.match(/^\/ilova\/kurs\/qr\/([A-Za-z0-9_-]{10,128})\/?$/)
+    const m = u.pathname.match(/^\/ilova(?:\/kurs)?\/qr\/([A-Za-z0-9_-]{10,128})\/?$/)
     return m ? m[1] : null
   } catch {
     return null
@@ -94,16 +95,20 @@ export default function IlovaQrSkanerModal({ ochiq, onYopish }) {
   const detectorRef = useRef(null)
   const qulflanganRef = useRef(false)
   const startIdRef = useRef(0)
+  const ochiqRef = useRef(ochiq)
   const onYopishRef = useRef(onYopish)
+
+  ochiqRef.current = ochiq
 
   useEffect(() => {
     onYopishRef.current = onYopish
   }, [onYopish])
 
-  const [kameraHolat, setKameraHolat] = useState('yuklanmoqda') // yuklanmoqda | tayyor | xato | tasdiqlandi
+  const [kameraHolat, setKameraHolat] = useState('yuklanmoqda') // yuklanmoqda | tayyor | tasdiq_kutish | xato | tasdiqlandi
   const [xatoMatn, setXatoMatn] = useState('')
   const [kodMatn, setKodMatn] = useState('')
   const [yuborilmoqda, setYuborilmoqda] = useState(false)
+  const [kutilayotganQr, setKutilayotganQr] = useState(null) // { token, qurilma }
 
   const kameraniToxtat = useCallback(() => {
     startIdRef.current += 1
@@ -130,9 +135,51 @@ export default function IlovaQrSkanerModal({ ochiq, onYopish }) {
     }
   }, [])
 
-  const tokenniTasdiqlash = useCallback(
+  // YUQORI #5 (QRLjacking himoyasi): QR skanerlangach darhol tasdiqlamaymiz —
+  // avval so'rovchi qurilma/IP ma'lumotini ko'rsatib, aniq tasdiq tugmasini kutamiz.
+  const qrMalumotiniOlish = useCallback(
     async (token) => {
       if (qulflanganRef.current) return
+      qulflanganRef.current = true
+      setXatoMatn('')
+      kameraniToxtat()
+      if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(25)
+      try {
+        const res = await ilovaFetch(`/api/ilova/kurs/auth?token=${encodeURIComponent(token)}`, {
+          cache: 'no-store',
+          timeoutMs: 10000,
+        })
+        const data = await res.json().catch(() => ({}))
+        if (!ochiqRef.current) return
+        if (!res.ok || data.holat !== 'kutilmoqda') {
+          qulflanganRef.current = false
+          setKameraHolat('xato')
+          setXatoMatn(
+            data.holat === 'muddati_tugagan'
+              ? 'Bu QR kod muddati tugagan. Kompyuterda yangisini oling.'
+              : data.error || 'Bu QR kod eskirgan yoki allaqachon ishlatilgan.',
+          )
+          return
+        }
+        setKutilayotganQr({
+          token,
+          qurilma: data.qurilma || 'Noma’lum brauzer / kompyuter',
+        })
+        setKameraHolat('tasdiq_kutish')
+      } catch {
+        qulflanganRef.current = false
+        if (ochiqRef.current) {
+          setKameraHolat('xato')
+          setXatoMatn('Internet aloqasi uzildi — qayta urinib ko‘ring.')
+        }
+      }
+    },
+    [kameraniToxtat],
+  )
+
+  const tokenniTasdiqlash = useCallback(
+    async (token) => {
+      if (!token) return
       qulflanganRef.current = true
       setYuborilmoqda(true)
       setXatoMatn('')
@@ -148,11 +195,13 @@ export default function IlovaQrSkanerModal({ ochiq, onYopish }) {
         const data = await res.json().catch(() => ({}))
         if (!res.ok) {
           qulflanganRef.current = false
+          setKutilayotganQr(null)
           setKameraHolat('xato')
           setXatoMatn(data.error || 'QR kod eskirgan yoki noto‘g‘ri.')
           toast.error(data.error || 'QR tasdiqlanmadi')
           return
         }
+        setKutilayotganQr(null)
         setKameraHolat('tasdiqlandi')
         toast.success('Kompyuterda darslar ochildi ✓')
         yopishTimerRef.current = setTimeout(() => {
@@ -160,6 +209,7 @@ export default function IlovaQrSkanerModal({ ochiq, onYopish }) {
         }, 1500)
       } catch {
         qulflanganRef.current = false
+        setKutilayotganQr(null)
         setKameraHolat('xato')
         setXatoMatn('Internet aloqasi uzildi — qayta urinib ko‘ring.')
       } finally {
@@ -171,6 +221,7 @@ export default function IlovaQrSkanerModal({ ochiq, onYopish }) {
 
   const kameraniYoq = useCallback(async () => {
     qulflanganRef.current = false
+    setKutilayotganQr(null)
     setXatoMatn('')
     setKameraHolat('yuklanmoqda')
     kameraniToxtat()
@@ -200,7 +251,15 @@ export default function IlovaQrSkanerModal({ ochiq, onYopish }) {
           video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
           audio: false,
         })
-      } catch {
+      } catch (err) {
+        if (
+          myStartId !== startIdRef.current ||
+          err?.name === 'NotAllowedError' ||
+          err?.name === 'SecurityError' ||
+          err?.name === 'PermissionDeniedError'
+        ) {
+          throw err
+        }
         stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false })
       }
       if (myStartId !== startIdRef.current) {
@@ -227,10 +286,11 @@ export default function IlovaQrSkanerModal({ ochiq, onYopish }) {
         const el = videoRef.current
         if (el && el.readyState >= 2 && el.videoWidth > 0) {
           const xom = await kadrdanQrOqi(el, el.videoWidth, el.videoHeight, canvasRef, detectorRef.current)
+          if (myStartId !== startIdRef.current || qulflanganRef.current || !streamRef.current) return
           if (xom) {
             const token = tokenAjrat(xom)
             if (token) {
-              tokenniTasdiqlash(token)
+              qrMalumotiniOlish(token)
               return
             }
             setXatoMatn('Bu JDA Kimyo kirish QR kodi emas.')
@@ -244,7 +304,7 @@ export default function IlovaQrSkanerModal({ ochiq, onYopish }) {
       setKameraHolat('xato')
       setXatoMatn('Kameraga ruxsat berilmadi. QR rasmini tanlang yoki 6 xonali kodni kiriting.')
     }
-  }, [kameraniToxtat, tokenniTasdiqlash])
+  }, [kameraniToxtat, qrMalumotiniOlish])
 
   useEffect(() => {
     if (ochiq) {
@@ -270,7 +330,7 @@ export default function IlovaQrSkanerModal({ ochiq, onYopish }) {
         toast.error('QR kod topilmadi')
         return
       }
-      await tokenniTasdiqlash(token)
+      await qrMalumotiniOlish(token)
     } catch (err) {
       setXatoMatn(err?.message || 'Rasmni o‘qib bo‘lmadi')
     }
@@ -278,11 +338,13 @@ export default function IlovaQrSkanerModal({ ochiq, onYopish }) {
 
   const kodYubor = async (e) => {
     e.preventDefault()
+    if (qulflanganRef.current) return
     const toza = kodMatn.replace(/\D/g, '')
     if (toza.length !== 6) {
       toast.error('6 xonali kodni to‘liq kiriting')
       return
     }
+    qulflanganRef.current = true
     setYuborilmoqda(true)
     setXatoMatn('')
     try {
@@ -293,7 +355,9 @@ export default function IlovaQrSkanerModal({ ochiq, onYopish }) {
         timeoutMs: 14000,
       })
       const d = await res.json().catch(() => ({}))
+      if (!ochiqRef.current) return
       if (!res.ok) {
+        qulflanganRef.current = false
         setXatoMatn(d.error || 'Kod topilmadi')
         toast.error(d.error || 'Kod noto‘g‘ri')
         return
@@ -305,22 +369,22 @@ export default function IlovaQrSkanerModal({ ochiq, onYopish }) {
         onYopishRef.current?.()
       }, 1500)
     } catch {
-      setXatoMatn('Tarmoq xatosi')
+      qulflanganRef.current = false
+      if (ochiqRef.current) setXatoMatn('Tarmoq xatosi')
     } finally {
-      setYuborilmoqda(false)
+      if (ochiqRef.current) setYuborilmoqda(false)
     }
   }
 
   useEffect(() => {
     if (!ochiq || typeof document === 'undefined') return undefined
-    const oldOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
+    const qulfOch = scrollQulfla()
     const onKey = (e) => {
       if (e.key === 'Escape' && !yuborilmoqda) onYopishRef.current?.()
     }
     window.addEventListener('keydown', onKey)
     return () => {
-      document.body.style.overflow = oldOverflow
+      qulfOch()
       window.removeEventListener('keydown', onKey)
     }
   }, [ochiq, yuborilmoqda])
@@ -356,7 +420,7 @@ export default function IlovaQrSkanerModal({ ochiq, onYopish }) {
         </div>
 
         <p className="text-xs text-slate-300 leading-relaxed">
-          Kompyuterdagi <strong className="text-white">jdakimyo.uz</strong> sahifasida chiqqan QR kodga kamerani qarating — video va PDF lar darhol kompyuterda ochiladi.
+          Kamerani JDA Kimyo kirish oynasidagi QR kodga qarating. Faqat o‘z kompyuteringizdagi kirishni tasdiqlang.
         </p>
 
         {kameraHolat === 'tasdiqlandi' ? (
@@ -366,6 +430,40 @@ export default function IlovaQrSkanerModal({ ochiq, onYopish }) {
             </div>
             <div className="text-sm font-extrabold text-white">Kompyuter ulandi!</div>
             <p className="text-xs text-emerald-200">Darslar kompyuter ekranida ochilmoqda...</p>
+          </div>
+        ) : kameraHolat === 'tasdiq_kutish' && kutilayotganQr ? (
+          <div className="rounded-2xl border border-cyan-400/35 bg-cyan-500/10 p-5 space-y-4 text-center">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-cyan-500/20 text-cyan-300">
+              <Ikon nom="skaner" olcham={24} />
+            </div>
+            <div className="space-y-1">
+              <div className="text-sm font-extrabold text-white">Kirishni tasdiqlaysizmi?</div>
+              <p className="text-xs text-slate-300">Quyidagi qurilma sizning hisobingizga kirishni so‘ramoqda:</p>
+            </div>
+            <div className="rounded-xl border border-white/10 bg-black/30 px-3.5 py-2.5 text-xs font-bold text-cyan-200">
+              {kutilayotganQr.qurilma}
+            </div>
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                disabled={yuborilmoqda}
+                onClick={() => {
+                  setKutilayotganQr(null)
+                  kameraniYoq()
+                }}
+                className="min-h-[44px] rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-xs font-bold text-slate-200 disabled:opacity-50"
+              >
+                Bekor qilish
+              </button>
+              <button
+                type="button"
+                disabled={yuborilmoqda}
+                onClick={() => tokenniTasdiqlash(kutilayotganQr.token)}
+                className="jda-bosish min-h-[44px] rounded-xl bg-emerald-500 px-3 py-2 text-xs font-extrabold text-slate-950 disabled:opacity-50"
+              >
+                {yuborilmoqda ? 'Ulanmoqda...' : 'Ruxsat berish'}
+              </button>
+            </div>
           </div>
         ) : (
           <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl border border-cyan-400/30 bg-black flex items-center justify-center">

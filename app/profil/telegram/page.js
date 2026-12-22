@@ -12,8 +12,6 @@ export const metadata = {
 
 export default async function TelegramSahifa({ searchParams }) {
   const sp = await searchParams
-  const xom = String(sp?.kod || '').toUpperCase()
-  const kod = /^[A-Z0-9]{4,8}$/.test(xom) ? xom : ''
   const ilovaQaytish = sp?.qaytish === 'ilova'
 
   return (
@@ -21,32 +19,26 @@ export default async function TelegramSahifa({ searchParams }) {
       {ilovaQaytish && (
         <div>
           <Link
-            href="/ilova/kurs?tab=profil"
+            href="/ilova/profil"
             className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-3.5 py-2 text-xs font-bold text-emerald-400 hover:bg-emerald-500/20"
           >
-            ← Kurs ilovasiga qaytish (Profil)
+            Profilga qaytish
           </Link>
         </div>
       )}
       <div className="pb-4 border-b border-[var(--v3-chiziq)]">
-        <div className="v3-nishon">Bot va Integratsiya</div>
+        {!ilovaQaytish && <div className="v3-nishon">Bot va integratsiya</div>}
         <h1 className="text-2xl font-bold tracking-tight text-[var(--v3-matn)] flex items-center gap-2">
           <Ikon nom="telegram" olcham={22} className="text-[#24A1DE]" />
-          <span>Telegramni Ulash</span>
+          <span>Telegramni ulash</span>
         </h1>
         <p className="text-xs text-[var(--v3-xira)] mt-1">
-          Bildirishnomalar telefoningizga kelib turadi — do{"'"}stlik so{"'"}rovi, ustoz taklifi, vazifa va sovg{"'"}alar.
+          {ilovaQaytish ? "Botda «Boshlash»ni bosing. So‘ng shu oynaga qayting va ulanishni tekshiring." : "Bildirishnomalarni Telegramda oling."}
         </p>
       </div>
 
-      {kod ? (
-        <div className="v3-panel-karta p-3.5 border-emerald-500/30 bg-emerald-500/10 text-xs text-emerald-500 font-semibold">
-          Botdan kelgan kod kiritildi. <strong>Ulash</strong> tugmasini bosing.
-        </div>
-      ) : null}
-
       <div className="v3-panel-karta p-6">
-        <TelegramUlash boshlangichKod={kod} mustaqil ilovaQaytish={ilovaQaytish} />
+        <TelegramUlash mustaqil ilovaQaytish={ilovaQaytish} />
       </div>
     </div>
   )

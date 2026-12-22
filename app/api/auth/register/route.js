@@ -1,14 +1,20 @@
 // app/api/auth/register/route.js
 import { NextResponse } from 'next/server'
+import { randomInt } from 'node:crypto'
 import { prisma } from '@/lib/prisma'
 import bcrypt from 'bcryptjs'
 import { SELF_REGISTER_ROLES, DEFAULT_ROLE } from '@/lib/roles'
 import { kodYuboroq } from '@/lib/email-tasdiq'
-import { emailniTekshir, PAROL_MAX, PAROL_MIN, USERNAME_PATTERN } from '@/lib/auth-tekshiruv'
+import {
+  emailniTekshir,
+  parolniTekshir,
+  tozaIsmTekshir,
+  usernameTekshir,
+} from '@/lib/auth-tekshiruv'
 import { soravchiIp, chekloqniTekshir, urinishniQayd, kutishMatni } from '@/lib/ip-cheklov'
 
 function generateUserId() {
-  return Math.floor(100000000 + Math.random() * 900000000).toString()
+  return String(randomInt(100000000, 1000000000))
 }
 
 export async function POST(request) {
@@ -38,53 +44,37 @@ export async function POST(request) {
 
     const { password, role } = body
 
-    // Normalizatsiya: bo'sh joy va registr sababli keyinchalik
-    // login qilib bo'lmay qolmasligi uchun.
-    const username = typeof body.username === 'string' ? body.username.trim().toLowerCase() : ''
-    const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : ''
-    const fullName = typeof body.fullName === 'string' ? body.fullName.trim() : ''
-    const university = typeof body.university === 'string' ? body.university.trim() : ''
-
-    // Validatsiya
-    if (!username || !email || typeof password !== 'string' || !password || !fullName) {
-      return NextResponse.json(
-        { error: "Barcha majburiy maydonlarni to'ldiring" },
-        { status: 400 }
-      )
+    const ismTek = tozaIsmTekshir(body.fullName, 100)
+    if (!ismTek.ok) {
+      return NextResponse.json({ error: ismTek.xato }, { status: 400 })
     }
+    const fullName = ismTek.qiymat
 
-    if (fullName.length > 100) {
-      return NextResponse.json(
-        { error: 'Ism-familiya 100 ta belgidan oshmasin' },
-        { status: 400 }
-      )
-    }
-
-    // Email FORMATI avval umuman tekshirilmasdi — "asdasd" ham
-    // qabul qilinardi va bir odam istalgancha akkaunt ocha olardi.
-    const emailHolati = emailniTekshir(email)
+    const emailHolati = emailniTekshir(body.email)
     if (!emailHolati.ok) {
       return NextResponse.json({ error: emailHolati.xato }, { status: 400 })
     }
+    const email = emailHolati.email
 
-    if (username.length < 3) {
-      return NextResponse.json(
-        { error: "Username kamida 3 ta belgidan iborat bo'lishi kerak" },
-        { status: 400 }
-      )
+    const userTek = usernameTekshir(body.username)
+    if (!userTek.ok) {
+      return NextResponse.json({ error: userTek.xato }, { status: 400 })
+    }
+    const username = userTek.qiymat
+
+    const parolTek = parolniTekshir(password)
+    if (!parolTek.ok) {
+      return NextResponse.json({ error: parolTek.xato }, { status: 400 })
     }
 
-    if (!USERNAME_PATTERN.test(username)) {
-      return NextResponse.json(
-        { error: 'Username faqat kichik harflar, raqamlar, "." va "_" dan iborat bo\'lishi kerak (3-30 ta belgi)' },
-        { status: 400 }
-      )
-    }
+    const university = typeof body.university === 'string' ? body.university.trim() : ''
 
-    if (password.length < PAROL_MIN || password.length > PAROL_MAX) {
+    // Enumeratsiyaga qarshi dublikat tekshiruv tezlik cheklovi (YUQORI #12)
+    const tekshirCheklov = await chekloqniTekshir('royxat_tekshir', ip)
+    if (!tekshirCheklov.ok) {
       return NextResponse.json(
-        { error: `Parol ${PAROL_MIN} dan ${PAROL_MAX} tagacha belgidan iborat bo'lishi kerak` },
-        { status: 400 }
+        { error: `Juda ko'p tekshiruv urinishi. ${kutishMatni(tekshirCheklov.kutish)}dan keyin urinib ko'ring.` },
+        { status: 429 }
       )
     }
 
@@ -95,6 +85,7 @@ export async function POST(request) {
     })
 
     if (existingUsername) {
+      await urinishniQayd('royxat_tekshir', ip)
       return NextResponse.json(
         { error: 'Bu username band' },
         { status: 400 }
@@ -108,16 +99,17 @@ export async function POST(request) {
     })
 
     if (existingEmail) {
+      await urinishniQayd('royxat_tekshir', ip)
       return NextResponse.json(
         { error: "Bu email allaqachon ro'yxatdan o'tgan" },
         { status: 400 }
       )
     }
 
-    // Parolni hash qilish
-    const hashedPassword = await bcrypt.hash(password, 10)
+    // Parolni hash qilish (yagona 12 cost)
+    const hashedPassword = await bcrypt.hash(password, 12)
 
-    // 9 xonalik unique userId yaratish (cheksiz sikldan himoyalangan)
+    // 9 xonalik unique userId yaratish (kripto randomInt + cheksiz sikldan himoyalangan)
     let userId = generateUserId()
     let isUnique = false
     for (let urinish = 0; urinish < 20 && !isUnique; urinish++) {
@@ -128,16 +120,13 @@ export async function POST(request) {
         userId = generateUserId()
       }
     }
-    if (!isUnique) {
-      userId = String(Date.now()).slice(-9)
-    }
 
     // Ro'yxatdan o'tishda faqat akademik rollarga ruxsat beriladi.
     const safeRole = SELF_REGISTER_ROLES.includes(role) ? role : DEFAULT_ROLE
 
     // Foydalanuvchini yaratish (parallel P2002 to'qnashuvidan himoya bilan)
     let user = null
-    for (let urinish = 0; urinish < 2; urinish++) {
+    for (let urinish = 0; urinish < 4; urinish++) {
       try {
         user = await prisma.user.create({
           data: {
@@ -145,6 +134,7 @@ export async function POST(request) {
             username,
             email,
             password: hashedPassword,
+            parolOrnatilgan: true,
             fullName,
             role: safeRole,
             university: university ? university.slice(0, 120) : null,
@@ -160,7 +150,7 @@ export async function POST(request) {
         if (nishon.includes('email')) {
           return NextResponse.json({ error: "Bu email allaqachon ro'yxatdan o'tgan" }, { status: 400 })
         }
-        if (urinish === 1) throw err
+        if (urinish === 3) throw err
         userId = generateUserId()
       }
     }

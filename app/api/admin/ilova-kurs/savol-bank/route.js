@@ -17,17 +17,45 @@ export async function GET(request) {
     const url = new URL(request.url)
     const kursId = (url.searchParams.get('kursId') || '').trim()
     const darsRaqam = url.searchParams.get('darsRaqam')
+    const q = (url.searchParams.get('q') || '').trim().slice(0, 120)
+    const sahifa = Math.max(1, parseInt(url.searchParams.get('page') || '1', 10) || 1)
+    const limit = Math.min(200, Math.max(10, parseInt(url.searchParams.get('limit') || '100', 10) || 100))
 
-    const savollar = await prisma.kursSavolBank.findMany({
-      where: {
-        faol: true,
-        ...(kursId ? { kursId } : {}),
-        ...(darsRaqam !== null && darsRaqam !== '' ? { darsRaqam: parseInt(darsRaqam, 10) || 0 } : {}),
-      },
-      orderBy: [{ darsRaqam: 'asc' }, { createdAt: 'desc' }],
-      include: { kurs: { select: { id: true, nomi: true } } },
-    })
-    return NextResponse.json({ success: true, savollar })
+    const where = {
+      faol: true,
+      ...(kursId ? { kursId } : {}),
+      ...(darsRaqam !== null && darsRaqam !== '' ? { darsRaqam: parseInt(darsRaqam, 10) || 0 } : {}),
+    }
+    if (q) {
+      const raqamQ = /^\d+$/.test(q) ? parseInt(q, 10) : null
+      where.OR = [
+        { matn: { contains: q, mode: 'insensitive' } },
+        ...(raqamQ !== null ? [{ darsRaqam: raqamQ }] : []),
+      ]
+    }
+
+    const [savollar, jami] = await Promise.all([
+      prisma.kursSavolBank.findMany({
+        where,
+        orderBy: [{ darsRaqam: 'asc' }, { createdAt: 'desc' }],
+        skip: (sahifa - 1) * limit,
+        take: limit,
+        include: { kurs: { select: { id: true, nomi: true } } },
+      }),
+      (async () => {
+        try {
+          return typeof prisma.kursSavolBank?.count === 'function'
+            ? await prisma.kursSavolBank.count({ where })
+            : null
+        } catch (err) {
+          if (String(err?.message || '').includes('aniqlanmagan')) return null
+          throw err
+        }
+      })(),
+    ])
+    const jamiSoni = typeof jami === 'number' ? jami : savollar.length
+    const sahifalar = Math.max(1, Math.ceil(jamiSoni / limit))
+    return NextResponse.json({ success: true, savollar, jami: jamiSoni, sahifa, sahifalar, limit })
   } catch (e) {
     console.error('[admin savol-bank GET]', e)
     return NextResponse.json({ error: 'Server xatosi' }, { status: 500 })

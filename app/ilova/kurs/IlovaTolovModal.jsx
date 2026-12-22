@@ -1,10 +1,64 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import uslub from './IlovaObuna.module.css'
 import Ikon from '@/components/Ikon'
 import { ilovaFetch } from '@/lib/ilova-fetch'
+import { scrollQulfla } from '@/lib/scroll-qulf'
+
+const MAX_CHEK_BAYT = 4 * 1024 * 1024
+const MAQSAD_CHEK_BAYT = 1.5 * 1024 * 1024
+
+async function chekRasminiSiq(fayl) {
+  if (!fayl) return fayl
+  const rasmmi = (fayl.type && fayl.type.startsWith('image/')) || /\.(jpe?g|png|webp|heic|heif)$/i.test(fayl.name || '')
+  if (!rasmmi || /svg/i.test(fayl.type || '') || fayl.size <= MAQSAD_CHEK_BAYT) return fayl
+  if (typeof document === 'undefined') return fayl
+  const url = URL.createObjectURL(fayl)
+  const canvas = document.createElement('canvas')
+  try {
+    const img = await new Promise((resolve, reject) => {
+      const el = new Image()
+      el.onload = () => resolve(el)
+      el.onerror = () => reject(new Error('Rasmni o‘qib bo‘lmadi'))
+      el.src = url
+    })
+    const w = img.naturalWidth || img.width || 0
+    const h = img.naturalHeight || img.height || 0
+    if (!w || !h) return fayl
+    const maxTomon = 1600
+    const nisbat = Math.max(w, h) > maxTomon ? maxTomon / Math.max(w, h) : 1
+    canvas.width = Math.max(1, Math.round(w * nisbat))
+    canvas.height = Math.max(1, Math.round(h * nisbat))
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return fayl
+    ctx.fillStyle = '#ffffff'
+    ctx.fillRect(0, 0, canvas.width, canvas.height)
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
+    let blob = await new Promise((r) => canvas.toBlob(r, 'image/jpeg', 0.82))
+    if (blob && blob.size > MAQSAD_CHEK_BAYT) {
+      for (const q of [0.68, 0.54]) {
+        const b = await new Promise((r) => canvas.toBlob(r, 'image/jpeg', q))
+        if (b && b.size > 1024) {
+          blob = b
+          if (blob.size <= MAQSAD_CHEK_BAYT) break
+        }
+      }
+    }
+    if (blob && blob.size > 1024 && blob.size < fayl.size) {
+      const nom = (fayl.name || 'chek.jpg').replace(/\.[^.]+$/, '') + '.jpg'
+      return new File([blob], nom, { type: 'image/jpeg', lastModified: Date.now() })
+    }
+    return fayl
+  } catch {
+    return fayl
+  } finally {
+    canvas.width = 0
+    canvas.height = 0
+    URL.revokeObjectURL(url)
+  }
+}
 
 function pulFormat(som) {
   return `${Number(som || 0).toLocaleString('uz-UZ')} so‘m`
@@ -18,6 +72,8 @@ function pulFormat(som) {
 export default function IlovaTolovModal({
   kurs,
   sinovHuquqi = null,
+  login,
+  aloqa,
   onYopish,
   onKursOch,
   ochiq,
@@ -25,6 +81,10 @@ export default function IlovaTolovModal({
 }) {
   const [amal, setAmal] = useState('')
   const [sinovNatija, setSinovNatija] = useState(null)
+  const [karta, setKarta] = useState(null)
+  const adminUrl = [karta?.tgAloqaUrl, aloqa].find((url) =>
+    typeof url === 'string' && /^(https:\/\/(t\.me|telegram\.me)\/[^\s]+|tg:\/\/resolve\?domain=[a-z0-9_]+)$/i.test(url)
+  )
   const [tarix, setTarix] = useState('yuklanmoqda')
   const [urinish, setUrinish] = useState(0)
   const yuklanmoqda = Boolean(amal)
@@ -39,7 +99,7 @@ export default function IlovaTolovModal({
     setAmal('tekshiruv')
     try {
       await onYangila?.()
-      if (telegramKerak && !kutish) {
+      if (telegramKerak && !kutish && !adminOrqali) {
         setTekshirildi(true)
       } else {
         setYuborildiXabar('')
@@ -58,6 +118,7 @@ export default function IlovaTolovModal({
   const [faylYuklanmoqda, setFaylYuklanmoqda] = useState(false)
   const [yuborildiXabar, setYuborildiXabar] = useState('')
   const [oxirgiTolovlar, setOxirgiTolovlar] = useState([])
+  const inFlightRef = useRef(false)
 
   useEffect(() => {
     let bekor = false
@@ -70,6 +131,7 @@ export default function IlovaTolovModal({
         if (!d?.success) throw new Error()
         if (!bekor) {
           setTarix('tayyor')
+          setKarta(d.karta || {})
           setJoriyTolov(d.joriyTolov || null)
           setOxirgiTolovlar(d.tolovlar || [])
         }
@@ -83,6 +145,8 @@ export default function IlovaTolovModal({
   }, [kurs?.id, urinish])
 
   const sinovniYoq = async () => {
+    if (inFlightRef.current) return
+    inFlightRef.current = true
     setAmal('sinov')
     try {
       const res = await ilovaFetch('/api/ilova/kurs/sinov', {
@@ -97,16 +161,18 @@ export default function IlovaTolovModal({
         return
       }
       setSinovNatija(data)
-      await onYangila?.()
+      await Promise.resolve(onYangila?.()).catch(() => {})
     } catch {
       toast.error('Serverga ulanib bo‘lmadi')
     } finally {
+      inFlightRef.current = false
       setAmal('')
     }
   }
 
   const tolovniBoshla = async () => {
-    if (!kurs?.id) return
+    if (!kurs?.id || inFlightRef.current) return
+    inFlightRef.current = true
     setAmal('tolov')
     setYuborildiXabar('')
     try {
@@ -129,15 +195,22 @@ export default function IlovaTolovModal({
     } catch {
       toast.error('Serverga ulanib bo‘lmadi')
     } finally {
+      inFlightRef.current = false
       setAmal('')
     }
   }
 
   const chekYukla = async (e) => {
-    const file = e.target.files?.[0]
-    if (!file || !tolovMalumot?.tolov?.id) return
+    const rawFile = e.target.files?.[0]
+    if (!rawFile || !tolovMalumot?.tolov?.id || inFlightRef.current) return
+    inFlightRef.current = true
     setFaylYuklanmoqda(true)
     try {
+      const file = await chekRasminiSiq(rawFile)
+      if (file.size > MAX_CHEK_BAYT) {
+        toast.error('Chek fayli 4 MB dan katta. Kichikroq rasm yoki skrinshot yuklang.')
+        return
+      }
       const fd = new FormData()
       fd.append('tolovId', tolovMalumot.tolov.id)
       fd.append('file', file)
@@ -149,10 +222,11 @@ export default function IlovaTolovModal({
       }
       setYuborildiXabar(data.xabar || 'Chek tekshiruvga yuborildi!')
       toast.success('Chek yuborildi ✓')
-      await onYangila?.()
+      await Promise.resolve(onYangila?.()).catch(() => {})
     } catch {
       toast.error('Chek yuklashda xatolik')
     } finally {
+      inFlightRef.current = false
       setFaylYuklanmoqda(false)
       e.target.value = ''
     }
@@ -169,19 +243,19 @@ export default function IlovaTolovModal({
 
   useEffect(() => {
     if (typeof document === 'undefined') return undefined
-    const oldOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
+    const qulfOch = scrollQulfla()
     const onKey = (e) => {
       if (e.key === 'Escape' && !faylYuklanmoqda && !yuklanmoqda) onYopish?.()
     }
     window.addEventListener('keydown', onKey)
     return () => {
-      document.body.style.overflow = oldOverflow
+      qulfOch()
       window.removeEventListener('keydown', onKey)
     }
   }, [onYopish, faylYuklanmoqda, yuklanmoqda])
 
-  const narx = kurs?.narxSom != null ? Math.max(0, Number(kurs.narxSom)) : 150000
+  const narx = Math.max(0, Number(kurs?.narxSom) || 0)
+  const adminOrqali = tarix === 'tayyor' && narx > 0 && !String(karta?.tolovKartaRaqam || '').trim()
   const shuKursKutilmoqda =
     (joriyTolov?.kursId === kurs?.id &&
     joriyTolov?.holat === 'kutilmoqda' &&
@@ -212,11 +286,11 @@ export default function IlovaTolovModal({
         <div className={uslub.sarlavha}>
           <div className="min-w-0">
             <span className={`${uslub.urgu} text-xs font-bold`}>
-              {ochiq || sinovNatija ? 'Kurs ochildi' : kutish ? 'To‘lov holati' : 'Kursga yozilish'}
+              {ochiq || sinovNatija ? 'Kurs ochildi' : kutish ? 'To‘lov holati' : adminOrqali ? 'Kursni faollashtirish' : 'Kursga yozilish'}
             </span>
             <h3 className="text-xl leading-tight font-extrabold mt-1.5">{sinovNatija?.kursNomi || kurs?.nomi}</h3>
           </div>
-          <img src={`/ilova/kurs/rasmlar/${rasm}.png`} alt="" />
+          <img src={`/ilova/kurs/rasmlar/${rasm}.webp`} alt="" />
           <button
             type="button"
             onClick={yopish}
@@ -258,9 +332,9 @@ export default function IlovaTolovModal({
               <a href="/profil/telegram?qaytish=ilova" target="_blank" rel="noopener noreferrer" className={uslub.asosiy}>
                 <Ikon nom="telegram" olcham={18} /> Telegramni ulash
               </a>
-              <button className={uslub.ikkinchi} disabled={yuklanmoqda} onClick={holatniTekshir}>
+              {!adminOrqali && <button className={uslub.ikkinchi} disabled={yuklanmoqda} onClick={holatniTekshir}>
                 {amal === 'tekshiruv' ? 'Tekshirilmoqda…' : 'Ulanishni tekshirish'}
-              </button>
+              </button>}
               {tekshirildi && !yuklanmoqda && <p role="status" className="text-sm">Ulanish hali tasdiqlanmadi. Telegramdagi ulash bosqichlarini yakunlab, yana tekshiring.</p>}
             </div>
           )}
@@ -359,8 +433,33 @@ export default function IlovaTolovModal({
               <button className={uslub.ikkinchi} onClick={() => {
                 setTarix('yuklanmoqda')
                 setUrinish((n) => n + 1)
-              }}>To‘lov holatini qayta tekshirish</button>
-            ) : <p role="status" className="text-sm">To‘lov holati tekshirilmoqda…</p>
+              }}>Qayta tekshirish</button>
+            ) : <p role="status" className="text-sm">Kurs holati tekshirilmoqda…</p>
+          ) : adminOrqali ? (
+            <div className={uslub.plita + ' rounded-2xl p-4 space-y-3'}>
+              <div className="flex flex-wrap justify-between gap-2 text-sm">
+                <span>{kurs.obunaKun > 0 ? kurs.obunaKun + ' kunlik obuna' : 'Doimiy obuna'}</span>
+                <strong>{pulFormat(narx)}</strong>
+              </div>
+              {adminUrl ? (
+                <>
+                  <p className="text-sm">Telegramda adminga kurs nomi{login ? ' va loginingizni' : 'ni'} yuboring. Admin tasdiqlagach, darslar ochiladi.</p>
+                  {login && (
+                    <button type="button" className={uslub.ikkinchi}
+                      onClick={() => nusxaOl('Assalomu alaykum! «' + kurs.nomi + '» kursini faollashtirmoqchiman. Loginim — ' + login, 'Xabar')}>
+                      <Ikon nom="nusxa" olcham={17} /> Xabarni nusxalash
+                    </button>
+                  )}
+                  <a className={bepul || telegramKerak ? uslub.ikkinchi : uslub.asosiy}
+                    href={adminUrl} target="_blank" rel="noopener noreferrer">
+                    <Ikon nom="telegram" olcham={18} /> Adminga yozish
+                  </a>
+                </>
+              ) : <p className="text-sm">Admin bilan bog‘lanish manzili hozircha mavjud emas. Keyinroq qayta tekshiring.</p>}
+              <button className={uslub.ikkinchi} disabled={yuklanmoqda} onClick={holatniTekshir}>
+                {yuklanmoqda ? 'Tekshirilmoqda…' : 'Kurs holatini tekshirish'}
+              </button>
+            </div>
           ) : narx <= 0 ? (
             <div className="rounded-2xl border border-[var(--ilova-border)] bg-[var(--ilova-bg)] p-4 text-center text-xs text-slate-300">
               Narxni ko‘rish uchun kurs ichidan chorakni tanlang.

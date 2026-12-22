@@ -1,5 +1,6 @@
 "use client"
 
+import Image from "next/image"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useState, useEffect, useMemo, useRef } from "react"
@@ -11,7 +12,7 @@ import TasdiqBelgisi from "@/components/TasdiqBelgisi"
 import { useFon } from "@/components/FonTanlagich"
 import { useBildirishnomaSanoq } from "@/lib/use-bildirishnoma"
 import { darajaHolati } from "@/lib/daraja"
-import { keshdanProfilniOl, profilniYuklabOl } from "@/lib/profil-kesh"
+import { chiqishVaKeshTozala, keshdanProfilniOl, profilniYuklabOl } from "@/lib/profil-kesh"
 
 function YaratuvchiRasmi() {
   const [xato, setXato] = useState(false)
@@ -39,6 +40,75 @@ function YaratuvchiRasmi() {
         />
       )}
     </div>
+  )
+}
+
+function IlovaTaklifi() {
+  const oyna = useRef(null)
+  const [video, setVideo] = useState(false)
+  const [tur, setTur] = useState(null)
+  useEffect(() => {
+    const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+      (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)
+    const desktop = /Windows/i.test(navigator.userAgent) ? "windows" : "kompyuter"
+    setTur(ios ? "ios" : /Android/i.test(navigator.userAgent) ? "android" : desktop)
+  }, [])
+  const kompyuter = tur === "kompyuter" || tur === "windows"
+  const rolik = {
+    windows: { src: "/ilova/kurs/yorliq/windows.mp4", vaqt: "0:59", subtitr: "/ilova/kurs/yorliq/windows-uz.vtt" },
+    kompyuter: { src: "/ilova/kurs/yorliq/kompyuter.mp4", vaqt: "0:30" },
+    ios: { src: "/ilova/kurs/iphone/ornatish.mp4?v=safari2", vaqt: "1:27", subtitr: "/ilova/kurs/iphone/uz.vtt?v=safari2" },
+  }[tur]
+  return (
+    <section
+      aria-label="JDA Kimyo mobil ilovasi"
+      style={{ fontFamily: 'var(--font-dm-sans), system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif' }}
+      className="relative z-10 w-full max-w-7xl mx-auto px-3.5 sm:px-6 pt-2.5 sm:pt-6"
+    >
+      <div className="relative isolate overflow-hidden rounded-2xl sm:rounded-3xl border border-teal-200/35 p-3.5 sm:p-7 md:px-10 flex items-center justify-between gap-4 sm:gap-5 text-white"
+        style={{ background: "radial-gradient(ellipse at 82% 35%, #047e7066, transparent 54%), linear-gradient(115deg,#061825,#073237 65%,#07202d)", boxShadow: "inset 0 1px 1px #bafff93b, inset 0 -8px 36px #00daac0e, 0 10px 28px #01091f45" }}>
+        <Image unoptimized priority src="/ilova/kurs/rasmlar/hero-kolba.webp" width={300} height={300} alt=""
+          className="absolute pointer-events-none -z-10 object-contain w-[76px] right-2.5 top-2.5 sm:w-[28%] sm:max-w-36 sm:right-4 sm:top-6 md:right-[8%] md:top-1/2 md:-translate-y-1/2 md:max-w-28 lg:max-w-36 lg:right-[24%] xl:max-w-40 xl:right-[26%]" />
+        <div className="w-full md:w-auto min-w-0">
+          <div className="flex gap-2 items-center text-[11px] sm:text-xs font-semibold text-emerald-200 pr-20 sm:pr-0">
+            <Image unoptimized src="/ilova/kurs/apple-touch-icon.png" width={26} height={26} alt="" className="rounded-lg sm:w-8 sm:h-8 shrink-0" />
+            <span className="truncate">{kompyuter ? "Ish stoliga yorliq qo‘shing" : "JDA Kimyo ilovasi"}</span>
+          </div>
+          <h2 className="mt-2 sm:mt-3 text-[19px] sm:text-3xl lg:text-3xl xl:text-4xl font-extrabold tracking-tight leading-snug sm:leading-tight pr-20 sm:pr-0">
+            JDA Kimyo <span className="text-teal-200 sm:text-white">{kompyuter ? "ish stolingizda" : "telefoningizda"}</span>
+          </h2>
+          <p className="mt-1 sm:mt-2 pr-20 sm:pr-0 sm:max-w-sm md:max-w-[18rem] lg:max-w-sm text-xs sm:text-sm text-teal-50/85 leading-relaxed">
+            Test ishlang, duelda qatnashing va audiokitob tinglang.
+          </p>
+          <div className={`mt-3.5 sm:mt-5 gap-2 max-w-[29rem] md:max-lg:max-w-sm ${rolik ? "grid grid-cols-2 sm:flex sm:flex-wrap" : "flex flex-wrap"}`}>
+            <a href="/ilova" className="flex justify-center items-center w-full lg:w-auto px-3 sm:px-5 text-xs sm:text-sm rounded-xl sm:rounded-2xl min-h-10 sm:min-h-12 bg-gradient-to-b from-teal-200 to-emerald-400 text-emerald-950 font-bold shadow-lg shadow-emerald-500/15 whitespace-nowrap">
+              {kompyuter ? "Ilovani ochish" : "Ilovani o‘rnatish"}
+            </a>
+            {rolik && <button type="button" onClick={() => { setVideo(true); oyna.current.showModal() }}
+              className="flex w-full lg:w-auto items-center justify-center gap-1.5 sm:gap-2 min-h-10 sm:min-h-11 px-2.5 sm:px-4 rounded-xl sm:rounded-2xl border border-teal-100/25 bg-white/5 hover:bg-white/10 text-xs sm:text-sm font-semibold whitespace-nowrap">
+              <Ikon nom="play" olcham={14} />
+              <span className="sm:hidden">Yo‘riqnoma</span>
+              <span className="hidden sm:inline">{kompyuter ? "Yorliq qanday yaratiladi?" : "Qanday o‘rnatiladi?"}</span>
+              <span className="text-teal-200 text-[11px] sm:text-xs">{rolik.vaqt}</span>
+            </button>}
+          </div>
+        </div>
+        <div className="hidden lg:flex flex-col items-center gap-2 text-center w-44 shrink-0">
+          <Image unoptimized src="/ilova/kurs/ornatish-qr.svg" width={148} height={148} alt="JDA Kimyo ilovasini o‘rnatish uchun QR-kod" className="rounded-xl" />
+          <p className="text-sm font-medium leading-snug">Telefonga o‘rnatish uchun kamerani QR-kodga qarating</p>
+        </div>
+      </div>
+      <dialog ref={oyna} aria-label="Videoqo‘llanma" onClose={() => setVideo(false)}
+        onClick={e => { if (e.target === e.currentTarget) oyna.current.close() }}
+        className="m-auto rounded-3xl bg-[#061825] text-white backdrop:bg-black/80" style={{ width: kompyuter ? "min(94vw, 150dvh, 1024px)" : "min(92vw, 46dvh)" }}>
+        <div className="flex items-center justify-between pl-4 pr-1 text-sm font-semibold">{kompyuter ? "Ish stoliga yorliq qo‘shish" : "Bosh ekranga qo‘shish"}
+          <button type="button" onClick={() => oyna.current.close()} aria-label="Videoni yopish" className="p-3"><Ikon nom="yopish" olcham={20} /></button>
+        </div>
+        {video && rolik && <video controls playsInline autoPlay className={kompyuter ? "w-full aspect-video" : "w-full aspect-[9/16]"} src={rolik.src}>
+          {rolik.subtitr && <track kind="captions" src={rolik.subtitr} srcLang="uz" label="O‘zbekcha" />}
+        </video>}
+      </dialog>
+    </section>
   )
 }
 
@@ -123,13 +193,13 @@ export default function BoshSahifa() {
 
       {/* ─── 1. SARLAVHA (HEADER) ─── */}
       <header className="border-b border-blue-900/50 bg-[#070c29]/95 md:bg-[#070c29]/80 md:backdrop-blur-xl sticky top-0 z-50">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+        <div className="max-w-7xl mx-auto px-3.5 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-3">
           {/* Logo */}
-          <Link href="/" className="flex items-center gap-2.5 sm:gap-3 shrink-0 group">
-            <span className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-yellow-500 to-amber-600 flex items-center justify-center text-slate-950 shadow-lg shadow-yellow-500/20 group-hover:scale-105 transition-transform">
-              <Ikon nom="atom" olcham={18} qalin={2} />
+          <Link href="/" className="flex items-center gap-2 sm:gap-3 shrink-0 group">
+            <span className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-yellow-500 to-amber-600 flex items-center justify-center text-slate-950 shadow-lg shadow-yellow-500/20 group-hover:scale-105 transition-transform shrink-0">
+              <Ikon nom="atom" olcham={17} qalin={2} />
             </span>
-            <span className="text-lg sm:text-xl md:text-2xl font-bold bg-gradient-to-r from-yellow-400 via-amber-400 to-orange-400 bg-clip-text text-transparent tracking-tight">
+            <span className="text-base sm:text-xl md:text-2xl font-bold bg-gradient-to-r from-yellow-400 via-amber-400 to-orange-400 bg-clip-text text-transparent tracking-tight whitespace-nowrap">
               {NOM}
             </span>
           </Link>
@@ -156,12 +226,12 @@ export default function BoshSahifa() {
           {/* O'ng tomon navigatsiya va profil */}
           <div className="flex items-center gap-2">
             <Link
-              href="/ilova/kurs"
-              className="px-3 py-1.5 bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/40 rounded-xl text-xs font-bold text-cyan-200 hover:text-white transition-colors inline-flex items-center gap-1.5 md:backdrop-blur-sm"
-              title="Kurs darslarini kompyuterda QR kod bilan ko'rish"
+              href="/ilova"
+              className="px-3 py-1.5 bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/40 rounded-xl text-xs font-bold text-cyan-200 hover:text-white transition-colors inline-flex items-center gap-1.5 md:backdrop-blur-sm max-sm:hidden"
+              title="JDA Kimyo ilovasi"
             >
               <Ikon nom="skaner" olcham={15} />
-              <span className="hidden sm:inline">Kurs (QR)</span>
+              <span className="hidden sm:inline">Ilovaga kirish</span>
             </Link>
 
             <Link
@@ -297,7 +367,7 @@ export default function BoshSahifa() {
                         </Link>
                         <div className="my-1 border-t border-purple-800/50" />
                         <button
-                          onClick={() => signOut({ callbackUrl: "/" })}
+                          onClick={() => chiqishVaKeshTozala(signOut, { callbackUrl: "/" })}
                           className="flex items-center gap-2 px-3 py-2 rounded-xl hover:bg-rose-950/40 text-xs font-medium text-rose-300 hover:text-rose-200 transition w-full text-left"
                         >
                           <Ikon nom="chiqish" olcham={15} />
@@ -309,16 +379,16 @@ export default function BoshSahifa() {
                 )}
               </div>
             ) : (
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
                 <Link
                   href="/login"
-                  className="px-3.5 py-1.5 text-xs font-semibold rounded-xl border border-purple-700/60 bg-purple-900/40 hover:bg-purple-800/60 text-purple-200 hover:text-white transition"
+                  className="px-2.5 sm:px-3.5 py-1.5 text-[11px] sm:text-xs font-semibold rounded-xl border border-purple-700/60 bg-purple-900/40 hover:bg-purple-800/60 text-purple-200 hover:text-white transition whitespace-nowrap"
                 >
                   Kirish
                 </Link>
                 <Link
                   href="/register"
-                  className="px-3.5 py-1.5 text-xs font-semibold rounded-xl bg-gradient-to-r from-yellow-500 to-amber-500 hover:from-yellow-400 hover:to-amber-400 text-black font-bold transition shadow-md shadow-yellow-500/20"
+                  className="px-2.5 sm:px-3.5 py-1.5 text-[11px] sm:text-xs rounded-xl bg-gradient-to-r from-yellow-500 to-amber-500 hover:from-yellow-400 hover:to-amber-400 text-black font-bold transition shadow-md shadow-yellow-500/20 whitespace-nowrap"
                 >
                   Ro&apos;yxatdan o&apos;tish
                 </Link>
@@ -344,8 +414,10 @@ export default function BoshSahifa() {
         </form>
       </div>
 
+      <IlovaTaklifi />
+
       {/* ─── 2. SHAXSIY KABINET VIDJETI (KO'RINARLI HERO BO'LIMI) ─── */}
-      <section className="max-w-7xl mx-auto px-3.5 sm:px-6 pt-3 sm:pt-6 pb-1 sm:pb-2 w-full relative z-10">
+      <section className="max-w-7xl mx-auto px-3.5 sm:px-6 pt-2.5 sm:pt-6 pb-0.5 sm:pb-2 w-full relative z-10">
         {session ? (
           <div className="p-3.5 sm:p-5 md:p-6 rounded-2xl sm:rounded-3xl border border-blue-800/50 bg-gradient-to-br from-[#121646]/92 via-[#0a183d]/92 to-[#07112c]/95 md:from-[#121646]/70 md:via-[#0a183d]/70 md:to-[#07112c]/70 md:backdrop-blur-md shadow-2xl shadow-blue-950/40 flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-5">
             <div className="flex items-center gap-3 sm:gap-4">
@@ -396,30 +468,23 @@ export default function BoshSahifa() {
             </div>
           </div>
         ) : (
-          <div className="p-4 sm:p-6 md:p-8 rounded-2xl sm:rounded-3xl border border-blue-800/50 bg-gradient-to-br from-[#121646]/92 via-[#0a183d]/92 to-[#07112c]/95 md:from-[#121646]/70 md:via-[#0a183d]/70 md:to-[#07112c]/70 md:backdrop-blur-md shadow-2xl shadow-blue-950/40 flex flex-col md:flex-row md:items-center justify-between gap-4 sm:gap-6">
+          <div className="p-3.5 sm:p-6 md:p-8 rounded-2xl sm:rounded-3xl border border-blue-800/50 bg-gradient-to-br from-[#121646]/92 via-[#0a183d]/92 to-[#07112c]/95 md:from-[#121646]/70 md:via-[#0a183d]/70 md:to-[#07112c]/70 md:backdrop-blur-md shadow-2xl shadow-blue-950/40 flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-6">
             <div>
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 sm:px-3 sm:py-1 bg-yellow-600/20 border border-yellow-600/30 rounded-full text-[10px] sm:text-xs font-semibold text-yellow-300 mb-2 sm:mb-3 md:backdrop-blur-sm">
-                <Ikon nom="atom" olcham={13} />
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 sm:px-3 sm:py-1 bg-yellow-600/20 border border-yellow-600/30 rounded-full text-[9.5px] sm:text-xs font-semibold text-yellow-300 mb-1.5 sm:mb-3 md:backdrop-blur-sm">
+                <Ikon nom="atom" olcham={12} />
                 <span>ILMIY VA ZAMONAVIY TA&apos;LIM PLATFORMASI</span>
               </div>
-              <h1 className="text-xl sm:text-2xl md:text-3xl font-extrabold text-white leading-tight">
+              <h1 className="text-lg sm:text-2xl md:text-3xl font-extrabold text-white leading-tight">
                 <span className="bg-gradient-to-r from-yellow-400 via-amber-400 to-orange-400 bg-clip-text text-transparent">
                   {NOM}
                 </span>{" "}
                 ta&apos;lim portali
               </h1>
-              <p className="text-xs sm:text-sm text-blue-100/90 mt-1.5 sm:mt-2 max-w-2xl leading-relaxed">
+              <p className="text-xs sm:text-sm text-blue-100/85 mt-1 sm:mt-2 max-w-2xl leading-relaxed">
                 Maktab darsliklari, oliy kimyo video ma&apos;ruzalari va milliy sertifikat (Rasch IRT modeli) tayyorgarligi.
               </p>
             </div>
-            <div className="flex items-center gap-2.5 sm:gap-3 flex-wrap shrink-0">
-              <Link
-                href="/ilova/kurs"
-                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 sm:px-4 sm:py-2.5 text-xs font-bold rounded-xl border border-cyan-400/45 bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 hover:text-white transition-colors md:backdrop-blur-sm"
-              >
-                <Ikon nom="skaner" olcham={15} />
-                <span>Kompyuterda darslar (QR)</span>
-              </Link>
+            <div className="hidden sm:flex items-center gap-2.5 sm:gap-3 flex-wrap shrink-0">
               <Link
                 href="/login"
                 className="flex-1 sm:flex-initial text-center px-4 py-2 sm:px-5 sm:py-2.5 text-xs font-semibold rounded-xl border border-blue-700/60 bg-[#09153a]/85 md:bg-[#09153a]/60 hover:bg-[#0c1f54]/70 text-blue-200 hover:text-white transition-colors md:backdrop-blur-sm"
@@ -438,7 +503,7 @@ export default function BoshSahifa() {
       </section>
 
       {/* ─── 3. ASOSIY TA'LIM DARVOZALARI (9 TA ASOSIY BO'LIM — 3x3 SIMMETRIK TO'R) ─── */}
-      <section className="max-w-7xl mx-auto px-3 sm:px-6 py-3 sm:py-6 w-full relative z-10 space-y-3 sm:space-y-4">
+      <section className="max-w-7xl mx-auto px-3.5 sm:px-6 py-2.5 sm:py-6 w-full relative z-10 space-y-2.5 sm:space-y-4">
         <div className="grid grid-cols-3 gap-2 sm:gap-4 lg:gap-5">
           {/* 1. MAKTAB KIMYOSI */}
           <div className="p-2.5 sm:p-5 md:p-6 rounded-2xl sm:rounded-3xl border border-blue-800/40 bg-gradient-to-br from-[#121644]/88 via-[#0b1a3d]/90 to-[#070f2b]/90 md:from-[#121644]/55 md:via-[#0b1a3d]/65 md:to-[#070f2b]/55 hover:border-yellow-400/50 active:scale-[0.98] transition-[border-color,transform] duration-200 md:duration-300 md:backdrop-blur-sm shadow-xl flex flex-col justify-between group md:hover:-translate-y-1">
@@ -663,6 +728,9 @@ export default function BoshSahifa() {
                 <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-gradient-to-br from-violet-600/30 to-fuchsia-600/30 border border-violet-500/40 flex items-center justify-center text-violet-300 group-hover:text-yellow-400 transition-colors shrink-0">
                   <Ikon nom="oyin" olcham={20} />
                 </div>
+                <span className="px-2 py-0.5 sm:px-3 sm:py-1 bg-violet-600/20 text-violet-300 border border-violet-500/35 rounded-full text-[9px] sm:text-xs font-semibold md:backdrop-blur-sm truncate max-w-full">
+                  5 o‘yin
+                </span>
               </div>
 
               <h3 className="text-[12px] sm:text-xl md:text-2xl font-bold tracking-tight leading-tight sm:leading-snug text-white group-hover:text-yellow-400 transition-colors">

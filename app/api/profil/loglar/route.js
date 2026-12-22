@@ -7,6 +7,7 @@ import {
   profilLogCsvYasa,
   profilLoglarOlish,
 } from '@/lib/profil-log'
+import { doskaBloklaJavob } from '@/lib/doska-himoya'
 
 export async function GET(request) {
   try {
@@ -14,6 +15,8 @@ export async function GET(request) {
     if (!session?.user?.id) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
+    const doskaXato = doskaBloklaJavob(session, 'Elektron doskada xavfsizlik loglari yopiq')
+    if (doskaXato) return doskaXato
 
     const { searchParams } = new URL(request.url)
     const toifa = searchParams.get('toifa') || 'barchasi'

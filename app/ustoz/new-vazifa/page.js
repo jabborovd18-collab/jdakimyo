@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import toast from 'react-hot-toast'
 import Link from 'next/link'
 import Ikon from '@/components/Ikon'
+import { xavfsizHref } from '@/lib/xavfsiz-havola'
 
 // ═══════════════════════════════════════════
 // KONSTANTALAR
@@ -1138,7 +1139,7 @@ export default function NewVazifaPage() {
                             {/* Havola: ustoz yuklagan faylini shu yerdan
                                 ochib, to'g'ri fayl ekanini tekshira olsin */}
                             <a
-                              href={file.url}
+                              href={xavfsizHref(file.url) || '#'}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="text-sm text-white truncate hover:text-yellow-400 block"

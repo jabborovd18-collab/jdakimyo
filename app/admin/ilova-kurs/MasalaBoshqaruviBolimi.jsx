@@ -6,13 +6,14 @@ import MasalaToplamMuharrir from './MasalaToplamMuharrir'
 import MasalaYaratishFormasi from './MasalaYaratishFormasi'
 import { useMasalaBoshqaruv } from './useMasalaBoshqaruv'
 
-export default function MasalaBoshqaruviBolimi({ kurslar = [], onYangila = null }) {
+export default function MasalaBoshqaruviBolimi({ kurslar = [], onYangila = null, boshlangich = null }) {
   const m = useMasalaBoshqaruv({ kurslar, onYangila })
   if (m.yuklanmoqda) return <AdminLoading />
 
   return (
     <div className="space-y-5">
-      <AdminMasalaNavbatPaneli
+      <AdminMasalaNavbatPaneli boshlangich={boshlangich}
+        sahifa={m.sahifa} setSahifa={m.setSahifa} yanaBor={m.yanaBor} navbatXato={m.navbatXato}
         navbatTopshiriqlar={m.navbatTopshiriqlar}
         kutilayotganSoni={m.kutilayotganSoni}
         navbatFiltr={m.navbatFiltr}

@@ -1,54 +1,821 @@
-.sahifa { display: grid; align-items: start; gap: 22px; }
-.pleyer, .bosh {
-  min-width: 0; border-radius: 24px; border: 1px solid var(--ilova-border);
-  background: linear-gradient(145deg, color-mix(in srgb,var(--ilova-accent) 23%,var(--ilova-bg)), color-mix(in srgb,var(--ilova-bg) 80%,transparent) 74%);
-  box-shadow: inset 0 1px 1px #ccfff780, inset 0 -2px 8px #57f8e014, var(--ilova-shadow);
+/* ═══ JDA Kimyo — Haqiqiy 3D Liquid Glass Audio Tizimi ═══ */
+
+.sahifa {
+  display: grid;
+  align-items: start;
+  gap: 24px;
 }
-.pleyer { display: grid; padding: 16px 18px 18px; gap: 8px; }
-.kitob { display: grid; grid-template-columns: 38% minmax(0,1fr); align-items: center; gap: 16px; }
+
+/* Umumiy 3D shisha tokenlari (Dark Obsidian Glass) */
+.konteyner,
+.mini {
+  --g-edge: #b9fff95c;
+  --g-rim: #efffff8f;
+  --g-rim-soft: #efffff42;
+  --g-shelf: #00161e6b;
+  --g-shadow: #000a1096;
+  --g-tint: #58ffe048;
+  --g-active-ink: #b8ffea;
+  --g-active-fill: linear-gradient(168deg, #5bf5ca4d, #01988044 54%, #04bda436);
+  --g-surface:
+    linear-gradient(118deg, rgba(255, 255, 255, 0.085) 4%, transparent 28% 68%, rgba(255, 255, 255, 0.045) 86%, transparent),
+    linear-gradient(180deg, rgba(207, 255, 255, 0.11), transparent 38%, rgba(0, 20, 28, 0.36)),
+    color-mix(in srgb, var(--ilova-nav-bg) 80%, transparent);
+  --g-card:
+    radial-gradient(ellipse 80% 45% at 50% -6%, rgba(45, 240, 192, 0.2), transparent 64%),
+    radial-gradient(ellipse 60% 45% at 92% 100%, rgba(130, 118, 255, 0.14), transparent 60%),
+    linear-gradient(124deg, rgba(255, 255, 255, 0.09) 2%, transparent 26% 64%, rgba(176, 255, 237, 0.06) 82%, transparent),
+    linear-gradient(162deg, rgba(16, 56, 62, 0.78), rgba(5, 20, 28, 0.88) 72%);
+  --g-pill:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.03) 55%, rgba(0, 18, 24, 0.22));
+}
+
+:global([data-tema="light"]) .konteyner,
+:global([data-tema="light"]) .mini {
+  --g-edge: #ffffffeb;
+  --g-rim: #ffffff;
+  --g-rim-soft: #ffffffcc;
+  --g-shelf: rgba(96, 182, 184, 0.16);
+  --g-shadow: rgba(16, 74, 86, 0.24);
+  --g-tint: rgba(42, 214, 165, 0.42);
+  --g-active-ink: #004c3d;
+  --g-active-fill: linear-gradient(168deg, #dcfff3, rgba(107, 228, 196, 0.68) 64%, rgba(71, 203, 165, 0.38));
+  --g-surface:
+    linear-gradient(118deg, rgba(255, 255, 255, 0.78) 6%, rgba(255, 255, 255, 0.22) 32%, rgba(224, 252, 248, 0.45)),
+    rgba(244, 253, 252, 0.76);
+  --g-card:
+    radial-gradient(ellipse 80% 45% at 50% -6%, rgba(36, 214, 168, 0.18), transparent 62%),
+    radial-gradient(ellipse 60% 45% at 92% 100%, rgba(130, 118, 255, 0.1), transparent 60%),
+    linear-gradient(148deg, rgba(255, 255, 255, 0.88), rgba(232, 250, 248, 0.76));
+  --g-pill: linear-gradient(180deg, rgba(255, 255, 255, 0.92), rgba(224, 248, 244, 0.62));
+}
+
+/* ═══ Yuqori 3D Liquid Glass Tablar va 4-sinf tanlagichi ═══ */
+.tabBar,
+.sinfBar {
+  position: relative;
+  display: grid;
+  gap: 5px;
+  padding: 5px;
+  border-radius: 22px;
+  border: 1px solid var(--g-edge);
+  background: var(--g-surface);
+  box-shadow:
+    inset 0 1px 1px var(--g-rim),
+    inset 0 -3px 5px rgba(0, 27, 34, 0.16),
+    0 10px 26px -10px var(--g-shadow);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+}
+
+.tabBar {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.sinfBar {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.tabBtn,
+.sinfBtn {
+  position: relative;
+  border-radius: 17px;
+  color: var(--ilova-muted);
+  cursor: pointer;
+  isolation: isolate;
+  transition: transform 140ms ease, color 160ms ease, background 180ms ease, box-shadow 180ms ease;
+}
+
+.tabBtn {
+  min-height: 42px;
+  padding: 0 10px;
+  font-size: 0.8rem;
+  font-weight: 750;
+}
+
+.sinfBtn {
+  padding: 9px 4px;
+  text-align: center;
+}
+
+.tabBtn:hover,
+.sinfBtn:hover {
+  color: var(--ilova-text);
+}
+
+.tabBtn:active,
+.sinfBtn:active {
+  transform: scale(0.96);
+}
+
+.tabBtn[aria-selected="true"],
+.sinfBtn[aria-pressed="true"] {
+  color: var(--g-active-ink);
+  background:
+    radial-gradient(ellipse 72% 28% at 50% 100%, var(--g-tint), transparent),
+    radial-gradient(ellipse 110% 62% at 28% -18%, rgba(255, 255, 255, 0.3), transparent),
+    var(--g-active-fill);
+  box-shadow:
+    inset 0 1px 1px var(--g-rim),
+    inset 0 0 0 1px var(--g-tint),
+    inset 0 -2px 4px rgba(0, 91, 82, 0.28),
+    0 5px 14px -4px var(--g-shadow);
+}
+
+.tabBtn[aria-selected="true"]::before,
+.sinfBtn[aria-pressed="true"]::before {
+  content: "";
+  position: absolute;
+  inset: 1px 14% auto;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.82), transparent);
+  pointer-events: none;
+}
+
+/* ═══ Asosiy 3D Liquid Glass Pleyer Kartasi ═══ */
+.pleyer,
+.bosh {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: 30px;
+  border: 1px solid var(--g-edge);
+  background: var(--g-card);
+  box-shadow:
+    inset 0 1.5px 1px var(--g-rim),
+    inset 0 -4px 10px rgba(0, 26, 34, 0.24),
+    0 2px 0 rgba(0, 46, 55, 0.32),
+    0 22px 46px -14px var(--g-shadow);
+  backdrop-filter: blur(22px) saturate(165%);
+  -webkit-backdrop-filter: blur(22px) saturate(165%);
+}
+
+.pleyer::before {
+  content: "";
+  position: absolute;
+  inset: 1px 10% auto;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.85) 35%, rgba(168, 255, 236, 0.9) 50%, rgba(255, 255, 255, 0.85) 65%, transparent);
+  pointer-events: none;
+}
+
+.pleyer {
+  display: flex;
+  flex-direction: column;
+  padding: 24px 20px 18px;
+  gap: 18px;
+}
+
+.hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 16px;
+}
+
 .muqova {
-  position: relative; isolation: isolate; width: min(100%,245px); aspect-ratio: 1; margin: 0 auto;
-  overflow: hidden; border-radius: 16px; color: #eefff4;
-  background: linear-gradient(146deg,#b5ebad -12%,#56aa89 27%,#126653 54%,#063a35 78%,#031e22);
-  box-shadow: inset 0 0 0 1px #d9ffe574, 0 7px 16px -5px #011a1f80;
+  position: relative;
+  isolation: isolate;
+  width: min(54vw, 206px);
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 24px;
+  color: #eefff4;
+  background: linear-gradient(146deg, #b5ebad -12%, #56aa89 27%, #126653 54%, #063a35 78%, #031e22);
+  box-shadow:
+    inset 0 1.5px 2px rgba(255, 255, 255, 0.65),
+    inset 0 0 0 1px rgba(217, 255, 229, 0.42),
+    0 20px 38px -10px rgba(0, 26, 31, 0.72),
+    0 0 36px -12px rgba(45, 240, 192, 0.4);
 }
+
+@keyframes diskAylan {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
 .disk {
-  position: absolute; width: 110%; aspect-ratio: 1; top: -24%; left: 30%; border-radius: 50%;
-  background: repeating-radial-gradient(circle, transparent 0 5px,#dcfff419 6px,transparent 7px),
-    conic-gradient(from 45deg,#002c29,#438576,#082f2b,#72ab94,#002c29);
-  box-shadow: -3px 4px 8px #012f2f73;
+  position: absolute;
+  width: 110%;
+  aspect-ratio: 1;
+  top: -24%;
+  left: 30%;
+  border-radius: 50%;
+  background:
+    repeating-radial-gradient(circle, transparent 0 5px, rgba(220, 255, 244, 0.1) 6px, transparent 7px),
+    conic-gradient(from 45deg, #002c29, #438576, #082f2b, #72ab94, #002c29);
+  box-shadow: -3px 4px 8px rgba(1, 47, 47, 0.45);
+  animation: diskAylan 22s linear infinite;
+  animation-play-state: paused;
 }
-.muqova img { position: absolute; width: 75%; height: 74%; top: 2%; right: -1%; object-fit: contain; filter: drop-shadow(0 5px 6px #05292177); }
-.muqova img[data-muqova="true"] { inset: 0; width: 100%; height: 100%; object-fit: contain; background: #072825; }
-.muqova img[data-muqova="false"] { inset: 4%; width: 92%; height: 92%; }
-.bobSarlavha { min-width: 0; display: grid; gap: 8px; }
-.tezlik { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; color: var(--ilova-muted); font-size: .8rem; }
-.bobSarlavha small, .tavsif { font-size: .79rem; color: var(--ilova-muted); }
-.bobSarlavha h3 { margin-top: 2px; font-size: clamp(1.18rem, 5vw, 1.48rem); line-height: 1.15; font-weight: 800; letter-spacing: -.035em; overflow-wrap: anywhere; }
-.bobSarlavha select { flex: none; height: 44px; border: 1px solid var(--ilova-border); border-radius: 999px; padding: 0 12px; background: var(--ilova-surface-soft); color: var(--ilova-text); font-size: .82rem; font-weight: 700; line-height: 1; cursor: pointer; }
-.chiziq { display: block; width: 100%; height: 44px; appearance: none; cursor: pointer; background: transparent; }
-.chiziq::-webkit-slider-runnable-track { height: 5px; border-radius: 6px; background: linear-gradient(to right,var(--ilova-accent) var(--tinglangan),var(--ilova-border) var(--tinglangan)); }
-.chiziq::-webkit-slider-thumb { appearance: none; width: 14px; height: 14px; margin-top: -4.5px; border-radius: 50%; background: var(--ilova-text); }
-.chiziq::-moz-range-track { height: 5px; border-radius: 6px; background: var(--ilova-border); }
-.chiziq::-moz-range-progress { height: 5px; background: var(--ilova-accent); }
-.vaqt { margin-bottom: 2px; }
-.vaqt > div { margin-top: -6px; }
-.pleyer .ijro svg { color: #002e23 !important; }
+
+.disk[data-oynalmoqda="true"] {
+  animation-play-state: running;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .disk { animation: none; }
+}
+
+.muqova img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  padding: 6%;
+  filter: drop-shadow(0 8px 14px rgba(3, 35, 30, 0.45));
+}
+
+.muqova[data-toliq="true"] .disk {
+  display: none;
+}
+
+.muqova[data-toliq="true"] img {
+  object-fit: cover;
+  padding: 0;
+  filter: none;
+}
+
+.muqova::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.22), transparent 36%);
+  box-shadow: inset 0 1px 1px rgba(235, 255, 255, 0.65), inset 0 0 0 1px rgba(175, 255, 238, 0.25);
+  pointer-events: none;
+}
+
+.sarlavhaBlok {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.metaChiziq {
+  font-size: 0.78rem;
+  font-weight: 650;
+  color: var(--ilova-muted);
+  letter-spacing: 0.015em;
+}
+
+.sarlavhaBlok h3 {
+  font-size: clamp(1.18rem, 4.4vw, 1.44rem);
+  line-height: 1.24;
+  font-weight: 800;
+  letter-spacing: -0.028em;
+  color: var(--ilova-text);
+  max-width: 24ch;
+}
+
+/* 3D Liquid Glass Diktor Chipi */
+.diktorChip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 0 15px;
+  border-radius: 999px;
+  border: 1px solid var(--g-edge);
+  background: var(--g-pill);
+  box-shadow:
+    inset 0 1px 1px var(--g-rim),
+    inset 0 -2px 4px rgba(0, 28, 34, 0.2),
+    0 6px 16px -6px var(--g-shadow);
+  backdrop-filter: blur(14px) saturate(150%);
+  -webkit-backdrop-filter: blur(14px) saturate(150%);
+  color: var(--ilova-text);
+  font-size: 0.82rem;
+  font-weight: 750;
+  cursor: pointer;
+  transition: transform 130ms ease, border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.diktorChip:hover {
+  border-color: var(--g-tint);
+  transform: translateY(-1px);
+}
+
+.diktorChip:active {
+  transform: scale(0.96);
+}
+
+.diktorChip svg {
+  color: var(--ilova-accent);
+  filter: drop-shadow(0 0 6px var(--g-tint));
+}
+
+/* Vaqt slayderi */
+.vaqt {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.chiziq {
+  display: block;
+  width: 100%;
+  height: 32px;
+  appearance: none;
+  cursor: pointer;
+  background: transparent;
+}
+
+.chiziq::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    #4ff8c9 var(--tinglangan),
+    rgba(255, 255, 255, 0.14) var(--tinglangan)
+  );
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+:global([data-tema="light"]) .chiziq::-webkit-slider-runnable-track {
+  background: linear-gradient(
+    to right,
+    #0db88b var(--tinglangan),
+    rgba(16, 86, 94, 0.16) var(--tinglangan)
+  );
+  box-shadow: inset 0 1px 2px rgba(16, 86, 94, 0.14);
+}
+
+.chiziq::-webkit-slider-thumb {
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: linear-gradient(160deg, #ffffff, #c8fff1);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 2px 10px rgba(0, 230, 175, 0.55), 0 1px 4px rgba(0, 0, 0, 0.35);
+}
+
+.chiziq::-moz-range-track {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.chiziq::-moz-range-progress {
+  height: 6px;
+  border-radius: 999px;
+  background: #4ff8c9;
+}
+
+.chiziq::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border: 1px solid #fff;
+  border-radius: 50%;
+  background: #e6fff8;
+}
+
+.vaqtMatn {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--ilova-muted);
+}
+
+/* 3D Taktil Shisha Transport Tugmalari */
+.boshqaruv {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(10px, 3vw, 18px);
+}
+
+.almashtir,
+.siljit,
+.ijro {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  flex: none;
+  cursor: pointer;
+  transition: transform 130ms ease, background-color 150ms ease, opacity 150ms ease, box-shadow 150ms ease;
+}
+
+.almashtir {
+  width: 44px;
+  height: 44px;
+  color: var(--ilova-text);
+  background: transparent;
+}
+
+.almashtir:hover:not(:disabled) {
+  background: var(--g-pill);
+  box-shadow: inset 0 1px 1px var(--g-rim-soft);
+}
+
+.almashtir:disabled {
+  opacity: 0.28;
+  cursor: default;
+}
+
+.siljit {
+  width: 48px;
+  height: 48px;
+  border: 1px solid var(--g-edge);
+  background: var(--g-pill);
+  box-shadow:
+    inset 0 1px 1px var(--g-rim),
+    inset 0 -2px 4px rgba(0, 26, 32, 0.22),
+    0 6px 14px -6px var(--g-shadow);
+  color: var(--ilova-text);
+  font-size: 0.8rem;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+
+.ijro {
+  width: 68px;
+  height: 68px;
+  border: 1px solid #d4fff5;
+  background:
+    radial-gradient(ellipse 90% 55% at 32% 14%, rgba(255, 255, 255, 0.72), transparent 55%),
+    linear-gradient(158deg, #b8fff1, #34e8b5 52%, #0eb58a);
+  color: #022a22;
+  box-shadow:
+    inset 0 2px 3px rgba(255, 255, 255, 0.88),
+    inset 0 -4px 8px rgba(0, 98, 76, 0.42),
+    0 12px 30px -4px rgba(20, 224, 168, 0.62);
+}
+
+.pleyer .ijro svg {
+  color: #022a22 !important;
+  filter: drop-shadow(0 1px 1px rgba(255, 255, 255, 0.55));
+}
+
+.ijro:disabled {
+  opacity: 0.65;
+}
+
+.ijro:active,
+.siljit:active,
+.almashtir:active {
+  transform: scale(0.94);
+}
+
+/* Pastki 3D Liquid Glass Harakatlar Paneli */
+.amalPanel {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 6px;
+  border-radius: 20px;
+  border: 1px solid var(--g-edge);
+  background: var(--g-surface);
+  box-shadow: inset 0 1px 1px var(--g-rim-soft), inset 0 -2px 5px rgba(0, 22, 28, 0.16);
+}
+
+.amalTugma {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 52px;
+  padding: 6px 4px;
+  border-radius: 15px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ilova-muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 120ms ease, background 150ms ease, color 150ms ease, box-shadow 150ms ease;
+}
+
+.amalTugma:hover {
+  background: var(--g-pill);
+  color: var(--ilova-text);
+}
+
+.amalTugma:active {
+  transform: scale(0.95);
+}
+
+.amalTugma[data-faol="true"] {
+  color: var(--g-active-ink);
+  background:
+    radial-gradient(ellipse 75% 32% at 50% 100%, var(--g-tint), transparent),
+    var(--g-active-fill);
+  box-shadow:
+    inset 0 1px 1px var(--g-rim),
+    inset 0 0 0 1px var(--g-tint),
+    0 4px 10px -3px var(--g-shadow);
+}
+
+.amalQiymat {
+  font-size: 0.92rem;
+  font-weight: 800;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ilova-text);
+}
+
+.amalTugma[data-faol="true"] .amalQiymat {
+  color: var(--g-active-ink);
+}
+
+/* Qidiruv 3D shisha maydoni */
+.qidiruvQuti {
+  position: relative;
+  border-radius: 18px;
+  border: 1px solid var(--g-edge);
+  background: var(--g-surface);
+  box-shadow:
+    inset 0 1px 1px var(--g-rim-soft),
+    inset 0 -2px 4px rgba(0, 22, 28, 0.14),
+    0 6px 18px -8px var(--g-shadow);
+  backdrop-filter: blur(18px) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+}
+
+/* Boblar ro‘yxati */
+.navbat {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.qator {
+  position: relative;
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  min-height: 64px;
+  padding: 10px 14px;
+  text-align: left;
+  color: var(--ilova-text);
+  border-radius: 18px;
+  border: 1px solid transparent;
+  transition: transform 130ms ease, background 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.qator:hover {
+  border-color: var(--g-edge);
+  background: var(--g-surface);
+  box-shadow: inset 0 1px 1px var(--g-rim-soft), 0 8px 20px -10px var(--g-shadow);
+}
+
 .sahifa .qator[aria-current="true"] {
-  border: 1px solid color-mix(in srgb,var(--ilova-accent) 52%, transparent);
-  background: linear-gradient(110deg, color-mix(in srgb,var(--ilova-accent) 17%,transparent), transparent);
-  box-shadow: inset 0 1px 1px #c3fff03d;
-  border-radius: 16px;
+  border-color: var(--g-edge);
+  background:
+    radial-gradient(ellipse 80% 120% at 15% 0%, rgba(56, 244, 194, 0.18), transparent 62%),
+    var(--g-surface);
+  box-shadow:
+    inset 0 1px 1px var(--g-rim),
+    inset 0 -2px 5px rgba(0, 26, 32, 0.2),
+    0 10px 24px -10px var(--g-shadow);
+  backdrop-filter: blur(16px) saturate(155%);
+  -webkit-backdrop-filter: blur(16px) saturate(155%);
 }
-.boshqaruv { display: flex; align-items: center; justify-content: center; gap: 26px; }
-.siljit, .ijro { display: grid; place-items: center; border-radius: 50%; }
-.siljit { width: 46px; height: 46px; border: 1px solid var(--ilova-border); background: var(--ilova-surface-soft); color: var(--ilova-text); font-size: .83rem; font-weight: 700; }
-.ijro { width: 62px; height: 62px; background: linear-gradient(165deg,#c3fff6,#46ebbc 53%,#14be93); color: #002e23; box-shadow: inset 0 1px 0 #f0ffddaa, 0 4px 22px #14ce9e45; }
-.ijro:disabled { opacity: .65; }
-.ijro:active, .siljit:active { transform: scale(.97); }
-.navbat { min-width: 0; }
-.navbat > div:first-child { padding-bottom: 8px; }
-.qator { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 10px; min-height: 60px; padding: 9px 10px; text-align: left; color: var(--ilova-text); border-bottom: 1px solid var(--ilova-border); }
-.bosh { text-align: center; display: grid; justify-items: center; gap: 12px; padding: 32px 16px; }
-.bosh h3 { font-weight: 750; font-size: 1.1rem; }
-@media (min-width:900px) { .sahifa { grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 30px; } .pleyer { padding: 24px; } .kitob { grid-template-columns: 1fr; } .muqova { width: min(100%,240px); } .bobSarlavha { display: flex; align-items: center; justify-content: space-between; } .navbat { padding-top: 12px; } }
+
+@keyframes eqPulse {
+  0%, 100% { transform: scaleY(0.35); }
+  50% { transform: scaleY(1); }
+}
+
+.eq {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2.5px;
+  height: 14px;
+}
+
+.eq i {
+  display: block;
+  width: 3px;
+  height: 100%;
+  border-radius: 99px;
+  background: var(--ilova-accent);
+  transform-origin: bottom;
+  animation: eqPulse 0.9s ease-in-out infinite;
+}
+
+.eq i:nth-child(2) { animation-delay: 0.2s; }
+.eq i:nth-child(3) { animation-delay: 0.4s; }
+
+/* ═══ BOSH EKRAN VA BOSHQA EKRANLARDA SUZUVCHI HAQIQIY 3D LIQUID GLASS MINI-PLEYER ═══ */
+.mini {
+  position: sticky;
+  top: 0;
+  z-index: 45;
+  padding: 8px 10px 6px;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    var(--ilova-bg) 0%,
+    color-mix(in srgb, var(--ilova-bg) 76%, transparent) 62%,
+    transparent 100%
+  );
+}
+
+.mini ~ header {
+  top: 74px;
+}
+
+.satr {
+  position: relative;
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 720px;
+  min-height: 60px;
+  padding: 7px 10px 9px;
+  margin: auto;
+  overflow: hidden;
+  border-radius: 24px;
+  border: 1px solid var(--g-edge);
+  color: var(--ilova-text);
+  background:
+    radial-gradient(ellipse 55% 140% at 10% 0%, rgba(72, 255, 208, 0.26), transparent 62%),
+    radial-gradient(ellipse 50% 130% at 92% 100%, rgba(140, 120, 255, 0.2), transparent 62%),
+    linear-gradient(114deg, rgba(255, 255, 255, 0.14) 5%, transparent 28% 70%, rgba(255, 255, 255, 0.08) 88%, transparent),
+    linear-gradient(180deg, rgba(214, 255, 255, 0.18), transparent 44%, var(--g-shelf)),
+    color-mix(in srgb, var(--ilova-nav-bg) 76%, transparent);
+  box-shadow:
+    inset 0 1.5px 1px var(--g-rim),
+    inset 0 -3px 6px rgba(0, 24, 32, 0.28),
+    0 2px 0 rgba(0, 46, 55, 0.36),
+    0 14px 34px -8px var(--g-shadow);
+  backdrop-filter: blur(24px) saturate(175%);
+  -webkit-backdrop-filter: blur(24px) saturate(175%);
+}
+
+:global([data-tema="light"]) .satr {
+  background:
+    radial-gradient(ellipse 55% 140% at 10% 0%, rgba(56, 224, 178, 0.28), transparent 62%),
+    radial-gradient(ellipse 50% 130% at 92% 100%, rgba(140, 120, 255, 0.14), transparent 62%),
+    linear-gradient(114deg, rgba(255, 255, 255, 0.85) 8%, rgba(255, 255, 255, 0.3) 34%, rgba(232, 252, 248, 0.55)),
+    rgba(246, 254, 253, 0.78);
+}
+
+/* Shisha kapsula ustidagi yorug‘ nurli qirra (Apple Liquid Glass specular rim) */
+.satr::before {
+  content: "";
+  position: absolute;
+  inset: 1px 10% auto;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.92) 30%, rgba(176, 255, 236, 0.95) 50%, rgba(255, 255, 255, 0.92) 70%, transparent);
+  pointer-events: none;
+}
+
+.satr button:not(.miniMatnBtn) {
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  border-radius: 50%;
+  color: var(--ilova-text);
+  transition: transform 120ms ease, background 140ms ease;
+}
+
+.satr button:not(.miniMatnBtn):hover:not(:disabled) {
+  background: var(--g-pill);
+}
+
+.satr button:not(.miniMatnBtn):disabled {
+  opacity: 0.28;
+}
+
+.satr button:not(.miniMatnBtn):active {
+  transform: scale(0.92);
+}
+
+.satr .miniIjro {
+  width: 42px;
+  height: 42px;
+  border: 1px solid #d4fff5;
+  color: #022a22;
+  background:
+    radial-gradient(ellipse 90% 55% at 32% 16%, rgba(255, 255, 255, 0.78), transparent 55%),
+    linear-gradient(156deg, #b8fff1, #34e8b5 52%, #0eb58a);
+  box-shadow:
+    inset 0 1.5px 2px rgba(255, 255, 255, 0.9),
+    inset 0 -3px 5px rgba(0, 98, 76, 0.42),
+    0 4px 16px rgba(16, 224, 168, 0.48);
+}
+
+.miniMuqova {
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  overflow: hidden;
+  flex: none;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: linear-gradient(146deg, #56aa89, #063a35);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.55), 0 4px 10px rgba(0, 20, 26, 0.35);
+}
+
+.miniMuqova img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.satr .miniMatnBtn {
+  min-width: 0;
+  flex: 1 1 0%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  overflow: hidden;
+  padding: 2px 8px;
+  border-radius: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.satr .miniMatnBtn:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.miniMatnBtn > * {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+
+.miniMatnBtn strong {
+  font-size: 13px;
+  font-weight: 750;
+  letter-spacing: -0.015em;
+}
+
+.miniMatnBtn small {
+  font-size: 11px;
+  color: var(--ilova-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Shisha ichidagi porlovchi progress ipi */
+.miniYolQobiq {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 0;
+  height: 3px;
+  border-radius: 99px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.miniYol {
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #27e8b4, #8dfff0);
+  box-shadow: 0 0 10px rgba(68, 255, 204, 0.85);
+}
+
+.bosh {
+  text-align: center;
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 36px 20px;
+}
+
+.bosh h3 {
+  font-weight: 750;
+  font-size: 1.1rem;
+}
+
+@media (min-width: 900px) {
+  .sahifa {
+    grid-template-columns: minmax(340px, 420px) minmax(0, 1fr);
+    gap: 32px;
+  }
+
+  .pleyer {
+    position: sticky;
+    top: 84px;
+    padding: 28px 24px 22px;
+  }
+
+  .muqova {
+    width: 216px;
+  }
+}

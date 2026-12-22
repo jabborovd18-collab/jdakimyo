@@ -5,6 +5,7 @@ import { authOptions } from '@/app/api/auth/[...nextauth]/route'
 import { prisma } from '@/lib/prisma'
 import { ustozPaneliOchiqmi } from '@/lib/roles'
 import { createNotification } from '@/lib/bildirishnoma'
+import { xavfsizHavolaRoyxatiTekshir } from '@/lib/xavfsiz-havola'
 
 async function guruhTalabalarigaVazifaXabari(groupId, groupName, assignment, teacherId) {
   const activeMembers = await prisma.teacherStudent.findMany({
@@ -71,6 +72,15 @@ export async function POST(request) {
       )
     }
 
+    const attTek = xavfsizHavolaRoyxatiTekshir(data.attachments ?? null, { maxSoni: 20 })
+    if (!attTek.ok) {
+      return NextResponse.json({ error: attTek.xato }, { status: 400 })
+    }
+    const resTek = xavfsizHavolaRoyxatiTekshir(data.resources ?? null, { maxSoni: 20 })
+    if (!resTek.ok) {
+      return NextResponse.json({ error: resTek.xato }, { status: 400 })
+    }
+
     // ═══ VAZIFANI YARATISH ═══
     const assignment = await prisma.assignment.create({
       data: {
@@ -89,9 +99,9 @@ export async function POST(request) {
         allowLateSubmission: data.allowLateSubmission || false,
         latePenalty: parseFloat(data.latePenalty) || 10,
         instructions: data.instructions?.trim() || null,
-        attachments: data.attachments || null,
+        attachments: attTek.qiymat,
         hints: data.hints || null,
-        resources: data.resources || null,
+        resources: resTek.qiymat,
         isDraft: data.isDraft || false,
         visibility: data.visibility || 'group',
         requireFile: data.requireFile || false,
@@ -208,6 +218,23 @@ export async function PUT(request) {
       groupName = guruh.name
     }
 
+    let nextAttachments = existing.attachments
+    if (data.attachments !== undefined) {
+      const attTek = xavfsizHavolaRoyxatiTekshir(data.attachments, { maxSoni: 20 })
+      if (!attTek.ok) {
+        return NextResponse.json({ error: attTek.xato }, { status: 400 })
+      }
+      nextAttachments = attTek.qiymat
+    }
+    let nextResources = existing.resources
+    if (data.resources !== undefined) {
+      const resTek = xavfsizHavolaRoyxatiTekshir(data.resources, { maxSoni: 20 })
+      if (!resTek.ok) {
+        return NextResponse.json({ error: resTek.xato }, { status: 400 })
+      }
+      nextResources = resTek.qiymat
+    }
+
     const assignment = await prisma.assignment.update({
       where: { id: data.id },
       data: {
@@ -225,9 +252,9 @@ export async function PUT(request) {
         allowLateSubmission: data.allowLateSubmission !== undefined ? data.allowLateSubmission : existing.allowLateSubmission,
         latePenalty: data.latePenalty !== undefined ? parseFloat(data.latePenalty) : existing.latePenalty,
         instructions: data.instructions !== undefined ? data.instructions : existing.instructions,
-        attachments: data.attachments !== undefined ? data.attachments : existing.attachments,
+        attachments: nextAttachments,
         hints: data.hints !== undefined ? data.hints : existing.hints,
-        resources: data.resources !== undefined ? data.resources : existing.resources,
+        resources: nextResources,
         isDraft: data.isDraft !== undefined ? data.isDraft : existing.isDraft,
         visibility: data.visibility || existing.visibility,
         requireFile: data.requireFile !== undefined ? data.requireFile : existing.requireFile,

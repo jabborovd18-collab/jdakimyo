@@ -87,8 +87,14 @@ export default function EmailTasdiqlash({ onVerified } = {}) {
           <div className="v3-nishon text-[var(--v3-urgu)]">Xavfsizlik va Tasdiq</div>
           <h2 className="font-bold text-sm text-[var(--v3-matn)]">Elektron pochtangizni tasdiqlang</h2>
           <p className="text-xs text-[var(--v3-xira)] leading-relaxed">
-            {holat.email ? <><strong className="text-[var(--v3-matn)]">{holat.email}</strong> ga 6 xonali tasdiqlash kodi yuborildi.</> : 'Pochtaga 6 xonali kod yuborildi.'}{' '}
-            Tasdiqlamaguningizcha tanga topish, sovg{"'"}alar va laboratoriya xaridlari yopiq turadi.
+            {holat.pochtaIshlaydi === false ? (
+              <>Pochta xizmati hozircha sozlanmagan. Kod yuborish vaqtincha yopiq — administrator bilan bog‘laning.</>
+            ) : (
+              <>
+                {holat.email ? <><strong className="text-[var(--v3-matn)]">{holat.email}</strong> ga 6 xonali tasdiqlash kodi yuborildi.</> : 'Pochtaga 6 xonali kod yuborildi.'}{' '}
+                Tasdiqlamaguningizcha tanga topish, sovg{"'"}alar va laboratoriya xaridlari yopiq turadi.
+              </>
+            )}
           </p>
         </div>
       </div>
@@ -112,10 +118,14 @@ export default function EmailTasdiqlash({ onVerified } = {}) {
         <button
           type="button"
           onClick={qaytaYubor}
-          disabled={band || kutish > 0}
+          disabled={band || kutish > 0 || holat.pochtaIshlaydi === false}
           className="v3-tugma text-xs py-2 px-3 disabled:opacity-50"
         >
-          {kutish > 0 ? `Qayta yuborish (${kutish}s)` : 'Qayta yuborish'}
+          {holat.pochtaIshlaydi === false
+            ? 'Pochta o‘chiq'
+            : kutish > 0
+            ? `Qayta yuborish (${kutish}s)`
+            : 'Qayta yuborish'}
         </button>
       </form>
     </section>

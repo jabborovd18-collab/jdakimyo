@@ -176,48 +176,62 @@ export async function POST(request) {
         )
       }
 
-      // Olib qo'yishda shartli update: balans manfiyga tushmasin. Oddiy
-      // decrement bo'lsa, 10 tangasi bor odamdan 50 ta olib qo'yilsa
-      // balans −40 bo'lardi.
-      if (n < 0) {
-        const natija = await prisma.user.updateMany({
-          where: { id: userId, [valyuta]: { gte: -n } },
-          data: { [valyuta]: { increment: n } },
-        })
-        if (natija.count === 0) {
-          const bor = valyuta === 'gems' ? nishon.gems : nishon.coins
-          return NextResponse.json(
-            { error: `Hisobda ${bor} ta bor, ${-n} tasini olib bo'lmaydi` },
-            { status: 400 },
-          )
-        }
-      } else {
-        await prisma.user.update({
-          where: { id: userId },
-          data: { [valyuta]: { increment: n } },
-        })
-      }
-
-      // Valyuta harakati laboratoriya jurnaliga ham tushadi — "qayerdan
-      // keldi" degan savolga javob o'sha yerdan chiqadi.
-      const lab = await labniOl(userId)
-      await prisma.labTransaction.create({
-        data: {
-          labId: lab.id,
-          turi: 'mukofot',
-          valyuta,
-          miqdor: n,
-          izoh: (sabab || 'Admin qarori').slice(0, 200),
-        },
-      })
-
       const belgi = valyuta === 'gems' ? '💎' : '🪙'
       const nom = valyuta === 'gems' ? 'olmos' : 'tanga'
 
-      await qayd(
-        n > 0 ? 'giveCurrency' : 'takeCurrency',
-        `${nishon.username}: ${n > 0 ? '+' : ''}${n} ${nom}` + (sabab ? ` — ${sabab}` : ''),
-      )
+      // Balans + LabTransaction + AuditLog yagona atomar tranzaksiyada:
+      // qisman yozilish yoki manfiy balans poygasi imkonsiz.
+      const txNatija = await prisma.$transaction(async (tx) => {
+        if (n < 0) {
+          const natija = await tx.user.updateMany({
+            where: { id: userId, [valyuta]: { gte: -n } },
+            data: { [valyuta]: { increment: n } },
+          })
+          if (natija.count === 0) return { ok: false }
+        } else {
+          await tx.user.update({
+            where: { id: userId },
+            data: { [valyuta]: { increment: n } },
+          })
+        }
+
+        const lab = await labniOl(userId, tx)
+        await tx.labTransaction.create({
+          data: {
+            labId: lab.id,
+            turi: 'mukofot',
+            valyuta,
+            miqdor: n,
+            izoh: (sabab || 'Admin qarori').slice(0, 200),
+          },
+        })
+
+        await tx.auditLog.create({
+          data: {
+            adminId: session.user.id,
+            action: n > 0 ? 'giveCurrency' : 'takeCurrency',
+            targetType: 'User',
+            targetId: userId,
+            details: `${nishon.username}: ${n > 0 ? '+' : ''}${n} ${nom}` + (sabab ? ` — ${sabab}` : ''),
+            ipAddress: ip,
+            userAgent: ua,
+          },
+        })
+
+        const yangi = await tx.user.findUnique({
+          where: { id: userId },
+          select: HISOB_MAYDONLARI,
+        })
+        return { ok: true, yangi }
+      })
+
+      if (!txNatija.ok) {
+        const bor = valyuta === 'gems' ? nishon.gems : nishon.coins
+        return NextResponse.json(
+          { error: `Hisobda ${bor} ta bor, ${-n} tasini olib bo'lmaydi` },
+          { status: 400 },
+        )
+      }
 
       await xabarYubor(userId, {
         turi: valyuta === 'gems' ? 'olmos' : 'tanga',
@@ -228,17 +242,12 @@ export async function POST(request) {
         matn: sabab || (n > 0 ? 'Administrator mukofoti' : 'Administrator qarori'),
         havola: '/profil',
         adminId: session.user.id,
-      })
-
-      const yangi = await prisma.user.findUnique({
-        where: { id: userId },
-        select: HISOB_MAYDONLARI,
-      })
+      }).catch(() => {})
 
       return NextResponse.json({
         success: true,
         message: `${nishon.username}: ${n > 0 ? '+' : ''}${n} ${nom}`,
-        hisob: yangi,
+        hisob: txNatija.yangi,
       })
     }
 

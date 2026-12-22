@@ -291,7 +291,7 @@ export function IlovaMasalaBolimRoyxati({
                       ? 'Avval video va PDF ni yakunlang'
                       : m.tekshirilmoqda
                         ? 'Daftaringiz tekshirilmoqda…'
-                        : `${m.yashilSoni}/${m.masalaSoni} yashil · o‘tish: ${m.yashilMin}+`}
+                        : `${m.yashilSoni}/${m.masalaSoni} to‘g‘ri · kamida ${m.yashilMin} ta kerak`}
                   </div>
                 </div>
               </div>

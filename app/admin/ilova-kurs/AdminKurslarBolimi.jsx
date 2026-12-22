@@ -4,32 +4,18 @@ import { useState } from 'react'
 import {
   AdminBadge,
   AdminEmpty,
-  AdminPagination,
   AdminPanel,
 } from '@/components/admin/AdminUI'
 import Ikon from '@/components/Ikon'
-import { sanaVaqt } from '@/lib/sana'
 import AdminKursModal from './AdminKursModal'
 
 export default function AdminKurslarBolimi({
   kurslar = [],
-  azoliklar = [],
-  azolikSahifa = { page: 1, limit: 50, jami: 0 },
+  azolarniOch,
   qizilOgohlantirishlar = [],
   adminHuquq = {},
   tanlanganKursId,
   setTanlanganKursId,
-  azoQidir,
-  setAzoQidir,
-  azoKursFiltr = '',
-  setAzoKursFiltr,
-  onAzoSahifaOzgardi,
-  qidiruvMatn,
-  setQidiruvMatn,
-  qidiruvNatija = [],
-  qidirmoqda,
-  foydalanuvchiQidir,
-  setQidiruvNatija,
   postAmal,
   yuborilmoqda,
   onOchirTasdiq,
@@ -52,9 +38,6 @@ export default function AdminKurslarBolimi({
     faol: true,
     tartib: 0,
   })
-
-  const filtrAzoliklar = azoliklar
-  const jamiSahifa = Math.max(1, Math.ceil((azolikSahifa?.jami || 0) / (azolikSahifa?.limit || 50)))
 
   return (
     <div className="space-y-5">
@@ -186,7 +169,10 @@ export default function AdminKurslarBolimi({
                   </AdminBadge>
                 </div>
                 <div className="mt-3 flex items-center justify-between gap-2 text-xs text-[var(--v3-xira)]">
-                  <span>{k._count?.azoliklar || 0} a&apos;zo · {k._count?.testlar || 0} test</span>
+                  {adminHuquq.foydalanuvchilar ? (
+                    <button type="button" className="min-h-11 font-bold text-[var(--v3-urgu)]"
+                      onClick={(e) => { e.stopPropagation(); azolarniOch(k.id) }}>O‘quvchilar →</button>
+                  ) : <span>{k._count?.testlar || 0} test</span>}
                   <div className="flex items-center gap-2.5">
                     <button
                       type="button"
@@ -236,208 +222,6 @@ export default function AdminKurslarBolimi({
           </div>
         )}
       </AdminPanel>
-
-      {adminHuquq?.foydalanuvchilar !== false && (
-        <AdminPanel>
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
-            <div>
-              <h2 className="text-base font-bold text-[var(--v3-matn)]">O‘quvchilarni kursga biriktirish</h2>
-              <p className="text-xs text-[var(--v3-xira)]">
-                Ism, username, email yoki Telegram bo‘yicha qidiring va kursga qo‘shing.
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <div>
-                <label className="block text-[11px] font-semibold text-[var(--v3-xira)] mb-0.5">Qo‘shish uchun kurs</label>
-                <select
-                  value={tanlanganKursId}
-                  onChange={(e) => setTanlanganKursId(e.target.value)}
-                  aria-label="Qo‘shish uchun kursni tanlash"
-                  className="v3-kirish text-xs py-2"
-                >
-                  {kurslar.map((k) => (
-                    <option key={k.id} value={k.id}>{k.nomi}</option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block text-[11px] font-semibold text-[var(--v3-xira)] mb-0.5">A’zolar kursi</label>
-                <select
-                  value={azoKursFiltr}
-                  onChange={(e) => {
-                    const v = e.target.value
-                    setAzoKursFiltr?.(v)
-                    onAzoSahifaOzgardi(1, azoQidir, v)
-                  }}
-                  aria-label="A’zolarni kurs bo‘yicha filtrlash"
-                  className="v3-kirish text-xs py-2"
-                >
-                  <option value="">Barcha kurslar a&apos;zolari</option>
-                  {kurslar.map((k) => (
-                    <option key={k.id} value={k.id}>{k.nomi}</option>
-                  ))}
-                </select>
-              </div>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4">
-            <form onSubmit={foydalanuvchiQidir} className="flex gap-2">
-              <input
-                type="text"
-                value={qidiruvMatn}
-                onChange={(e) => setQidiruvMatn(e.target.value)}
-                placeholder="Yangi o‘quvchi qo‘shish (username/email/TG)..."
-                className="v3-kirish flex-1 text-xs"
-              />
-              <button type="submit" disabled={qidirmoqda} className="v3-tugma v3-tugma-asosiy text-xs px-3.5">
-                <Ikon nom="qidiruv" olcham={14} />
-                {qidirmoqda ? '...' : 'Qidirish'}
-              </button>
-            </form>
-
-            <form
-              onSubmit={(e) => {
-                e.preventDefault()
-                onAzoSahifaOzgardi(1, azoQidir, azoKursFiltr)
-              }}
-              className="flex gap-2"
-            >
-              <input
-                type="text"
-                value={azoQidir}
-                onChange={(e) => setAzoQidir(e.target.value)}
-                placeholder="Mavjud a’zolar ichidan filtr..."
-                className="v3-kirish flex-1 text-xs"
-              />
-              <button type="submit" className="v3-tugma text-xs px-3.5">
-                Filtrlash
-              </button>
-            </form>
-          </div>
-
-          {qidiruvNatija.length > 0 && (
-            <div className="mb-5 rounded-xl border border-[var(--v3-chiziq)] bg-[var(--v3-yuza)] p-3 space-y-2">
-              <div className="flex items-center justify-between text-xs font-semibold text-[var(--v3-xira)]">
-                <span>Qidiruv natijalari ({qidiruvNatija.length})</span>
-                <button type="button" onClick={() => setQidiruvNatija([])} className="underline">
-                  Yopish
-                </button>
-              </div>
-              {qidiruvNatija.map((u) => {
-                const azosi = tanlanganKursId && u.kursAzoliklar?.some((a) => a.kursId === tanlanganKursId)
-                return (
-                  <div key={u.id} className="flex items-center justify-between gap-2 py-1.5 border-t border-[var(--v3-chiziq)] text-xs">
-                    <div className="min-w-0">
-                      <div className="font-semibold text-[var(--v3-matn)] truncate">
-                        {u.fullName || u.username} <span className="text-[var(--v3-xira)]">@{u.username}</span>
-                      </div>
-                      <div className="text-xs text-[var(--v3-xira)] truncate">
-                        {u.email}
-                        {u.telegramUlanish?.username ? ` · TG @${u.telegramUlanish.username}` : ''}
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      disabled={!tanlanganKursId || yuborilmoqda}
-                      onClick={() =>
-                        postAmal(
-                          { turi: 'azo_qosh', kursId: tanlanganKursId, userId: u.id },
-                          azosi ? 'A’zolik yangilandi' : 'Kursga qo‘shildi',
-                        )
-                      }
-                      className="v3-tugma v3-tugma-asosiy text-xs py-1.5 px-3 shrink-0 disabled:opacity-40"
-                    >
-                      {azosi ? 'Qo‘shilgan' : '+ Qo‘shish'}
-                    </button>
-                  </div>
-                )
-              })}
-            </div>
-          )}
-
-          {filtrAzoliklar.length === 0 ? (
-            <AdminEmpty ikon="odam" title="Bu kursda a'zolar yo‘q" description="Yuqoridan o‘quvchi qidirib qo‘shing." />
-          ) : (
-            <>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="text-[var(--v3-xira)] border-b border-[var(--v3-chiziq)]">
-                    <tr>
-                      <th className="py-2 pr-3">O‘quvchi</th>
-                      <th className="py-2 pr-3">Kurs</th>
-                      <th className="py-2 pr-3">Manba / Muddat</th>
-                      <th className="py-2 pr-3">Holat</th>
-                      <th className="py-2 text-right">Amal</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[var(--v3-chiziq)]">
-                    {filtrAzoliklar.map((a) => (
-                      <tr key={a.id}>
-                        <td className="py-2.5 pr-3">
-                          <div className="font-semibold text-[var(--v3-matn)]">
-                            {a.user?.fullName || a.user?.username}
-                          </div>
-                          <div className="text-xs text-[var(--v3-xira)]">
-                            @{a.user?.username}
-                            {a.user?.telegramUlanish?.username ? ` · TG @${a.user.telegramUlanish.username}` : ''}
-                          </div>
-                        </td>
-                        <td className="py-2.5 pr-3 text-[var(--v3-xira)]">{a.kurs?.nomi}</td>
-                        <td className="py-2.5 pr-3">
-                          <div className="flex flex-col gap-1">
-                            <AdminBadge tone="info">{a.manba || 'admin'}</AdminBadge>
-                            <span className="text-xs text-[var(--v3-xira)]">
-                              {a.tugashAt ? `Tugaydi: ${sanaVaqt(a.tugashAt)}` : 'Cheksiz'}
-                            </span>
-                          </div>
-                        </td>
-                        <td className="py-2.5 pr-3">
-                          <AdminBadge tone={a.holat === 'faol' ? 'success' : 'neutral'}>{a.holat}</AdminBadge>
-                        </td>
-                        <td className="py-2.5 text-right space-x-2">
-                          <button
-                            type="button"
-                            disabled={yuborilmoqda}
-                            onClick={() =>
-                              postAmal(
-                                { turi: 'azo_holat', id: a.id, holat: a.holat === 'faol' ? 'nofaol' : 'faol' },
-                                'Holat yangilandi',
-                              )
-                            }
-                            className="text-sky-300 hover:underline disabled:opacity-40"
-                          >
-                            {a.holat === 'faol' ? 'To‘xtatish' : 'Faollashtirish'}
-                          </button>
-                          <button
-                            type="button"
-                            disabled={yuborilmoqda}
-                            onClick={() =>
-                              onOchirTasdiq({
-                                sarlavha: "Ushbu o‘quvchini kursdan chiqarasizmi?",
-                                bajarish: () => postAmal({ turi: 'azo_holat', id: a.id, amal: 'ochir' }, 'O‘chirildi'),
-                              })
-                            }
-                            className="text-rose-300 hover:underline disabled:opacity-40"
-                          >
-                            Chiqarish
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <AdminPagination
-                page={azolikSahifa?.page || 1}
-                totalPages={jamiSahifa}
-                total={azolikSahifa?.jami || 0}
-                onPageChange={(p) => onAzoSahifaOzgardi(p, azoQidir, azoKursFiltr)}
-              />
-            </>
-          )}
-        </AdminPanel>
-      )}
 
       <AdminKursModal
         open={kursModal}

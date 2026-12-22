@@ -6,6 +6,27 @@ import { prisma } from '@/lib/prisma'
 import { createNotification } from '@/lib/bildirishnoma'
 import { ustozPaneliOchiqmi } from '@/lib/roles'
 
+const SAFE_STUDENT_SELECT = {
+  id: true,
+  userId: true,
+  username: true,
+  fullName: true,
+  email: true,
+  avatar: true,
+  role: true,
+  university: true,
+  faculty: true,
+  level: true,
+  totalPoints: true,
+  experience: true,
+  level_points: true,
+  currentStreak: true,
+  lastActive: true,
+  createdAt: true,
+  isVerified: true,
+  premiumUslub: true,
+}
+
 // GET - Barcha talabalar (filter va search bilan)
 export async function GET(request) {
   try {
@@ -27,9 +48,9 @@ export async function GET(request) {
     // Where shartlari
     const where = {
       teacherId: session.user.id,
-      holat: holatFilter && ['faol', 'sorov', 'rad'].includes(holatFilter)
+      holat: holatFilter && ['faol', 'sorov', 'talaba_sorov', 'rad'].includes(holatFilter)
         ? holatFilter
-        : { in: ['faol', 'sorov'] }
+        : { in: ['faol', 'sorov', 'talaba_sorov'] }
     }
 
     if (groupId && groupId !== 'all') {
@@ -39,28 +60,7 @@ export async function GET(request) {
     const teacherStudents = await prisma.teacherStudent.findMany({
       where,
       include: {
-        student: {
-          select: {
-            id: true,
-            userId: true,
-            username: true,
-            fullName: true,
-            email: true,
-            avatar: true,
-            role: true,
-            university: true,
-            faculty: true,
-            level: true,
-            totalPoints: true,
-            experience: true,
-            level_points: true,
-            currentStreak: true,
-            lastActive: true,
-            createdAt: true,
-            isVerified: true,
-            premiumUslub: true,
-          }
-        },
+        student: { select: SAFE_STUDENT_SELECT },
         group: {
           select: {
             id: true,
@@ -296,6 +296,15 @@ export async function POST(request) {
           { status: 400 }
         )
       }
+      if (existing.holat === 'rad' && existing.javobVaqt) {
+        const otganMs = Date.now() - new Date(existing.javobVaqt).getTime()
+        if (otganMs < 24 * 60 * 60 * 1000) {
+          return NextResponse.json(
+            { error: 'Talaba taklifni yaqinda rad etgan. Qayta taklif yuborish uchun 24 soat kuting' },
+            { status: 429 }
+          )
+        }
+      }
     }
 
     // Agar ilgari rad etilgan ('rad') yozuv bo'lsa, uni qayta 'sorov'ga o'tkazamiz;
@@ -304,12 +313,12 @@ export async function POST(request) {
       ? await prisma.teacherStudent.update({
           where: { id: existing.id },
           data: {
-            holat: 'sorov',
+            holat: existing.holat === 'talaba_sorov' ? 'faol' : 'sorov',
             joinedAt: new Date(),
-            javobVaqt: null,
+            javobVaqt: existing.holat === 'talaba_sorov' ? new Date() : null,
           },
           include: {
-            student: true,
+            student: { select: SAFE_STUDENT_SELECT },
             group: { select: { id: true, name: true, color: true } }
           }
         })
@@ -321,7 +330,7 @@ export async function POST(request) {
             holat: 'sorov',
           },
           include: {
-            student: true,
+            student: { select: SAFE_STUDENT_SELECT },
             group: { select: { id: true, name: true, color: true } }
           }
         })
@@ -387,11 +396,17 @@ export async function PUT(request) {
       }
     }
 
+    const updateData = { groupId: nextGroupId }
+    if (existing.holat === 'talaba_sorov' && ['faol', 'rad'].includes(data.holat)) {
+      updateData.holat = data.holat
+      updateData.javobVaqt = new Date()
+    }
+
     const updated = await prisma.teacherStudent.update({
       where: { id: data.id },
-      data: { groupId: nextGroupId },
+      data: updateData,
       include: {
-        student: true,
+        student: { select: SAFE_STUDENT_SELECT },
         group: { select: { id: true, name: true, color: true } }
       }
     })

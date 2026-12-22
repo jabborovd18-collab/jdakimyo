@@ -1,28 +1,29 @@
 {
+  "id": "/ilova/kurs",
   "name": "JDA Kimyo",
   "short_name": "JDA Kimyo",
-  "description": "JDA Kimyo yopiq kurs ilovasi, mavzu testlari va 24 soatlik TOP-5 musobaqasi.",
-  "start_url": "/ilova/kurs",
-  "scope": "/ilova/kurs",
+  "description": "JDA Kimyo ilovasi — mavzulashtirilgan testlar, 1v1 duel, reyting va audiokitoblar.",
+  "start_url": "/ilova",
+  "scope": "/ilova",
   "display": "standalone",
   "orientation": "any",
   "background_color": "#021114",
   "theme_color": "#021114",
   "icons": [
     {
-      "src": "/ilova/kurs/icon-192.png?v=emerald",
+      "src": "/ilova/kurs/icon-192.png?v=jda-original",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/ilova/kurs/icon-512.png?v=emerald",
+      "src": "/ilova/kurs/icon-512.png?v=jda-original",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/ilova/kurs/icon-maskable-512.png?v=emerald",
+      "src": "/ilova/kurs/icon-maskable-512.png?v=jda-safe1",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

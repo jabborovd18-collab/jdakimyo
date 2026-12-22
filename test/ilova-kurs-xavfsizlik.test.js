@@ -4,6 +4,8 @@ import { register } from 'node:module'
 import { describe, test, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
 
+// Ikkinchi bosqich (pullik kurslar) regressiya sinovlari; amaldagi 1-bosqich test/ilova-kurs-bepul-bosqich.test.js da sukut holatda tekshiriladi.
+process.env.ILOVA_BEPUL_BOSQICH = 'false'
 register('./helpers/ilova-loader-hooks.mjs', import.meta.url)
 
 const { mockState, resetMocks } = await import('./helpers/mocks/state.mjs')

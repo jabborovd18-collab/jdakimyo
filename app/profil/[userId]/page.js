@@ -455,13 +455,17 @@ export default function FoydalanuvchiProfiliPage() {
                 <PremiumYorliq korinsinmi={user.isVerified} uslub={user.premiumUslub} />
               </div>
 
-              <div className="flex flex-wrap justify-center gap-2">
-                <span className="v3-tag v3-tag-ochiq text-[11px]">@{user.username}</span>
-                <span className="v3-tag v3-tag-yopiq text-[11px] font-mono font-bold">ID: {user.userId}</span>
-                <span className="v3-tag text-[11px] bg-[var(--v3-yuza-2)] text-[var(--v3-matn)] border-[var(--v3-chiziq)]">
-                  {rolNom}
-                </span>
-              </div>
+              {(user.username || user.userId || user.role) && (
+                <div className="flex flex-wrap justify-center gap-2">
+                  {user.username && <span className="v3-tag v3-tag-ochiq text-[11px]">@{user.username}</span>}
+                  {user.userId && <span className="v3-tag v3-tag-yopiq text-[11px] font-mono font-bold">ID: {user.userId}</span>}
+                  {user.role && (
+                    <span className="v3-tag text-[11px] bg-[var(--v3-yuza-2)] text-[var(--v3-matn)] border-[var(--v3-chiziq)]">
+                      {rolNom}
+                    </span>
+                  )}
+                </div>
+              )}
 
               <div className="w-full p-4 rounded-xl border border-[var(--v3-chiziq)] bg-[var(--v3-fon-2)]/70 flex items-center justify-center gap-2.5 text-xs text-[var(--v3-xira)]">
                 <Ikon nom="qulf" olcham={16} className="text-[var(--v3-urgu)] shrink-0" />

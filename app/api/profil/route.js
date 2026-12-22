@@ -8,7 +8,7 @@ import { profilKiritishXatolari } from '@/lib/profil-tahrir'
 import { QUIZ_NATIJA_TARTIBI, quizNatijaniBoyit } from '@/lib/quiz-natija-boshqaruv'
 import { tozala as maxfiylikTozala } from '@/lib/maxfiylik'
 import { qurAqlliProfilXulosa } from '@/lib/profil-aqlli'
-import { toshkentUtcKun } from '@/lib/faoliyat'
+import { toshkentKunOraligi } from '@/lib/faoliyat'
 import { MILLIY_SERTIFIKAT_VARIANTLARI } from '@/lib/milliy-sertifikat-data'
 import { profilLogYoz } from '@/lib/profil-log'
 import { ozgarganMaydonlarXulosasi } from '@/lib/profil-log-yordamchi'
@@ -43,6 +43,7 @@ const USER_FIELDS = {
   coins: true,
   gems: true,
   emailVerified: true,
+  parolOrnatilgan: true,
   // Yulduz akkaunt darajasini belgilaydi, lekin kabinetda ko'rinmasdi —
   // foydalanuvchi nechta yulduzi borligini faqat reyting sahifasidan
   // bilardi
@@ -157,7 +158,7 @@ export async function GET() {
 
     const { quizResults = [], _count, ...userFields } = user
 
-    const bugunBoshi = toshkentUtcKun(new Date())
+    const bugunBoshi = toshkentKunOraligi(new Date()).boshi
     const ikkiHaftaOldin = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000)
 
     const [msUrinishlar, telegramUlanish, oqilmaganSanoq] = await Promise.all([
@@ -266,7 +267,7 @@ export async function GET() {
       topshiriqSanoq,
       oqilmaganSanoq,
       telegramUlangan: Boolean(telegramUlanish),
-      parolBor: true,
+      parolBor: userFields.parolOrnatilgan !== false,
       maxfiylik,
       xavfsizlikOgohlantirishSoni,
     })
@@ -282,6 +283,7 @@ export async function GET() {
 
     return NextResponse.json({
       user: userFields,
+      parolBor: userFields.parolOrnatilgan !== false,
       quizResults: Array.isArray(quizResults) ? quizResults.map(quizNatijaniBoyit) : [],
       counts: _count
         ? {

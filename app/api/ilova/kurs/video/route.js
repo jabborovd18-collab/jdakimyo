@@ -5,6 +5,7 @@ import { NextResponse } from 'next/server'
 import { ilovaSessiyaOl } from '@/lib/ilova-sessiya'
 import { prisma } from '@/lib/prisma'
 import { ILOVA_ROBOTS_SARLAVHA } from '@/lib/ilova-kurs'
+import { BEPUL_YOPILGAN_XABARLAR, ilovaFaqatBepulBosqichmi } from '@/lib/ilova-bepul'
 import { kursAzolikHolati, kursZanjiriniYukle } from '@/lib/ilova-kurs-reyting'
 import {
   DEFAULT_DRIVE_DAVOMIYLIK_SONIYA,
@@ -107,6 +108,9 @@ export async function GET(request) {
     if (!session?.user?.id) {
       return NextResponse.json({ error: 'Avval tizimga kiring' }, { status: 401, headers: ILOVA_ROBOTS_SARLAVHA })
     }
+    if (ilovaFaqatBepulBosqichmi()) {
+      return NextResponse.json({ error: BEPUL_YOPILGAN_XABARLAR.video }, { status: 403, headers: ILOVA_ROBOTS_SARLAVHA })
+    }
 
     const dbUser = await prisma.user.findUnique({
       where: { id: session.user.id },
@@ -136,17 +140,26 @@ export async function GET(request) {
 
       // Ko'rish sessiyasini ochamiz/yangilaymiz (wall-clock boshlanish vaqti)
       const hozir = new Date()
-      const korish = await prisma.kursVideoKorish.upsert({
-        where: { videoId_userId: { videoId: video.id, userId: dbUser.id } },
-        update: { oxirgiHeartbeatAt: hozir },
-        create: {
-          videoId: video.id,
-          userId: dbUser.id,
-          jamiSoniya: video.davomiylikSoniya || 0,
-          boshlanganAt: hozir,
-          oxirgiHeartbeatAt: hozir,
-        },
-      })
+      let korish
+      try {
+        korish = await prisma.kursVideoKorish.upsert({
+          where: { videoId_userId: { videoId: video.id, userId: dbUser.id } },
+          update: { oxirgiHeartbeatAt: hozir },
+          create: {
+            videoId: video.id,
+            userId: dbUser.id,
+            jamiSoniya: video.davomiylikSoniya || 0,
+            boshlanganAt: hozir,
+            oxirgiHeartbeatAt: hozir,
+          },
+        })
+      } catch (err) {
+        if (err?.code !== 'P2002') throw err
+        korish = await prisma.kursVideoKorish.update({
+          where: { videoId_userId: { videoId: video.id, userId: dbUser.id } },
+          data: { oxirgiHeartbeatAt: hozir },
+        })
+      }
 
       if (video.manbaTuri === 'r2') {
         const r2 = r2KonfigOl()
@@ -253,6 +266,9 @@ export async function POST(request) {
     const session = await ilovaSessiyaOl(request)
     if (!session?.user?.id) {
       return NextResponse.json({ error: 'Avval tizimga kiring' }, { status: 401, headers: ILOVA_ROBOTS_SARLAVHA })
+    }
+    if (ilovaFaqatBepulBosqichmi()) {
+      return NextResponse.json({ error: BEPUL_YOPILGAN_XABARLAR.video }, { status: 403, headers: ILOVA_ROBOTS_SARLAVHA })
     }
 
     const dbUser = await prisma.user.findUnique({

@@ -39,6 +39,8 @@ import {
 } from '../lib/ilova-daraxt.js'
 import {
   KREATIV_SHABLONLAR,
+  xabargaRuxsat,
+  xabarManzili,
   kreativEslatmaYoqilganmi,
   kreativShablonTanla,
   kunlikKreativSababAniqlash,
@@ -965,6 +967,17 @@ describe('JDA Kimyo Ilova (/ilova/kurs) — yadro testlar', () => {
     assert.notEqual(s1.kod, 'choy_kutish')
     const tola = matnniToldir(s1.matn, { ism: 'Ali', days: 2, streak: 7, mavzu: 'Alkanlar' })
     assert.ok(tola.includes('Ali'))
+    for (const kun of [true, false]) for (const sinov of [true, false]) {
+      const user = { notificationSettings: { ilovaKreativEslatma: kun, ilovaTestEslatma: sinov } }
+      const olindi = ['kunlik', 'test_elon', 'top5_xavf', 'qizil_mavzu'].filter(s => xabargaRuxsat(user, s))
+      assert.equal(olindi.includes('kunlik'), kun)
+      assert.equal(olindi.includes('test_elon'), sinov)
+      assert.equal(olindi.includes('top5_xavf'), sinov)
+      assert.equal(olindi.includes('qizil_mavzu'), sinov)
+    }
+    assert.equal(xabarManzili('test_elon').havola, '/ilova/testlar')
+    assert.equal(xabarManzili('top5_xavf').havola, '/ilova/reyting')
+    assert.equal(xabarManzili('duel_chaqiruv').havola, '/ilova/duel')
     assert.equal(kreativEslatmaYoqilganmi({}), true)
     assert.equal(kreativEslatmaYoqilganmi({ notificationSettings: { ilovaKreativEslatma: false } }), false)
 

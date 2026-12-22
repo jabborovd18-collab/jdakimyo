@@ -2083,7 +2083,7 @@ function Chat() {
                     <div className="py-6 text-center text-xs text-[var(--v3-xira)]">
                       Profil ma{"'"}lumotlari yuklanmoqda...
                     </div>
-                  ) : profilData?.isPrivate ? (
+                  ) : profilData?.isPrivate || profilData?.error === 'PROFILE_PRIVATE' ? (
                     <div className="p-3.5 rounded-xl border border-[var(--v3-chiziq)] bg-[var(--v3-yuza)] flex items-center gap-2.5 text-xs text-[var(--v3-xira)]">
                       <Ikon nom="qulf" olcham={16} className="text-[var(--v3-urgu)] shrink-0" />
                       <span>Bu foydalanuvchi profilini maxfiy qilib belgilagan.</span>

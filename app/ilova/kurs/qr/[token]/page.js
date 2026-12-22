@@ -1,16 +1,19 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { useParams, useRouter } from 'next/navigation'
+import { useParams, usePathname, useRouter } from 'next/navigation'
 import { useSession } from 'next-auth/react'
 import toast from 'react-hot-toast'
 import Ikon from '@/components/Ikon'
 import { ilovaFetch } from '@/lib/ilova-fetch'
+import { ilovaAsosiyManzil } from '@/lib/ilova-marshrut'
 import IlovaAuthEkrani from '../../IlovaAuthEkrani'
 
 export default function IlovaQrTasdiqSahifa() {
   const params = useParams()
+  const pathname = usePathname()
   const router = useRouter()
+  const qaytishManzil = ilovaAsosiyManzil(pathname)
   const { data: session, status, update } = useSession()
 
   const token = Array.isArray(params?.token) ? params.token[0] : params?.token || ''
@@ -74,7 +77,7 @@ export default function IlovaQrTasdiqSahifa() {
         return
       }
       setQrHolat('tasdiqlangan')
-      toast.success('Kompyuter ochildi ✓')
+      toast.success('Kirish tasdiqlandi ✓')
     } catch {
       toast.error('Tarmoq xatosi')
     } finally {
@@ -99,12 +102,12 @@ export default function IlovaQrTasdiqSahifa() {
             <div>
               <h1 className="text-lg font-extrabold text-white">Kompyuter ochildi</h1>
               <p className="text-xs text-emerald-300 mt-1">
-                Kompyuter ekraniga qarang — darslaringiz bir necha soniyada ochiladi.
+                Kompyuterga qayting. Hisobingiz o‘sha oynada ochiladi.
               </p>
             </div>
             <button
               type="button"
-              onClick={() => router.push('/ilova/kurs')}
+              onClick={() => router.push(qaytishManzil)}
               className="jda-bosish w-full rounded-xl bg-[var(--ilova-accent)] py-3 text-sm font-bold text-slate-950"
             >
               Ilovaga qaytish
@@ -129,7 +132,7 @@ export default function IlovaQrTasdiqSahifa() {
               </button>
               <button
                 type="button"
-                onClick={() => router.push('/ilova/kurs')}
+                onClick={() => router.push(qaytishManzil)}
                 className="jda-bosish min-h-[44px] w-full rounded-xl border border-[var(--ilova-border)] bg-white/10 py-3 text-sm font-bold text-white"
               >
                 Ilovani ochish
@@ -165,7 +168,7 @@ export default function IlovaQrTasdiqSahifa() {
             </button>
             <button
               type="button"
-              onClick={() => router.push('/ilova/kurs')}
+              onClick={() => router.push(qaytishManzil)}
               className="min-h-[44px] w-full rounded-xl border border-[var(--ilova-border)] bg-white/5 py-2.5 text-xs font-bold text-slate-300"
             >
               Bekor qilish
@@ -176,7 +179,7 @@ export default function IlovaQrTasdiqSahifa() {
             <div className="text-center space-y-1">
               <h1 className="text-base font-extrabold text-white">Avval telefonda kiring</h1>
               <p className="text-xs text-slate-300">
-                Hisobingizga kirishingiz bilan kompyuterga 1 bosishda ruxsat berishingiz mumkin. Agar ilovaga allaqachon kirgan bo‘lsangiz, ilovadagi <strong className="text-cyan-300">Profil → Kompyuterda ochish</strong> ga 6 xonali kodni kiriting.
+                Avval hisobingizga kiring. Agar telefondagi JDA Kimyo ilovasiga kirgan bo‘lsangiz, yuqoridagi skanerni ochib, kompyuterdagi 6 xonali kodni kiriting.
               </p>
             </div>
             <IlovaAuthEkrani

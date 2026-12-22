@@ -6,6 +6,7 @@ import { prisma } from '@/lib/prisma'
 import { ASSIGNABLE_ROLES, roleInfo, tasdiqlashHuquqiBormi } from '@/lib/roles'
 import { xabarYubor } from '@/lib/bildirishnoma'
 import { adminUsersSortQuery } from '@/lib/admin-yordamchi'
+import { toshkentKunOraligi } from '@/lib/faoliyat'
 
 /**
  * Vaqtinchalik parol yaratadi.
@@ -136,8 +137,7 @@ export async function GET(request) {
       _sum: { totalPoints: true }
     })
 
-    const todayStart = new Date()
-    todayStart.setHours(0, 0, 0, 0)
+    const { boshi: todayStart } = toshkentKunOraligi()
 
     const todayRegistrations = await prisma.user.count({
       where: { createdAt: { gte: todayStart } }
@@ -531,6 +531,12 @@ export async function DELETE(request) {
     })
 
   } catch (error) {
+    if (error?.code === 'P2003') {
+      return NextResponse.json(
+        { error: 'Bu hisobga bog‘langan yozuvlar bor — o‘chirish o‘rniga bloklang' },
+        { status: 409 }
+      )
+    }
     console.error('[Admin Users DELETE Error]:', error)
     return NextResponse.json(
       { error: 'Xatolik: ' + error.message },

@@ -12,7 +12,7 @@ export function IlovaAuthQrTab({ hideQr, qrYuklanmoqda, qrRasmUrl, qrQolganSoniy
           <span>QR kod orqali kirish</span>
         </div>
         <p className="text-xs text-slate-300 leading-relaxed">
-          Telefon kamerasi bilan skanerlang yoki telefondagi <strong className="text-cyan-200">Profil → Kompyuterda ochish</strong> ga kodni kiriting.
+          Telefonda JDA Kimyo ilovasini oching. Yuqoridagi <Ikon nom="skaner" olcham={16} className="inline-block align-middle" /> skanerni bosing. QR kodni skanerlang yoki uning ostidagi 6 xonali kodni kiriting.
         </p>
       </div>
 
@@ -82,8 +82,8 @@ export function IlovaAuthTelegramTab({ tgUrl, tgQrUrl, yuklanmoqda, tgBoshla, on
               <img src={tgQrUrl} alt="Telegram QR" className="h-32 w-32 block" />
             </div>
           )}
-          <p className="text-xs text-sky-300 font-semibold animate-pulse">
-            Telegram botda &quot;Start / Boshlash&quot; tugmasini bosing — ilova o‘zi kiradi...
+          <p className="text-xs text-sky-300 font-semibold leading-relaxed">
+            Botda «Boshlash»ni, so‘ngra «✅ Kirishga ruxsat berish» tugmasini bosing va aynan shu oynaga qayting.
           </p>
           <a
             href={tgUrl}

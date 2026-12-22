@@ -1,10 +1,12 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import Ikon from '@/components/Ikon'
 import Image from 'next/image'
 import uslub from './IlovaSplash.module.css'
 
 export default function IlovaKirishAnimatsiya({ onTugadi, ovozBilan = false }) {
+  const [jim, setJim] = useState(false)
   const [chiqish, setChiqish] = useState(false)
   const tugma = useRef(null)
   const video = useRef(null)
@@ -35,9 +37,11 @@ export default function IlovaKirishAnimatsiya({ onTugadi, ovozBilan = false }) {
     const pleyer = video.current
     if (!pleyer) return
     let faol = true
+    pleyer.muted = false
     pleyer.play().catch(async () => {
       if (!faol) return
       pleyer.muted = true
+      setJim(true)
       try {
         await pleyer.play()
       } catch {
@@ -57,6 +61,7 @@ export default function IlovaKirishAnimatsiya({ onTugadi, ovozBilan = false }) {
   }, [chiqish, onTugadi])
 
   return (
+    <>
     <button
       type="button"
       ref={tugma}
@@ -73,9 +78,9 @@ export default function IlovaKirishAnimatsiya({ onTugadi, ovozBilan = false }) {
         <video
           ref={video}
           aria-hidden="true"
-          src="/ilova/kurs/jda-italia.mp4"
+          src="/ilova/kurs/jda-italia.mp4?v=2"
           className={uslub.video}
-          muted={!ovozBilan}
+          onVolumeChange={(e) => setJim(e.currentTarget.muted)}
           playsInline
           disablePictureInPicture
           onPlaying={() => setRejim('video')}
@@ -87,7 +92,7 @@ export default function IlovaKirishAnimatsiya({ onTugadi, ovozBilan = false }) {
           <span className={uslub.yadro} aria-hidden="true">
             <span className={uslub.shar}>
               <Image
-                src="/ilova/kurs/rasmlar/jda-atom.webp"
+                src="/ilova/kurs/icon-maskable-512.png?v=jda-original"
                 width={168}
                 height={168}
                 alt=""
@@ -98,10 +103,29 @@ export default function IlovaKirishAnimatsiya({ onTugadi, ovozBilan = false }) {
               />
             </span>
           </span>
-          <span className={uslub.nomi}><strong>JDA KIMYO</strong> bilan</span>
-          <span className={uslub.shior}>bir qadam oldinda bo‘ling</span>
+          <span className={uslub.nomi}><strong>JDA KIMYO</strong></span>
+          <span className={uslub.shior}>bilan bir qadam oldinda bo‘ling</span>
         </span>
       )}
     </button>
+    {rejim === 'video' && !chiqish && (
+      <button
+        type="button"
+        className="jda-oq-qolsin fixed right-4 z-[111] min-h-[44px] min-w-[44px] flex items-center justify-center gap-2 rounded-full border border-white/30 bg-[#04151e]/85 px-3 text-xs font-bold text-white backdrop-blur-md"
+        style={{ top: 'calc(env(safe-area-inset-top) + 16px)' }}
+        aria-label={jim ? 'Ovozni yoqish' : 'Ovozni o‘chirish'}
+        onClick={() => {
+          const el = video.current
+          if (!el) return
+          el.muted = !el.muted
+          setJim(el.muted)
+          if (!el.muted) el.play().catch(() => { el.muted = true })
+        }}
+      >
+        <Ikon nom={jim ? 'ovozsiz' : 'ovoz'} olcham={18} />
+        {jim && 'Ovozni yoqish'}
+      </button>
+    )}
+    </>
   )
 }

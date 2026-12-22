@@ -4,6 +4,7 @@ import { getServerSession } from 'next-auth'
 import { authOptions } from '../../auth/[...nextauth]/route'
 import { completeMission } from '@/lib/missions'
 import { trackActivity } from '@/lib/streak'
+import { tezlikOshdimiDb } from '@/lib/tezlik-cheklov'
 
 export async function POST(request) {
   try {
@@ -12,24 +13,34 @@ export async function POST(request) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
-    const { videoId, videoTitle, watchTime, totalDuration } = await request.json()
+    const cheklov = await tezlikOshdimiDb(`video_track:${session.user.id}`, [
+      { soni: 12, oynaMs: 60 * 1000, xabar: 'Video qayd so‘rovlari juda tez yuborildi' },
+    ]).catch(() => null)
+    if (cheklov) {
+      return NextResponse.json({ error: cheklov }, { status: 429 })
+    }
+
+    const { videoId, watchTime } = await request.json().catch(() => ({}))
 
     // Validatsiya
-    if (!videoId) {
+    if (!videoId || typeof videoId !== 'string') {
       return NextResponse.json(
         { error: 'Video ID kerak' },
         { status: 400 }
       )
     }
 
-    // Video ko'rilgan deb hisoblash uchun minimal vaqt (masalan, 30 soniya)
-    const MIN_WATCH_TIME = 30 // soniya
-    
-    if (watchTime && watchTime < MIN_WATCH_TIME) {
-      return NextResponse.json({
-        success: false,
-        message: `Video kamida ${MIN_WATCH_TIME} soniya ko'rilishi kerak`
-      })
+    // Video ko'rilgan deb hisoblash uchun minimal vaqt (30 soniya, qat'iy raqam tekshiruvi)
+    const MIN_WATCH_TIME = 30
+    const watchTimeNum = typeof watchTime === 'number' ? watchTime : Number(watchTime)
+    if (!Number.isFinite(watchTimeNum) || watchTimeNum < MIN_WATCH_TIME) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: `Video kamida ${MIN_WATCH_TIME} soniya ko'rilishi kerak`,
+        },
+        { status: 400 }
+      )
     }
 
     // Faoliyat grafigi uchun qayd (missiyadan alohida — video missiyasi

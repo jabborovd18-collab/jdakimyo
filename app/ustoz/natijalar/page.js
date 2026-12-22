@@ -7,6 +7,7 @@ import toast from 'react-hot-toast'
 import Link from 'next/link'
 import Ikon from '@/components/Ikon'
 import TasdiqBelgisi from '@/components/TasdiqBelgisi'
+import { xavfsizHref } from '@/lib/xavfsiz-havola'
 
 export default function NatijalarPage() {
   const { data: session, status } = useSession()
@@ -677,8 +678,9 @@ export default function NatijalarPage() {
                   </div>
                   <div className="space-y-1.5">
                     {gradingSubmission.fileUrls.map((f, idx) => {
-                      const url = typeof f === 'string' ? f : f.url
+                      const url = xavfsizHref(typeof f === 'string' ? f : f.url)
                       const name = typeof f === 'string' ? `Fayl #${idx + 1}` : (f.name || `Fayl #${idx + 1}`)
+                      if (!url) return null
                       return (
                         <a
                           key={idx}

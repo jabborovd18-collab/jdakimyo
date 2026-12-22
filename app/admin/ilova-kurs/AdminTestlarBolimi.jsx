@@ -1,5 +1,6 @@
 'use client'
 
+import { useState } from 'react'
 import { AdminBadge, AdminEmpty, AdminModal, AdminPanel } from '@/components/admin/AdminUI'
 import Ikon from '@/components/Ikon'
 import { sanaVaqt } from '@/lib/sana'
@@ -18,9 +19,17 @@ export default function AdminTestlarBolimi({
   testAnalitikaOch,
   onOchirTasdiq,
 }) {
-  const filtrTestlar = testKursFiltr ? testlar.filter((t) => t.kursId === testKursFiltr) : testlar
+  const [turFiltr, setTurFiltr] = useState('')
+  const filtrTestlar = testlar.filter((t) => {
+    if (testKursFiltr && t.kursId !== testKursFiltr) return false
+    const tTur = t.testTuri || 'kurs'
+    if (turFiltr === 'bepul') return tTur === 'sinf' || tTur === 'abituriyent'
+    if (turFiltr && tTur !== turFiltr) return false
+    return true
+  })
   const yashirinSoni = filtrTestlar.filter((t) => t.holat === 'qoralama').length
   const ochiqSoni = filtrTestlar.filter((t) => t.holat === 'faol').length
+  const bepulSoni = filtrTestlar.filter((t) => (t.testTuri === 'sinf' || t.testTuri === 'abituriyent') && t.holat === 'faol').length
 
   return (
     <>
@@ -29,16 +38,29 @@ export default function AdminTestlarBolimi({
           <div>
             <h2 className="text-base font-bold text-[var(--v3-matn)]">Mavzu Testlari</h2>
             <p className="text-xs text-[var(--v3-xira)]">
-              Yechilganda +20 XP va 24 soat o‘tgach TOP-5 gacha +100 XP beriladi.{' '}
+              Yechilganda +20 XP beriladi. Bepul bosqichda faqat «Sinf» va «Abituriyent» toifasidagi faol testlar ilovada ko‘rinadi.{' '}
               {filtrTestlar.length > 0 && (
                 <span>
-                  (<strong className="text-emerald-300">{ochiqSoni} ta ko‘rinmoqda</strong> ·{' '}
+                  (<strong className="text-emerald-300">{ochiqSoni} ta faol</strong> ·{' '}
+                  <strong className="text-cyan-300">{bepulSoni} ta bepul ochiq</strong> ·{' '}
                   <strong className="text-amber-300">{yashirinSoni} ta yashirin</strong>)
                 </span>
               )}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={turFiltr}
+              onChange={(e) => setTurFiltr(e.target.value)}
+              aria-label="Testlarni toifa bo‘yicha filtrlash"
+              className="v3-kirish text-xs py-1.5 px-2.5"
+            >
+              <option value="">Barcha toifalar</option>
+              <option value="bepul">Barcha bepul testlar</option>
+              <option value="sinf">Sinf testlari (Bepul)</option>
+              <option value="abituriyent">Abituriyent testlari (Bepul)</option>
+              <option value="kurs">Kurs testlari (Yopiq)</option>
+            </select>
             {kurslar.length > 0 && (
               <select
                 value={testKursFiltr}
@@ -59,39 +81,39 @@ export default function AdminTestlarBolimi({
                 onClick={() =>
                   onOchirTasdiq({
                     sarlavhaTitle: 'Ommaviy ko‘rsatish',
-                    sarlavha: `Tanlangan ${filtrTestlar.length} ta testni o‘quvchilarga ochasizmi?`,
+                    sarlavha: `${yashirinSoni} ta qoralamani ochasizmi? Yopilgan testlar o‘zgarishsiz qoladi.`,
                     tugma: 'Ha, ko‘rsatish',
                     bajarish: () =>
                       postAmal(
-                        { turi: 'testlar_ommaviy_holat', kursId: testKursFiltr || null, holat: 'faol' },
+                        { turi: 'testlar_ommaviy_holat', kursId: testKursFiltr || null, holat: 'faol', ids: filtrTestlar.filter(t => t.holat === 'qoralama').map(t => t.id) },
                         'Barcha tanlangan testlar foydalanuvchilarga ko‘rsatildi',
                       ),
                   })
                 }
                 className="v3-tugma text-xs py-2 px-3 bg-emerald-600/20 border-emerald-500/40 text-emerald-200 hover:bg-emerald-600/30 disabled:opacity-40"
               >
-                Barchasini ko‘rsatish ({filtrTestlar.length})
+                Qoralamalarni ochish ({yashirinSoni})
               </button>
             )}
-            {filtrTestlar.length > 0 && yashirinSoni < filtrTestlar.length && (
+            {filtrTestlar.length > 0 && ochiqSoni > 0 && (
               <button
                 type="button"
                 disabled={yuborilmoqda}
                 onClick={() =>
                   onOchirTasdiq({
                     sarlavhaTitle: 'Ommaviy yashirish',
-                    sarlavha: `Tanlangan ${filtrTestlar.length} ta testni qoralama holatiga o‘tkazib yashirasizmi?`,
+                    sarlavha: `${ochiqSoni} ta faol testni qoralama holatiga o‘tkazasizmi? Yopilgan testlar o‘zgarishsiz qoladi.`,
                     tugma: 'Ha, yashirish',
                     bajarish: () =>
                       postAmal(
-                        { turi: 'testlar_ommaviy_holat', kursId: testKursFiltr || null, holat: 'qoralama' },
+                        { turi: 'testlar_ommaviy_holat', kursId: testKursFiltr || null, holat: 'qoralama', ids: filtrTestlar.filter(t => t.holat === 'faol').map(t => t.id) },
                         'Tanlangan testlar foydalanuvchilardan yashirildi',
                       ),
                   })
                 }
                 className="v3-tugma text-xs py-2 px-3 border-amber-500/35 text-amber-200 hover:bg-amber-500/15 disabled:opacity-40"
               >
-                Barchasini yashirish
+                Faol testlarni yashirish ({ochiqSoni})
               </button>
             )}
             <button
@@ -137,12 +159,19 @@ export default function AdminTestlarBolimi({
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-bold text-sm text-[var(--v3-matn)]">{t.nomi}</span>
                       <AdminBadge tone={tone}>{holatYorligi}</AdminBadge>
+                      {t.testTuri === 'sinf' ? (
+                        <AdminBadge tone="primary">Bepul · {t.sinf ? `${t.sinf}-sinf` : 'Sinf'}</AdminBadge>
+                      ) : t.testTuri === 'abituriyent' ? (
+                        <AdminBadge tone="primary">Bepul · Abituriyent</AdminBadge>
+                      ) : (
+                        <AdminBadge tone="neutral">Kurs testi</AdminBadge>
+                      )}
                       <AdminBadge tone="neutral">{t.kurs?.nomi}</AdminBadge>
                       {t.majburiyVideo && <AdminBadge tone="info">Video shart: {t.majburiyVideo.nomi}</AdminBadge>}
                     </div>
                     <div className="text-xs text-[var(--v3-xira)]">
                       Mavzu: <strong className="text-[var(--v3-matn)]">{t.mavzuNomi}</strong> ·{' '}
-                      {t.savollarSoni} savol · {t.vaqtDaqiqa} daq ·{' '}
+                      {t.savolBankDanSoni > 0 ? 'Bankdan ' + t.savolBankDanSoni : t.savollarSoni} savol · {t.vaqtDaqiqa} daq ·{' '}
                       {t._count?.urinishlar || 0} ta 1-urinish · {t._count?.topMukofotlar || 0} ta TOP-5 mukofot
                     </div>
                     {(t.boshlanishVaqti || t.tugashVaqti) && (

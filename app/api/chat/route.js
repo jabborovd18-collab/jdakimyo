@@ -8,6 +8,7 @@ import { authOptions } from '../auth/[...nextauth]/route'
 import { prisma } from '@/lib/prisma'
 import { ChatXatosi, ODAM, sherik, suhbatniOl } from '@/lib/chat'
 import { suhbatTartibla } from '@/lib/chat-interfeys'
+import { doskaBloklaJavob } from '@/lib/doska-himoya'
 
 export async function GET() {
   try {
@@ -15,6 +16,8 @@ export async function GET() {
     if (!session?.user) {
       return NextResponse.json({ error: 'Tizimga kirmagansiz' }, { status: 401 })
     }
+    const doskaXato = doskaBloklaJavob(session, 'Elektron doskada shaxsiy chat yopiq')
+    if (doskaXato) return doskaXato
 
     const menId = session.user.id
 
@@ -93,6 +96,8 @@ export async function POST(request) {
     if (!session?.user) {
       return NextResponse.json({ error: 'Tizimga kirmagansiz' }, { status: 401 })
     }
+    const doskaXato = doskaBloklaJavob(session, 'Elektron doskada shaxsiy chat yopiq')
+    if (doskaXato) return doskaXato
 
     const { userId } = await request.json()
     if (!userId) return NextResponse.json({ error: 'userId majburiy' }, { status: 400 })

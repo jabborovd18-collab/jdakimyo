@@ -16,6 +16,11 @@ export default function Bosqich2AdminBolimi({ turi = 'tolovlar', kurslar = [], o
   const [tolovlar, setTolovlar] = useState([])
   const [qollanmalar, setQollanmalar] = useState([])
   const [savollar, setSavollar] = useState([])
+  const [sbJami, setSbJami] = useState(0)
+  const [sbSahifa, setSbSahifa] = useState(1)
+  const [sbSahifalar, setSbSahifalar] = useState(1)
+  const [sbFiltrKursId, setSbFiltrKursId] = useState('')
+  const [sbYuklanmoqda, setSbYuklanmoqda] = useState(false)
 
   // Yangi PDF qo'llanma formasi
   const [qKursId, setQKursId] = useState(kurslar[0]?.id || '')
@@ -40,6 +45,26 @@ export default function Bosqich2AdminBolimi({ turi = 'tolovlar', kurslar = [], o
     if (!sbKursId && kurslar[0]?.id) setSbKursId(kurslar[0].id)
   }, [kurslar, qKursId, sbKursId])
 
+  const savolBankYukla = useCallback(async ({ kursId = sbFiltrKursId, q = sbQidir, page = sbSahifa } = {}) => {
+    setSbYuklanmoqda(true)
+    try {
+      const sp = new URLSearchParams({ limit: '60', page: String(page) })
+      if (kursId) sp.set('kursId', kursId)
+      if (q.trim()) sp.set('q', q.trim())
+      const sbRes = await fetch(`/api/admin/ilova-kurs/savol-bank?${sp.toString()}`, { cache: 'no-store' })
+      const sbData = await sbRes.json().catch(() => ({}))
+      if (sbRes.ok) {
+        setSavollar(sbData.savollar || [])
+        setSbJami(Number(sbData.jami ?? sbData.savollar?.length ?? 0))
+        setSbSahifalar(Math.max(1, Number(sbData.sahifalar) || 1))
+      }
+    } catch {
+      toast.error('Savollar bankini yuklab bo‘lmadi')
+    } finally {
+      setSbYuklanmoqda(false)
+    }
+  }, [sbFiltrKursId, sbQidir, sbSahifa])
+
   const yukla = useCallback(async () => {
     setYuklanmoqda(true)
     try {
@@ -48,25 +73,33 @@ export default function Bosqich2AdminBolimi({ turi = 'tolovlar', kurslar = [], o
         const data = await res.json().catch(() => ({}))
         if (res.ok) setTolovlar(data.tolovlar || [])
       } else {
-        const [qRes, sbRes] = await Promise.all([
+        const [qRes] = await Promise.all([
           fetch('/api/admin/ilova-kurs/qollanma', { cache: 'no-store' }),
-          fetch('/api/admin/ilova-kurs/savol-bank', { cache: 'no-store' }),
+          savolBankYukla({ kursId: sbFiltrKursId, q: sbQidir, page: sbSahifa }),
         ])
         const qData = await qRes.json().catch(() => ({}))
-        const sbData = await sbRes.json().catch(() => ({}))
         if (qRes.ok) setQollanmalar(qData.qollanmalar || [])
-        if (sbRes.ok) setSavollar(sbData.savollar || [])
       }
     } catch {
       toast.error('Ma’lumotlarni yuklab bo‘lmadi')
     } finally {
       setYuklanmoqda(false)
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [turi])
 
   useEffect(() => {
     yukla()
   }, [yukla])
+
+  useEffect(() => {
+    if (turi === 'tolovlar' || yuklanmoqda) return undefined
+    const t = setTimeout(() => {
+      savolBankYukla({ kursId: sbFiltrKursId, q: sbQidir, page: sbSahifa })
+    }, 220)
+    return () => clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sbFiltrKursId, sbQidir, sbSahifa])
 
   const tolovQaror = async (tolovId, qaror, izoh = '') => {
     setAmalJarayon(true)
@@ -266,7 +299,7 @@ export default function Bosqich2AdminBolimi({ turi = 'tolovlar', kurslar = [], o
 
       {/* Dars Savollar Banki */}
       <AdminPanel>
-        <h2 className="text-base font-bold text-[var(--v3-matn)] mb-1">Dars Savollar Banki ({savollar.length} ta)</h2>
+        <h2 className="text-base font-bold text-[var(--v3-matn)] mb-1">Dars Savollar Banki ({sbJami} ta)</h2>
         <p className="text-xs text-[var(--v3-xira)] mb-3">
           Har urinishda tasodifiy savollar to‘plami tushishi uchun darsga 30–50 talik JSON savol banki import qiling.
         </p>
@@ -318,22 +351,35 @@ export default function Bosqich2AdminBolimi({ turi = 'tolovlar', kurslar = [], o
         </form>
 
         <div className="space-y-2 border-t border-[var(--v3-chiziq)] pt-3">
-          <input
-            type="text"
-            value={sbQidir}
-            onChange={(e) => setSbQidir(e.target.value)}
-            placeholder="Savol bankidan qidirish..."
-            className="v3-kirish w-full text-xs"
-          />
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <select
+              value={sbFiltrKursId}
+              onChange={(e) => {
+                setSbFiltrKursId(e.target.value)
+                setSbSahifa(1)
+              }}
+              aria-label="Kurs bo‘yicha filtrlash"
+              className="v3-kirish w-full text-xs"
+            >
+              <option value="">Barcha kurslar</option>
+              {kurslar.map((k) => (
+                <option key={k.id} value={k.id}>{k.nomi}</option>
+              ))}
+            </select>
+            <input
+              type="text"
+              value={sbQidir}
+              onChange={(e) => {
+                setSbQidir(e.target.value)
+                setSbSahifa(1)
+              }}
+              placeholder="Savol bankidan qidirish (matn yoki dars №)..."
+              className="v3-kirish w-full text-xs sm:col-span-2"
+            />
+          </div>
+          {sbYuklanmoqda && <div className="text-xs text-[var(--v3-xira)]">Yuklanmoqda…</div>}
           <div className="max-h-72 overflow-y-auto space-y-2">
-            {savollar
-              .filter((s) => {
-                const q = sbQidir.trim().toLowerCase()
-                if (!q) return true
-                return String(s.matn || '').toLowerCase().includes(q) || String(s.darsRaqam || '') === q
-              })
-              .slice(0, 60)
-              .map((s) => {
+            {savollar.map((s) => {
                 const varMatnlar = Array.isArray(s.variantlar)
                   ? [0, 1, 2, 3].map((idx) => {
                       const v = s.variantlar[idx]
@@ -381,6 +427,27 @@ export default function Bosqich2AdminBolimi({ turi = 'tolovlar', kurslar = [], o
                 )
               })}
           </div>
+          {sbSahifalar > 1 && (
+            <div className="flex items-center justify-between pt-1 text-xs text-[var(--v3-xira)]">
+              <button
+                type="button"
+                disabled={sbSahifa <= 1 || sbYuklanmoqda}
+                onClick={() => setSbSahifa((p) => Math.max(1, p - 1))}
+                className="v3-tugma text-xs py-1 px-3 disabled:opacity-40"
+              >
+                ← Oldingi
+              </button>
+              <span>{sbSahifa} / {sbSahifalar} sahifa ({sbJami} ta)</span>
+              <button
+                type="button"
+                disabled={sbSahifa >= sbSahifalar || sbYuklanmoqda}
+                onClick={() => setSbSahifa((p) => Math.min(sbSahifalar, p + 1))}
+                className="v3-tugma text-xs py-1 px-3 disabled:opacity-40"
+              >
+                Keyingi →
+              </button>
+            </div>
+          )}
         </div>
       </AdminPanel>
 

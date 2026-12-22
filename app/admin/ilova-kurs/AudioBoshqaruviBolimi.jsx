@@ -29,6 +29,8 @@ export default function AudioBoshqaruviBolimi({ kurslar = [], onYangila = null }
   const [audioFayl, setAudioFayl] = useState(null)
   const [audioUrl, setAudioUrl] = useState('')
   const [davomiylikSoniya, setDavomiylikSoniya] = useState('')
+  const [bepul, setBepul] = useState(false)
+  const [bepulFiltr, setBepulFiltr] = useState('')
   const [saqlanmoqda, setSaqlanmoqda] = useState(false)
   const [audioKursFiltr, setAudioKursFiltr] = useState('')
   const [tahrirAudio, setTahrirAudio] = useState(null)
@@ -93,6 +95,7 @@ export default function AudioBoshqaruviBolimi({ kurslar = [], onYangila = null }
         fd.append('nomi', nomi.trim())
         fd.append('tavsif', tavsif.trim())
         if (davomiylikSoniya) fd.append('davomiylikSoniya', davomiylikSoniya)
+        fd.append('bepul', bepul ? 'true' : 'false')
         fd.append('file', audioFayl)
 
         const res = await fetch('/api/admin/ilova-kurs/audio', { method: 'POST', body: fd })
@@ -135,6 +138,7 @@ export default function AudioBoshqaruviBolimi({ kurslar = [], onYangila = null }
             r2Kalit: prepData.r2Kalit,
             davomiylikSoniya,
             hajmBayt: audioFayl.size,
+            bepul,
           }),
         })
         const saveData = await saveRes.json().catch(() => ({}))
@@ -153,6 +157,7 @@ export default function AudioBoshqaruviBolimi({ kurslar = [], onYangila = null }
             manbaTuri: 'url',
             audioUrl: audioUrl.trim(),
             davomiylikSoniya,
+            bepul,
           }),
         })
         const data = await res.json().catch(() => ({}))
@@ -165,6 +170,7 @@ export default function AudioBoshqaruviBolimi({ kurslar = [], onYangila = null }
       setAudioFayl(null)
       setAudioUrl('')
       setDavomiylikSoniya('')
+      setBepul(false)
       await yukla()
       onYangila?.()
     } catch (err) {
@@ -204,6 +210,19 @@ export default function AudioBoshqaruviBolimi({ kurslar = [], onYangila = null }
       body: JSON.stringify({ amal: 'holat', id, holat: yangi }),
     })
     if (res.ok) await yukla()
+  }
+
+  const bepulAlmashtir = async (id, joriyBepul) => {
+    const res = await fetch('/api/admin/ilova-kurs/audio', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ amal: 'bepul', id, bepul: !joriyBepul }),
+    })
+    if (res.ok) {
+      toast.success(!joriyBepul ? 'Audiobob bepul foydalanuvchilarga ochildi' : 'Audiobob bepul ro‘yxatdan yopildi')
+      await yukla()
+      onYangila?.()
+    }
   }
 
   if (yuklanmoqda) return <AdminLoading />
@@ -293,6 +312,16 @@ export default function AudioBoshqaruviBolimi({ kurslar = [], onYangila = null }
             </div>
           </div>
 
+          <div className="md:col-span-6">
+            <label className="inline-flex items-center gap-2 text-xs text-[var(--v3-matn)] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={bepul}
+                onChange={(e) => setBepul(e.target.checked)}
+              />
+              <span>Bepul bosqichda ochiq bob sifatida ko‘rsatish (belgilanmasa ilovada yopiq qoladi)</span>
+            </label>
+          </div>
           <div className="md:col-span-4">
             <label className="block text-[11px] font-semibold text-[var(--v3-xira)] mb-1">
               {manbaUsul === 'url' ? 'Audio HTTPS havolasi' : 'Audio fayl (mp3/m4a/ogg)'}
@@ -323,22 +352,39 @@ export default function AudioBoshqaruviBolimi({ kurslar = [], onYangila = null }
 
       <AdminPanel>
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-          <h3 className="text-sm font-bold text-[var(--v3-matn)]">Yuklangan Audio Boblar</h3>
-          <select
-            value={audioKursFiltr}
-            onChange={(e) => setAudioKursFiltr(e.target.value)}
-            aria-label="Kurs bo‘yicha filtrlash"
-            className="rounded-xl border border-[var(--v3-chiziq)] bg-[var(--v3-yuza)] px-3 py-1.5 text-xs text-[var(--v3-matn)]"
-          >
-            <option value="">Barcha kurslar ({audiolar.length})</option>
-            {kurslar.map((k) => (
-              <option key={k.id} value={k.id}>
-                {k.nomi}
-              </option>
-            ))}
-          </select>
+          <div>
+            <h3 className="text-sm font-bold text-[var(--v3-matn)]">Yuklangan Audio Boblar</h3>
+            <p className="text-xs text-[var(--v3-xira)]">
+              Bepul ochiq boblar: <strong className="text-emerald-300">{audiolar.filter((a) => a.bepul && a.holat === 'faol').length} ta</strong> / jami {audiolar.length} ta
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={bepulFiltr}
+              onChange={(e) => setBepulFiltr(e.target.value)}
+              aria-label="Bepul holati bo‘yicha filtrlash"
+              className="rounded-xl border border-[var(--v3-chiziq)] bg-[var(--v3-yuza)] px-3 py-1.5 text-xs text-[var(--v3-matn)]"
+            >
+              <option value="">Barcha boblar</option>
+              <option value="bepul">Faqat bepul ochiqlar</option>
+              <option value="yopiq">Yopiq boblar</option>
+            </select>
+            <select
+              value={audioKursFiltr}
+              onChange={(e) => setAudioKursFiltr(e.target.value)}
+              aria-label="Kurs bo‘yicha filtrlash"
+              className="rounded-xl border border-[var(--v3-chiziq)] bg-[var(--v3-yuza)] px-3 py-1.5 text-xs text-[var(--v3-matn)]"
+            >
+              <option value="">Barcha kurslar ({audiolar.length})</option>
+              {kurslar.map((k) => (
+                <option key={k.id} value={k.id}>
+                  {k.nomi}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
-        {audiolar.filter((a) => !audioKursFiltr || a.kursId === audioKursFiltr).length === 0 ? (
+        {audiolar.filter((a) => (!audioKursFiltr || a.kursId === audioKursFiltr) && (!bepulFiltr || (bepulFiltr === 'bepul' ? a.bepul : !a.bepul))).length === 0 ? (
           <AdminEmpty
             ikon="ovoz"
             title="Mos audio boblar topilmadi"
@@ -347,7 +393,7 @@ export default function AudioBoshqaruviBolimi({ kurslar = [], onYangila = null }
         ) : (
           <div className="space-y-2.5">
             {audiolar
-              .filter((a) => !audioKursFiltr || a.kursId === audioKursFiltr)
+              .filter((a) => (!audioKursFiltr || a.kursId === audioKursFiltr) && (!bepulFiltr || (bepulFiltr === 'bepul' ? a.bepul : !a.bepul)))
               .map((a) => (
                 <div
                   key={a.id}
@@ -361,9 +407,21 @@ export default function AudioBoshqaruviBolimi({ kurslar = [], onYangila = null }
                     <div className="text-[11px] text-[var(--v3-xira)]">
                       {a.kurs?.nomi} · {vaqtFormati(a.davomiylikSoniya || 0)} · Manba: {a.manbaTuri.toUpperCase()} · Tinglaganlar:{' '}
                       {a._count?.tinglashlar || 0}
+                      {Array.isArray(a.ovozlar) && a.ovozlar.length > 1
+                        ? ` · ${a.ovozlar.length} diktor (${a.ovozlar.map((o) => o.diktorNomi).join(', ')})`
+                        : ''}
                     </div>
                   </div>
                   <div className="flex items-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => bepulAlmashtir(a.id, Boolean(a.bepul))}
+                      title="Bepul bosqichda ko‘rsatish yoki yopish"
+                    >
+                      <AdminBadge tone={a.bepul ? 'primary' : 'warning'}>
+                        {a.bepul ? 'Bepul ochiq' : 'Yopiq'}
+                      </AdminBadge>
+                    </button>
                     <button type="button" onClick={() => holatAlmashtir(a.id, a.holat)}>
                       <AdminBadge tone={a.holat === 'faol' ? 'success' : 'neutral'}>
                         {a.holat === 'faol' ? 'Faol' : 'Qoralama'}
@@ -378,11 +436,13 @@ export default function AudioBoshqaruviBolimi({ kurslar = [], onYangila = null }
                           tavsif: a.tavsif || '',
                           darsRaqam: String(a.darsRaqam ?? 0),
                           davomiylikSoniya: String(a.davomiylikSoniya ?? 0),
+                          bepul: Boolean(a.bepul),
+                          ovozlar: Array.isArray(a.ovozlar) ? a.ovozlar : [],
                         })
                       }
                       className="text-sky-400 hover:underline"
                     >
-                      Tahrir
+                      Tahrir / Ovozlar
                     </button>
                     <button
                       type="button"

@@ -100,37 +100,63 @@ export async function POST(request) {
     if (qaror.amal === 'allaqachon_faol') {
       return NextResponse.json({ error: "Siz allaqachon ushbu guruh a'zosisiz" }, { status: 400 })
     }
-
-    if (qaror.amal === 'yangila') {
-      // Avval 'sorov' yoki 'rad' bo'lgan yozuvni qayta 'faol' qilamiz — P2002 xatosiz
-      await prisma.teacherStudent.update({
-        where: { id: qaror.id },
-        data: { holat: 'faol', javobVaqt: new Date() }
-      })
-    } else {
-      await prisma.teacherStudent.create({
-        data: {
-          teacherId: group.teacherId,
-          studentId: session.user.id,
-          groupId,
-          holat: 'faol',
-          javobVaqt: new Date()
-        }
-      })
+    if (existing?.holat === 'rad') {
+      return NextResponse.json(
+        { error: "Ushbu guruhga qayta qo'shilish uchun ustozingizdan taklif so'rang" },
+        { status: 403 }
+      )
+    }
+    if (existing?.holat === 'talaba_sorov') {
+      return NextResponse.json(
+        { error: "Qo'shilish so'rovingiz ustoz tasdiqlashini kutmoqda" },
+        { status: 400 }
+      )
     }
 
     const talabaNomi = session.user.fullName || session.user.username
+    if (existing?.holat === 'sorov') {
+      // Ustoz allaqachon taklif yuborgan bo'lsa — talaba havola orqali tasdiqlab faol bo'ladi
+      await prisma.teacherStudent.update({
+        where: { id: existing.id },
+        data: { holat: 'faol', javobVaqt: new Date() }
+      })
+      await xabarYubor(group.teacherId, {
+        turi: 'tizim',
+        sarlavha: `✅ ${talabaNomi} guruhingizga qo'shildi`,
+        matn: `Guruh: ${group.name}`,
+        havola: '/ustoz/talaba',
+        icon: '✅',
+      })
+      return NextResponse.json({
+        success: true,
+        holat: 'faol',
+        message: `"${group.name}" guruhiga muvaffaqiyatli qo'shildingiz!`
+      })
+    }
+
+    // Mustaqil qo'shilish so'rovi: ustoz tasdiqlamaguncha 'faol' bo'lmaydi (IDOR himoyasi)
+    await prisma.teacherStudent.create({
+      data: {
+        teacherId: group.teacherId,
+        studentId: session.user.id,
+        groupId,
+        holat: 'talaba_sorov',
+        javobVaqt: null,
+      }
+    })
+
     await xabarYubor(group.teacherId, {
       turi: 'tizim',
-      sarlavha: `✅ ${talabaNomi} guruhingizga qo'shildi`,
-      matn: `Guruh: ${group.name}`,
+      sarlavha: `📩 ${talabaNomi} guruhingizga qo'shilish so'rovini yubordi`,
+      matn: `Guruh: ${group.name}. Tasdiqlash uchun Talabalar bo'limiga o'ting.`,
       havola: '/ustoz/talaba',
-      icon: '✅',
+      icon: '📩',
     })
 
     return NextResponse.json({
       success: true,
-      message: `"${group.name}" guruhiga muvaffaqiyatli qo'shildingiz!`
+      holat: 'talaba_sorov',
+      message: `"${group.name}" guruhiga qo'shilish so'rovi ustozga yuborildi. Tasdiqlangach faol bo'ladi.`
     })
   } catch (error) {
     console.error('[Ustozlarim POST]', error)

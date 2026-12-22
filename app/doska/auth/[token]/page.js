@@ -17,6 +17,7 @@ import toast from 'react-hot-toast'
 import Ikon from '@/components/Ikon'
 import AuthQobiq, { AuthYuklanmoqda } from '@/components/AuthQobiq'
 import { ustozPaneliOchiqmi } from '@/lib/roles'
+import { chiqishVaKeshTozala } from '@/lib/profil-kesh'
 
 const DAVOMIYLIKLAR = [1, 2, 4]
 
@@ -246,7 +247,7 @@ export default function DoskaTasdiqlash() {
           </div>
           <button
             type="button"
-            onClick={() => signOut({ callbackUrl: returnHref })}
+            onClick={() => chiqishVaKeshTozala(signOut, { callbackUrl: returnHref })}
             className="v3-tugma v3-tugma-asosiy w-full justify-center py-3 text-sm font-bold"
           >
             <span>Ustoz hisobiga kirish</span>

@@ -2,6 +2,8 @@ import { describe, test, beforeEach, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { register } from 'node:module'
 
+// Ikkinchi bosqich (pullik kurslar) regressiya sinovlari; amaldagi 1-bosqich test/ilova-kurs-bepul-bosqich.test.js da sukut holatda tekshiriladi.
+process.env.ILOVA_BEPUL_BOSQICH = 'false'
 register(new URL('./helpers/ilova-loader-hooks.mjs', import.meta.url))
 
 const { mockState, resetMocks } = await import('./helpers/mocks/state.mjs')
@@ -186,6 +188,7 @@ function yaratToLiqIlovaMock({ sinovKun = 5, sinovDarsSoni = 4 } = {}) {
         username: 'yangi_talaba',
         fullName: 'Yangi Talaba',
         email: 'yangi@example.com',
+        emailVerified: new Date(),
         role: 'student',
         isBanned: false,
         ilovaSinovBoshlandiAt: null,
@@ -447,6 +450,38 @@ function yaratToLiqIlovaMock({ sinovKun = 5, sinovDarsSoni = 4 } = {}) {
         }
         return null
       },
+      create: async ({ data }) => {
+        const u = users.get(data?.userId)
+        if (!u) throw new Error('User topilmadi')
+        if (u.telegramUlanish) {
+          const err = new Error('Unique constraint failed')
+          err.code = 'P2002'
+          throw err
+        }
+        for (const boshqa of users.values()) {
+          if (boshqa.telegramUlanish?.chatId === data?.chatId) {
+            const err = new Error('Unique constraint failed')
+            err.code = 'P2002'
+            throw err
+          }
+        }
+        u.telegramUlanish = { xabarlar: true, ...klon(data) }
+        return { id: `tgu_${u.id}`, userId: u.id, ...klon(u.telegramUlanish) }
+      },
+      deleteMany: async ({ where }) => {
+        let count = 0
+        for (const u of users.values()) {
+          if (
+            u.telegramUlanish &&
+            ((where?.chatId && u.telegramUlanish.chatId === where.chatId) ||
+              (where?.userId && u.id === where.userId))
+          ) {
+            u.telegramUlanish = null
+            count += 1
+          }
+        }
+        return { count }
+      },
       upsert: async ({ where, create, update }) => {
         const u = users.get(where?.userId || create?.userId)
         if (!u) throw new Error('User topilmadi')
@@ -482,6 +517,22 @@ function yaratToLiqIlovaMock({ sinovKun = 5, sinovDarsSoni = 4 } = {}) {
         }
         return null
       },
+      deleteMany: async ({ where }) => {
+        let count = 0
+        for (const [k, v] of [...telegramKodlar.entries()]) {
+          if (v.id === where?.id || k === where?.kod || v.userId === where?.userId) {
+            telegramKodlar.delete(k)
+            count += 1
+          }
+        }
+        return { count }
+      },
+    },
+    telegramBotKod: {
+      deleteMany: async () => ({ count: 0 }),
+    },
+    profilLog: {
+      create: async () => ({ id: 'pl_1' }),
     },
     ilovaPushObuna: {
       upsert: async ({ where, create, update }) => {
@@ -712,7 +763,10 @@ function yaratToLiqIlovaMock({ sinovKun = 5, sinovDarsSoni = 4 } = {}) {
       update: async ({ where, data }) => {
         for (const a of azoliklar.values()) {
           if (a.id === where.id) {
-            Object.assign(a, klon(data), { updatedAt: new Date() })
+            if (where.updatedAt && +where.updatedAt !== +a.updatedAt) {
+              throw Object.assign(new Error('A’zolik o‘zgargan'), { code: 'P2025' })
+            }
+            Object.assign(a, klon(data), { updatedAt: data.updatedAt || new Date() })
             return klon(a)
           }
         }
@@ -936,6 +990,8 @@ function yaratToLiqIlovaMock({ sinovKun = 5, sinovDarsSoni = 4 } = {}) {
       updateMany: async ({ where, data }) => {
         let count = 0
         for (const u of mavzuUrinishlar.values()) {
+          if (where?.OR?.some(x => x.javoblar) && !where.OR.some(x =>
+            JSON.stringify(x.javoblar.equals) === JSON.stringify(u.javoblar))) continue
           if (typeof where?.id === 'string' && u.id !== where.id) continue
           if (Array.isArray(where?.id?.in) && !where.id.in.includes(u.id)) continue
           if (where?.testId && u.testId !== where.testId) continue
@@ -1231,7 +1287,14 @@ function yaratToLiqIlovaMock({ sinovKun = 5, sinovDarsSoni = 4 } = {}) {
           if (where?.id && k.id !== where.id) continue
           if (where?.token && k.token !== where.token) continue
           if (where?.turi && k.turi !== where.turi) continue
-          if (where?.holat && k.holat !== where.holat) continue
+          if (typeof where?.holat === 'string' && k.holat !== where.holat) continue
+          if (where?.holat?.in && !where.holat.in.includes(k.holat)) continue
+          if (Array.isArray(where?.OR)) {
+            const mosOr = where.OR.some(
+              (q) => (q.userId && k.userId === q.userId) || (q.chatId && k.chatId === q.chatId),
+            )
+            if (!mosOr) continue
+          }
           if (where?.userId?.not === null && k.userId === null) continue
           if (where?.tugashVaqti?.gt && new Date(k.tugashVaqti) <= new Date(where.tugashVaqti.gt)) continue
           Object.assign(k, klon(data))
@@ -1356,6 +1419,21 @@ describe('B1–B5 va Qo‘lda To‘lov / Kursga Qo‘shish Chuqur Auditi', () =>
     const db = yaratToLiqIlovaMock()
     mockState.prisma = db
     mockState.session = { user: { id: 'u_talaba1', role: 'student' } }
+
+    // B11. Aloqa mavjudligidan qat’i nazar kartasiz buyurtma ochilmaydi.
+    const asl = { ...db._state.sozlama }
+    const oldin = db._state.tolovlar.size
+    for (const tgAloqaUrl of [null, 'https://t.me/example']) {
+      Object.assign(db._state.sozlama, { tgAloqaUrl, tolovKartaRaqam: '   ' })
+      const url = 'https://www.jdakimyo.uz/api/ilova/kurs/tolov'
+      const get = await (await tolovRoute.GET(sorovYasa(url + '?kursId=kurs_a'))).json()
+      assert.equal(get.karta.tgAloqaUrl, tgAloqaUrl)
+      const res = await tolovRoute.POST(sorovYasa(url, { method: 'POST',
+        headers: { 'content-type': 'application/json' }, body: { kursId: 'kurs_a' } }))
+      assert.equal(res.status, 400)
+      assert.equal(db._state.tolovlar.size, oldin)
+    }
+    Object.assign(db._state.sozlama, asl)
 
     // 1. A kursida buyurtma ochib, chek yuklaymiz (va createdAt ni 5 soat oldinga suramiz — qo'lda tekshiruv kechikkan holat!)
     const ordARes = await tolovRoute.POST(
@@ -2157,6 +2235,15 @@ describe('B1–B5 va Qo‘lda To‘lov / Kursga Qo‘shish Chuqur Auditi', () =>
     ).json()
     assert.equal(bosh1.savollar.length, 2)
     const ur1Id = bosh1.urinish.id
+    for (const q of db._state.savolBanklar.values()) q.faol = false
+    const davom = await testRoute.POST(sorovYasa('https://www.jdakimyo.uz/api/ilova/kurs/test', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: { amal: 'boshlash', testId: 'test_org_7' },
+    }))
+    const saqlangan = await davom.json()
+    assert.equal(saqlangan.urinish.id, ur1Id)
+    assert.equal(saqlangan.savollar.length, 2)
+    for (const q of db._state.savolBanklar.values()) q.faol = true
 
     const yak1 = await (
       await testRoute.POST(
@@ -2501,6 +2588,132 @@ describe('B1–B5 va Qo‘lda To‘lov / Kursga Qo‘shish Chuqur Auditi', () =>
     assert.equal(el2Keyin.tanishganlarSoni, 1)
   })
 
+  test('Admin a’zoligi — kurs, Telegram, muddati yaqin filtr va sahifa chegarasi', async () => {
+    const db = yaratToLiqIlovaMock()
+    mockState.prisma = db
+    mockState.session = { user: { id: 'u_admin', role: 'superadmin' } }
+    const url = 'https://www.jdakimyo.uz/api/admin/ilova-kurs?'
+    let odam, royxat
+    db.user.findMany = async opts => {
+      odam = opts
+      return Array.from({ length: 21 }, (_, i) => ({ id: String(i) }))
+    }
+    db.kursAzolik.count = async () => 24
+    db.kursAzolik.findMany = async opts => { royxat = opts; return [] }
+    const tanla = await adminKursRoute.GET(sorovYasa(url + 'royxat=tanlash&q=%40ali&kurs=kurs_b'))
+    assert.equal(tanla.status, 200)
+    const top = await tanla.json()
+    assert.equal(top.odamlar.length, 20)
+    assert.equal(top.kop, true)
+    assert.equal(odam.where.isBanned, false)
+    assert.equal(odam.select.kursAzoliklar.where.kursId, 'kurs_b')
+    assert.equal(odam.where.OR.find(x => x.telegramUlanish).telegramUlanish.username.contains, 'ali')
+    assert.equal((await adminKursRoute.GET(sorovYasa(url + 'royxat=talaba&q=a'))).status, 400)
+    const talaba = await adminKursRoute.GET(sorovYasa(url + 'royxat=talaba&q=ali'))
+    assert.equal(talaba.status, 200)
+    assert.equal((await talaba.json()).odamlar.length, 20)
+    assert.equal(odam.where.isBanned, false)
+    assert.equal(odam.select.kursAzoliklar.where, undefined)
+    assert.equal(odam.select.kursAzoliklar.select.kursId, true)
+    assert.equal(odam.select.kursAzoliklar.select.updatedAt, true)
+    const filtr = await adminKursRoute.GET(sorovYasa(url + 'royxat=azolar&kurs=kurs_b&holat=yaqin&page=100'))
+    assert.equal(filtr.status, 200)
+    assert.equal((await filtr.json()).sahifa, 2)
+    assert.equal(royxat.skip, 20)
+    assert.equal(royxat.where.AND[0].kursId, 'kurs_b')
+    const sana = royxat.where.AND[1].tugashAt
+    assert.equal(sana.lte - sana.gt, 7 * 86400000)
+    assert.equal(royxat.where.AND[1].holat, 'faol')
+  })
+
+  test('Admin a’zoligi — ota kurs, parallel yozish, bloklangan hisob va eskirgan tasdiq', async () => {
+    const db = yaratToLiqIlovaMock()
+    mockState.prisma = db
+    mockState.session = { user: { id: 'u_admin', role: 'superadmin' } }
+    const url = 'https://www.jdakimyo.uz/api/admin/ilova-kurs'
+    const userId = 'u_talaba2'
+    const yoz = param => adminKursRoute.POST(sorovYasa(url, {
+      method: 'POST', headers: { 'content-type': 'application/json', origin: 'https://www.jdakimyo.uz', host: 'www.jdakimyo.uz' },
+      body: { turi: 'azo_qosh', kursId: 'kurs_a', userId, kutilgan: null, xabarYuborma: true, obunaKun: 60, ...param },
+    }))
+    db.kursAzolik.create = async ({ data }) => {
+      const { kursId, userId } = data
+      if (db._state.azoliklar.has(kursId + ':' + userId)) throw Object.assign(new Error('Takror'), { code: 'P2002' })
+      return db.kursAzolik.upsert({ where: { kursId_userId: { kursId, userId } }, create: data, update: {} })
+    }
+    db._state.users.get(userId).isBanned = true
+    assert.equal((await yoz({})).status, 400)
+    db._state.users.get(userId).isBanned = false
+    assert.equal((await yoz({ kursId: 'kat_kimyo0', obunaKun: 0 })).status, 200)
+    assert.equal((await yoz({})).status, 409)
+    assert.equal(db._state.azoliklar.has('kurs_a:' + userId), false)
+    const ota = db._state.azoliklar.get('kat_kimyo0:' + userId)
+    ota.manba = 'trial'
+    const natija = await Promise.all([yoz({}), yoz({})])
+    assert.deepEqual(natija.map(r => r.status).sort(), [200, 409])
+    assert.equal((await yoz({ kursId: 'kurs_b', obunaKun: 30 })).status, 200)
+    const a = db._state.azoliklar.get('kurs_a:' + userId)
+    const b = db._state.azoliklar.get('kurs_b:' + userId)
+    assert.equal(Math.round((a.tugashAt - b.tugashAt) / 86400000), 30)
+    b.holat = 'nofaol'
+    const davom = () => yoz({ turi: 'azo_holat', id: b.id, holat: 'faol', kutilgan: b.updatedAt.toISOString() })
+    const eski = +b.tugashAt
+    assert.equal((await davom()).status, 200)
+    assert.equal(+b.tugashAt, eski)
+    b.holat = 'nofaol'
+    b.tugashAt = new Date(Date.now() - 1000)
+    assert.equal((await davom()).status, 409)
+    assert.equal(b.holat, 'nofaol')
+  })
+
+  test('Admin a’zoligi — faol obunani qisqartirmaslik, takroriy yozuvni rad etish va muddatni uzaytirish', async () => {
+    const db = yaratToLiqIlovaMock()
+    mockState.prisma = db
+    mockState.session = { user: { id: 'u_admin', role: 'superadmin' } }
+    const url = 'https://www.jdakimyo.uz/api/admin/ilova-kurs'
+    const userId = 'u_talaba2'
+    const kursId = 'kurs_b'
+    const amal = (param) => adminKursRoute.POST(sorovYasa(url, {
+      method: 'POST', headers: { 'content-type': 'application/json', origin: 'https://www.jdakimyo.uz', host: 'www.jdakimyo.uz' },
+      body: { turi: 'azo_qosh', kursId, userId, xabarYuborma: true, obunaKun: 30, ...param },
+    }))
+    const tugashAt = new Date(Date.now() + 15 * 86400000)
+    const avval = await db.kursAzolik.upsert({ where: { kursId_userId: { kursId, userId } },
+      create: { kursId, userId, holat: 'faol', manba: 'admin', tugashAt }, update: { holat: 'faol', manba: 'admin', tugashAt } })
+    const kutilgan = avval.updatedAt.toISOString()
+    const takror = () => amal({ kutilgan, uzaytir: true })
+    assert.equal((await amal({ kutilgan: null })).status, 409)
+    assert.equal((await amal({ kutilgan })).status, 409)
+    assert.equal((await amal({ kutilgan, uzaytir: true, obunaKun: -1 })).status, 400)
+    const javoblar = await Promise.all([takror(), takror()])
+    assert.deepEqual(javoblar.map(r => r.status).sort(), [200, 409])
+    const res = javoblar.find(r => r.status === 200)
+    assert.equal(Date.parse((await res.json()).azolik.tugashAt), tugashAt.getTime() + 30 * 86400000)
+    assert.equal((await amal({ kutilgan, uzaytir: true })).status, 409)
+    assert.equal((await adminKursRoute.GET(sorovYasa(url + '?royxat=tanlash&kurs=kurs_b&q=a'))).status, 400)
+  })
+
+  test('B10. Soxta Telegram jo‘natuvchisi kunlik va test roziligini mustaqil tekshiradi', async () => {
+    const db = yaratToLiqIlovaMock()
+    mockState.prisma = db
+    mockState.telegramConfigured = true
+    const { kursOquvchisigaTelefongaYubor } = await import('../lib/ilova-bildirishnoma.js')
+    const userId = 'u_talaba1'
+    await db.kursAzolik.upsert({
+      where: { kursId_userId: { kursId: 'kurs_b', userId } },
+      create: { kursId: 'kurs_b', userId, holat: 'faol', manba: 'admin', tugashAt: null },
+      update: { holat: 'faol', tugashAt: null },
+    })
+    for (const kun of [true, false]) for (const sinov of [true, false]) {
+      db._state.users.get(userId).notificationSettings = { ilovaKreativEslatma: kun, ilovaTestEslatma: sinov }
+      for (const [sabab, ruxsat] of [['kechki_choy', kun], ['test_elon', sinov], ['top5_xavf', sinov]]) {
+        const son = mockState.sentTelegram.length
+        await kursOquvchisigaTelefongaYubor(userId, { sabab, sarlavha: 'Sinov', matn: 'Mahalliy tekshiruv' })
+        assert.equal(mockState.sentTelegram.length - son, Number(ruxsat), sabab)
+      }
+    }
+  })
+
   test('B2.1 + kengaytirilgan B6: Telegram kirish vs Profil->Ulash qaytish manzillari, 4 xil kanal kombinatsiyasi, alohida eslatma toggle va e’lon hisoblagichlari', async () => {
     const db = yaratToLiqIlovaMock()
     mockState.prisma = db
@@ -2510,7 +2723,7 @@ describe('B1–B5 va Qo‘lda To‘lov / Kursga Qo‘shish Chuqur Auditi', () =>
     process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY = 'BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U'
     process.env.VAPID_PRIVATE_KEY = 'UUxI4O8-FbRouAevSmBQ6o18hgE4nSG3qwvJTfKc-ls'
 
-    // --- B2.1 (1-oqim): Oddiy Telegram orqali kirish (/start ilova_<token>) -> Asosiy (/ilova/kurs), URL da sessiya yo'q ---
+    // --- B2.1 (1-oqim): Oddiy Telegram orqali kirish (/start ilova_<token>) -> Asosiy (/ilova), URL da sessiya yo'q ---
     const tgBoshla = await (
       await authRoute.POST(
         sorovYasa('https://www.jdakimyo.uz/api/ilova/kurs/auth', {
@@ -2538,12 +2751,41 @@ describe('B1–B5 va Qo‘lda To‘lov / Kursga Qo‘shish Chuqur Auditi', () =>
         },
       }),
     )
+    // K-2: /start ilova_<token> avval inline tasdiq tugmalarini yuboradi (1-klik CSRF yopiq)
+    const taklifXabar = mockState.sentTelegram.at(-1)
+    assert.ok(taklifXabar.matn.includes('kirish so‘rovi'), 'Avval tasdiq so‘rovi yuborilishi shart!')
+    assert.ok(
+      JSON.stringify(taklifXabar.qoshimcha?.reply_markup || {}).includes(`sayt:ilova_kirish:ok:${tgBoshla.token}`),
+      'Inline tasdiq tugmasi bo‘lishi shart!'
+    )
+
+    // Foydalanuvchi inline "✅ Kirishga ruxsat berish" tugmasini bosadi
+    await tgWebhookRoute.POST(
+      sorovYasa('https://www.jdakimyo.uz/api/telegram/webhook', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-telegram-bot-api-secret-token': 'test-tg-secret',
+        },
+        body: {
+          callback_query: {
+            id: 'cb_ilova_1',
+            from: { id: 700101, username: 'talaba1_tg', first_name: 'Talaba' },
+            message: { message_id: 42, chat: { id: 700101, type: 'private' } },
+            data: `sayt:ilova_kirish:ok:${tgBoshla.token}`,
+          },
+        },
+      }),
+    )
     const kirishXabar = mockState.sentTelegram.at(-1)
     assert.ok(kirishXabar.matn.includes('asosiy sahifa'), 'Kirish xabari Profil emas Asosiy sahifa ochilishini aytishi shart!')
+    assert.ok(kirishXabar.matn.includes('Endi JDA Kimyo ilovasiga qayting'), 'Ilovaga qaytish matni bo‘lishi shart!')
     assert.ok(!kirishXabar.matn.includes('profilingiz avtomatik ochiladi'))
-    assert.equal(kirishXabar.qoshimcha?.havola?.url, 'https://www.jdakimyo.uz/ilova/kurs')
+    assert.equal(kirishXabar.qoshimcha?.havola, undefined, 'Kirish xabarida qaytish havolasi/tugmasi bo‘lmasligi shart!')
+    assert.equal(kirishXabar.qoshimcha?.havolalar, undefined, 'Kirish xabarida inline havolalar bo‘lmasligi shart!')
+    assert.equal(kirishXabar.qoshimcha?.klaviatura, true)
 
-    // --- B2.1 (2-oqim): Profil -> Ulash (/start <KOD>) -> /ilova/kurs?tab=profil ga qaytaradi va ulanish yangilanadi ---
+    // --- B2.1 (2-oqim): Profil -> Ulash (/start <KOD>) -> qaytish tugmasisiz toza xabar yuboradi va ulanish yangilanadi ---
     mockState.sentTelegram.length = 0
     db._state.telegramKodlar.set('KOD77788', {
       id: 'tk_1',
@@ -2568,9 +2810,12 @@ describe('B1–B5 va Qo‘lda To‘lov / Kursga Qo‘shish Chuqur Auditi', () =>
         },
       }),
     )
-    const ulashXabar = mockState.sentTelegram.find((m) => Array.isArray(m.qoshimcha?.havolalar))
-    assert.ok(ulashXabar, 'Profil -> Ulash tasdiqlanganda inline qaytish tugmasi yuborilishi shart!')
-    assert.equal(ulashXabar.qoshimcha.havolalar[0].url, 'https://www.jdakimyo.uz/ilova/kurs?tab=profil')
+    const ulashXabar = mockState.sentTelegram.at(-1)
+    assert.ok(ulashXabar?.matn.includes('Telegram hisobingiz ulandi'), 'Profil -> Ulash tasdiqlanganda ulanish xabari yuborilishi shart!')
+    assert.ok(ulashXabar?.matn.includes('Endi JDA Kimyo ilovasiga qayting'), 'Ulash xabarida ilovaga qaytish ko‘rsatmasi bo‘lishi shart!')
+    assert.equal(ulashXabar.qoshimcha?.havola, undefined, 'Ulash xabarida inline qaytish havolasi bo‘lmasligi shart!')
+    assert.equal(ulashXabar.qoshimcha?.havolalar, undefined, 'Ulash xabarida inline qaytish tugmalari bo‘lmasligi shart!')
+    assert.equal(ulashXabar.qoshimcha?.klaviatura, true)
 
     mockState.session = { user: { id: 'u_yangi', role: 'student' } }
     const uYangiHolat = await (await holatRoute.GET(sorovYasa('https://www.jdakimyo.uz/api/ilova/kurs/holat'))).json()
@@ -2954,6 +3199,15 @@ describe('B1–B5 va Qo‘lda To‘lov / Kursga Qo‘shish Chuqur Auditi', () =>
         }),
       )
     ).json()
+    const saqla = (avvalgiJavoblar, javoblar) => testRoute.POST(
+      sorovYasa('https://www.jdakimyo.uz/api/ilova/kurs/test', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: { amal: 'saqlash', urinishId: b50.urinish.id, avvalgiJavoblar, javoblar },
+      }))
+    assert.equal((await saqla({}, { q1: 'a' })).status, 200)
+    assert.equal((await saqla({}, { q1: 'a' })).status, 200)
+    assert.equal((await saqla({}, { q1: 'b' })).status, 409)
+    assert.equal(db._state.mavzuUrinishlar.get(b50.urinish.id).javoblar.q1, 'a')
     const y50 = await (
       await testRoute.POST(
         sorovYasa('https://www.jdakimyo.uz/api/ilova/kurs/test', {
@@ -2990,7 +3244,16 @@ describe('B1–B5 va Qo‘lda To‘lov / Kursga Qo‘shish Chuqur Auditi', () =>
     db._state.mavzuTestlar.get('t_50_test').holat = 'yopiq'
     const hArxiv = await (await holatRoute.GET(sorovYasa('https://www.jdakimyo.uz/api/ilova/kurs/holat'))).json()
     const reytArxiv = await (await reytingRoute.GET(sorovYasa('https://www.jdakimyo.uz/api/ilova/kurs/reyting?kursId=kurs_b'))).json()
+    assert.equal(h50Tek.kursProfilStat.yechilganTest, 1)
+    assert.equal(h50Tek.kursProfilStat.ozlashtirilganTest, 0)
+    assert.equal(h50Tek.kursProfilStat.ortachaFoiz, 50)
+    assert.equal(h50Tek.kursProfilStat.engYaxshiFoiz, 50)
     assert.equal(hArxiv.testlar.length, 0)
+    assert.equal(hArxiv.kursProfilStat.yechilganTest, 0)
+    assert.equal(hArxiv.kursProfilStat.jamiTest, 0)
+    assert.equal(hArxiv.kursProfilStat.ortachaFoiz, 0)
+    assert.equal(hArxiv.kursProfilStat.engYaxshiFoiz, 0)
+    assert.equal(hArxiv.kursProfilStat.oxirgiTestlar[0].testId, 't_50_test')
     assert.equal(hArxiv.kursProfilStat.kursXp, 45 + 20)
     assert.equal(reytArxiv.umumiyReyting.find((r) => r.userId === 'u_talaba1').kursXp, hArxiv.kursProfilStat.kursXp)
 
@@ -3108,7 +3371,151 @@ describe('B1–B5 va Qo‘lda To‘lov / Kursga Qo‘shish Chuqur Auditi', () =>
 
     assert.equal(hYakunA.kursProfilStat.kursXp, 45 + 20 + 20 + 100) // duel 45 + 2 ta test 40 + TOP-5 100 = 185
     assert.equal(hYakunB.kursProfilStat.kursXp, 20 + 100) // 1 ta test 20 + TOP-5 100 = 120
-    assert.equal(reytYakun.umumiyReyting.find((r) => r.userId === 'u_talaba1').kursXp, hYakunA.kursProfilStat.kursXp)
-    assert.equal(reytYakun.umumiyReyting.find((r) => r.userId === 'u_talaba2').kursXp, hYakunB.kursProfilStat.kursXp)
+    const qatorA = reytYakun.umumiyReyting.find((r) => !r.menmi)
+    const qatorB = reytYakun.umumiyReyting.find((r) => r.menmi && r.userId === 'u_talaba2')
+    assert.equal(qatorA.userId, null)
+    assert.equal(qatorA.kursXp, hYakunA.kursProfilStat.kursXp)
+    assert.equal(qatorB.kursXp, hYakunB.kursProfilStat.kursXp)
+  })
+
+  test('Telegram ulanishi xavfsizlik auditi: admin blok, jim overwrite taqiqi, /uzish token bekor qilishi va GET channel-binding', async () => {
+    const db = yaratToLiqIlovaMock()
+    mockState.prisma = db
+    mockState.telegramConfigured = true
+    process.env.TELEGRAM_BOT_TOKEN = 'test-tg-token'
+    process.env.TELEGRAM_WEBHOOK_SIR = 'test-tg-secret'
+
+    // 1. Admin/Superadmin Telegram orqali parolsiz ilova kirishini boshlasa bloklanadi va token bekor bo'ladi
+    const adminTgStart = await (
+      await authRoute.POST(
+        sorovYasa('https://www.jdakimyo.uz/api/ilova/kurs/auth', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', 'x-forwarded-for': '198.51.100.81' },
+          body: { amal: 'tg_boshla' },
+        }),
+      )
+    ).json()
+    assert.equal(adminTgStart.success, true)
+
+    await tgWebhookRoute.POST(
+      sorovYasa('https://www.jdakimyo.uz/api/telegram/webhook', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-telegram-bot-api-secret-token': 'test-tg-secret',
+        },
+        body: {
+          message: {
+            chat: { id: 900999, type: 'private' },
+            from: { id: 900999, username: 'ustoz_tg', first_name: 'Admin' },
+            text: `/start ilova_${adminTgStart.token}`,
+          },
+        },
+      }),
+    )
+    const adminXabar = mockState.sentTelegram.at(-1)
+    assert.ok(adminXabar.matn.includes('Admin va moderator hisoblari'), 'Admin parolsiz Telegram kirishi bloklanishi shart!')
+    const adminYozuv = [...db._state.kirishKodlar.values()].find((k) => k.token === adminTgStart.token)
+    assert.equal(adminYozuv.holat, 'bekor')
+
+    // 2. GET /api/ilova/kurs/auth?token= begona yoki kalitsiz brauzerga telegram token holati va tgUsername sizdirmaydi
+    const talabaTgStart = await (
+      await authRoute.POST(
+        sorovYasa('https://www.jdakimyo.uz/api/ilova/kurs/auth', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', 'x-forwarded-for': '198.51.100.82' },
+          body: { amal: 'tg_boshla' },
+        }),
+      )
+    ).json()
+    const kalitsizPoll = await (
+      await authRoute.GET(
+        sorovYasa(`https://www.jdakimyo.uz/api/ilova/kurs/auth?token=${talabaTgStart.token}`),
+      )
+    ).json()
+    assert.equal(kalitsizPoll.holat, 'topilmadi')
+    assert.equal(kalitsizPoll.tgUsername, undefined)
+
+    const togriPoll = await (
+      await authRoute.GET(
+        sorovYasa(`https://www.jdakimyo.uz/api/ilova/kurs/auth?token=${talabaTgStart.token}`, {
+          headers: { cookie: `jda_ilova_kalit=${encodeURIComponent(talabaTgStart.mijozKalit)}` },
+        }),
+      )
+    ).json()
+    assert.equal(togriPoll.holat, 'kutilmoqda')
+
+    // 3. bogla() allaqachon boshqa Telegramga ulangan hisobni jim ustidan yozmaydi
+    db._state.users.get('u_talaba1').emailVerified = new Date()
+    db._state.telegramKodlar.set('HIJACK99', {
+      id: 'tk_hijack',
+      userId: 'u_talaba1', // allaqachon chatId=700101 ga ulangan
+      kod: 'HIJACK99',
+      amalQiladi: new Date(Date.now() + 10 * 60_000),
+    })
+    await tgWebhookRoute.POST(
+      sorovYasa('https://www.jdakimyo.uz/api/telegram/webhook', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-telegram-bot-api-secret-token': 'test-tg-secret',
+        },
+        body: {
+          message: {
+            chat: { id: 555444, type: 'private' },
+            from: { id: 555444, username: 'begona_tg', first_name: 'Begona' },
+            text: '/start HIJACK99',
+          },
+        },
+      }),
+    )
+    const hijackXabar = mockState.sentTelegram.at(-1)
+    assert.ok(hijackXabar.matn.includes('allaqachon boshqa Telegram ulangan'))
+    const talaba1 = await db.telegramUlanish.findUnique({ where: { userId: 'u_talaba1' } })
+    assert.equal(talaba1.chatId, '700101', 'Mavjud Telegram ulanishi o‘zgarmasligi shart!')
+
+    // 4. /uzish tasdiq kutilayotgan Telegram kirish tokenlarini bekor qiladi va 2-marta bosilsa ham yiqilmaydi
+    const talaba1Yozuv = [...db._state.kirishKodlar.values()].find((k) => k.token === talabaTgStart.token)
+    talaba1Yozuv.holat = 'tasdiqlangan'
+    talaba1Yozuv.userId = 'u_talaba1'
+    talaba1Yozuv.chatId = '700101'
+
+    await tgWebhookRoute.POST(
+      sorovYasa('https://www.jdakimyo.uz/api/telegram/webhook', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-telegram-bot-api-secret-token': 'test-tg-secret',
+        },
+        body: {
+          message: {
+            chat: { id: 700101, type: 'private' },
+            from: { id: 700101, username: 'talaba1_tg', first_name: 'Talaba' },
+            text: '/uzish tasdiq',
+          },
+        },
+      }),
+    )
+    assert.equal(talaba1Yozuv.holat, 'bekor', 'Telegram uzilganda faol kirish tokeni bekor bo‘lishi shart!')
+    assert.equal(await db.telegramUlanish.findUnique({ where: { userId: 'u_talaba1' } }), null)
+
+    // 2-marta /uzish tasdiq — crash bermaydi (idempotent deleteMany)
+    const ikkinchiUzish = await tgWebhookRoute.POST(
+      sorovYasa('https://www.jdakimyo.uz/api/telegram/webhook', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-telegram-bot-api-secret-token': 'test-tg-secret',
+        },
+        body: {
+          message: {
+            chat: { id: 700101, type: 'private' },
+            from: { id: 700101, username: 'talaba1_tg', first_name: 'Talaba' },
+            text: '/uzish tasdiq',
+          },
+        },
+      }),
+    )
+    assert.equal(ikkinchiUzish.status, 200)
   })
 })

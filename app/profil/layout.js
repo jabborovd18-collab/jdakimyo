@@ -7,6 +7,7 @@ import { usePathname } from 'next/navigation'
 import { isAdminRole, ustozPaneliOchiqmi } from '@/lib/roles'
 import { useBildirishnomaSanoq } from '@/lib/use-bildirishnoma'
 import { chatKirishHavolasi } from '@/lib/chat-interfeys'
+import { chiqishVaKeshTozala } from '@/lib/profil-kesh'
 import { useFon } from '@/components/FonTanlagich'
 import Ikon from '@/components/Ikon'
 import TasdiqBelgisi from '@/components/TasdiqBelgisi'
@@ -150,8 +151,10 @@ export default function ProfilLayout({ children }) {
   }
 
   if (!session?.user?.id) {
-    const kirishHref = pathname && pathname !== '/profil'
-      ? `/login?callbackUrl=${encodeURIComponent(pathname)}`
+    const q = typeof window !== 'undefined' ? window.location.search : ''
+    const toliqYol = `${pathname || '/profil'}${q || ''}`
+    const kirishHref = toliqYol && toliqYol !== '/profil'
+      ? `/login?callbackUrl=${encodeURIComponent(toliqYol)}`
       : '/login'
     return (
       <div data-fon={fon} className="v3 min-h-screen text-[var(--v3-matn)] flex items-center justify-center p-4">
@@ -284,7 +287,7 @@ export default function ProfilLayout({ children }) {
 
             <button
               type="button"
-              onClick={() => signOut({ callbackUrl: '/' })}
+              onClick={() => chiqishVaKeshTozala(signOut, { callbackUrl: '/' })}
               className="v3-tugma text-xs py-1.5 px-2.5 sm:px-3 text-red-400 hover:border-red-500/40"
               aria-label="Chiqish"
               title="Chiqish"

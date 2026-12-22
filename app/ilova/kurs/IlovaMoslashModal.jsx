@@ -9,19 +9,19 @@ const MAQSADLAR = [
     id: 'kimyo-0-dan',
     nomi: 'Kimyo 0 dan',
     izoh: 'Asosiy nazariya, formulalar va masala darslari',
-    rasm: '/ilova/kurs/rasmlar/molekula-emerald.png',
+    rasm: '/ilova/kurs/rasmlar/molekula-emerald.webp',
   },
   {
     id: 'organik-kimyo-0-dan',
     nomi: 'Organik kimyo',
     izoh: 'Uglevodorodlar, izomeriya va reaksiyalar',
-    rasm: '/ilova/kurs/rasmlar/organika-benzol.png',
+    rasm: '/ilova/kurs/rasmlar/organika-benzol.webp',
   },
   {
     id: 'testlar',
     nomi: 'Test va Duel',
     izoh: 'Mavzu testlari, TOP-5 va 1v1 bellashuv',
-    rasm: '/ilova/kurs/rasmlar/hero-kolba.png',
+    rasm: '/ilova/kurs/rasmlar/hero-kolba.webp',
   },
 ]
 

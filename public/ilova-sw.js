@@ -16,8 +16,20 @@ function statikAssetmi(pathname) {
   return STATIC_ASSETS.includes(pathname)
 }
 
+function manifestAssetmi(pathname) {
+  return pathname === '/ilova/kurs/manifest.webmanifest'
+}
+
 function runtimeAssetmi(pathname) {
   return pathname.startsWith('/_next/static/')
+}
+
+function ilovaYolimi(pathname) {
+  return pathname === '/ilova' || pathname.startsWith('/ilova/')
+}
+
+function ilovaQrYolimi(pathname) {
+  return pathname.startsWith('/ilova/qr/') || pathname.startsWith('/ilova/kurs/qr/')
 }
 
 self.addEventListener('install', (event) => {
@@ -34,7 +46,7 @@ self.addEventListener('activate', (event) => {
       .then((keys) =>
         Promise.all(
           keys
-            .filter((k) => k !== STATIC_CACHE && k !== RUNTIME_CACHE)
+            .filter((k) => k !== STATIC_CACHE && k !== RUNTIME_CACHE && !k.startsWith('jda-audio-offline-'))
             .map((k) => caches.delete(k)),
         ),
       )
@@ -45,7 +57,7 @@ self.addEventListener('activate', (event) => {
 
 const MAX_RUNTIME_CACHE_ENTRIES = 80
 const OFFLINE_HTML =
-  '<!doctype html><html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Oflayn — JDA Kimyo</title><style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#090f1e;color:#f1f5f9;font-family:system-ui,sans-serif;padding:24px;text-align:center}.k{max-width:360px;padding:28px;border-radius:20px;background:#0f172a;border:1px solid rgba(148,163,184,.22)}a{display:inline-block;margin-top:16px;padding:12px 22px;border-radius:14px;background:#0ea5e9;color:#082f49;font-weight:700;text-decoration:none}</style></head><body><div class="k"><h1>Internet uzildi</h1><p>Tarmoqqa qayta ulanib sahifani yangilang.</p><a href="/ilova/kurs">Qayta urinish</a></div></body></html>'
+  '<!doctype html><html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Oflayn — JDA Kimyo</title><style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#090f1e;color:#f1f5f9;font-family:system-ui,sans-serif;padding:24px;text-align:center}.k{max-width:360px;padding:28px;border-radius:20px;background:#0f172a;border:1px solid rgba(148,163,184,.22)}a{display:inline-block;margin-top:16px;padding:12px 22px;border-radius:14px;background:#0ea5e9;color:#082f49;font-weight:700;text-decoration:none}</style></head><body><div class="k"><h1>Internet uzildi</h1><p>Tarmoqqa qayta ulanib sahifani yangilang.</p><a href="/ilova">Qayta urinish</a></div></body></html>'
 
 async function runtimeKeshniChegarala(cache) {
   try {
@@ -90,12 +102,31 @@ self.addEventListener('fetch', (event) => {
       return
     }
 
+    // Manifest har doim tarmoqdan yangilanadi (eski WebAPK scope kechikmasligi uchun), oflaynda keshdan qaytadi
+    if (manifestAssetmi(url.pathname)) {
+      event.respondWith(
+        caches.open(STATIC_CACHE).then(async (cache) => {
+          try {
+            const res = await fetch(req)
+            if (res && res.status === 200) {
+              event.waitUntil(cache.put(req, res.clone()).catch(() => {}))
+            }
+            return res
+          } catch {
+            const cached = await cache.match(req, { ignoreSearch: true })
+            return cached || new Response('', { status: 504 })
+          }
+        }),
+      )
+      return
+    }
+
     if (statikAssetmi(url.pathname)) {
       event.respondWith(
         caches
           .open(STATIC_CACHE)
           .then(async (cache) => {
-            const cached = await cache.match(req)
+            const cached = await cache.match(req, { ignoreSearch: true })
             if (cached) {
               event.waitUntil(
                 fetch(req)
@@ -120,7 +151,7 @@ self.addEventListener('fetch', (event) => {
         caches
           .open(RUNTIME_CACHE)
           .then(async (cache) => {
-            const cached = await cache.match(req)
+            const cached = await cache.match(req, { ignoreSearch: true })
             if (cached) {
               // LRU: qayta foydalanilgan kalitni ro'yxat oxiriga ko'chiramiz
               event.waitUntil(lruYangila(cache, req, cached.clone()))
@@ -156,21 +187,23 @@ self.addEventListener('push', (event) => {
     tag: data.tag || 'jda-kurs-eslatma',
     renotify: true,
     vibrate: [140, 60, 180],
-    data: { url: data.url || '/ilova/kurs' },
+    data: { url: data.url || '/ilova' },
   }
 
   event.waitUntil(self.registration.showNotification(title, options))
 })
 
-// Bildirishnomani bosganda faqat /ilova/kurs oynasini fokuslash (admin oynasiga tegmaslik)
+// Bildirishnomani bosganda faqat /ilova oynasini fokuslash (admin, sayt va QR oynalariga tegmaslik)
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
-  const rawUrl = String(event.notification?.data?.url || '/ilova/kurs')
-  let targetUrl = `${self.location.origin}/ilova/kurs`
+  const rawUrl = String(event.notification?.data?.url || '/ilova')
+  let targetUrl = `${self.location.origin}/ilova`
+  let targetPathname = '/ilova'
   try {
     const parsed = new URL(rawUrl, self.location.origin)
     if (parsed.origin === self.location.origin) {
       targetUrl = parsed.href
+      targetPathname = parsed.pathname
     }
   } catch {}
   const sameOriginPath = targetUrl.slice(self.location.origin.length)
@@ -180,9 +213,14 @@ self.addEventListener('notificationclick', (event) => {
       for (const client of windowClients) {
         try {
           const cu = new URL(client.url)
-          if (cu.origin === self.location.origin && cu.pathname.startsWith('/ilova/kurs') && 'focus' in client) {
+          if (
+            cu.origin === self.location.origin &&
+            ilovaYolimi(cu.pathname) &&
+            !ilovaQrYolimi(cu.pathname) &&
+            'focus' in client
+          ) {
             return client.focus().then((c) => {
-              if (c && 'postMessage' in c && sameOriginPath.startsWith('/ilova/kurs')) {
+              if (c && 'postMessage' in c && ilovaYolimi(targetPathname)) {
                 c.postMessage({ turi: 'ilova_bildirishnoma_och', url: sameOriginPath })
               }
               return c

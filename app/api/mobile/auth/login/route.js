@@ -51,6 +51,7 @@ export async function POST(request) {
       console.error('[mobile auth login]', error)
       return NextResponse.json({ error: 'Serverda vaqtinchalik xatolik yuz berdi.' }, { status: 500 })
     }
-    return NextResponse.json({ error: authXatoMatni(xom) }, { status: 401 })
+    const status = [400, 401, 403, 429].includes(error?.status) ? error.status : 401
+    return NextResponse.json({ error: authXatoMatni(xom) }, { status })
   }
 }

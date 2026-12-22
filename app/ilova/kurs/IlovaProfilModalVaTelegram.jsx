@@ -1,11 +1,15 @@
 'use client'
 
+import { useContext } from 'react'
+import { EffektKonteksti } from './useIlovaEffekt'
 import { createPortal } from 'react-dom'
 import Link from 'next/link'
 import { signOut } from 'next-auth/react'
+import { ilovaAsosiyManzil } from '@/lib/ilova-marshrut'
 import Ikon from '@/components/Ikon'
 import shisha from './ProfilShisha.module.css'
 import { pushdanChiqish } from '@/lib/ilova-push-client'
+import { chiqishVaKeshTozala } from '@/lib/profil-kesh'
 
 // Sekin internet (3G) va kuchsiz telefonlarda katta rasmni 512px JPEG ga kichraytirib yuklaydi
 export async function rasmniKichraytir(file, maxTomon = 512) {
@@ -32,6 +36,30 @@ export async function rasmniKichraytir(file, maxTomon = 512) {
   } finally {
     URL.revokeObjectURL(imgUrl)
   }
+}
+
+function EffektTanlash() {
+  const effekt = useContext(EffektKonteksti)
+  if (!effekt) return null
+  const { tanlov, tanla, yengil } = effekt
+  return (
+    <fieldset className="min-w-0 py-3">
+      <legend className="pt-3 text-sm font-bold">Shisha effektlari</legend>
+      <div className="grid grid-cols-3 gap-1 rounded-2xl border border-[var(--ilova-border)] bg-[var(--ilova-bg)] p-1">
+        {[['avto', 'Avtomatik'], ['yengil', 'Yengil'], ['toliq', 'To‘liq']].map(([id, nom]) => (
+          <button key={id} type="button" aria-pressed={tanlov === id} onClick={() => tanla(id)}
+            className={`jda-bosish min-h-11 rounded-xl text-xs font-bold ${tanlov === id ? 'bg-emerald-300 text-[#032924] shadow-sm' : 'text-[var(--ilova-text)]'}`}>
+            {nom}
+          </button>
+        ))}
+      </div>
+      <p aria-live="polite" className={shisha.izoh}>
+        {tanlov === 'avto'
+          ? (yengil ? 'Qurilmangiz uchun yengil rejim tanlandi.' : 'Qurilmangiz uchun to‘liq rejim tanlandi.')
+          : yengil ? 'Fon va animatsiyalar soddalashtiriladi.' : 'Shisha akslari va yorug‘lik effektlari to‘liq ko‘rinadi.'}
+      </p>
+    </fieldset>
+  )
 }
 
 export function IlovaProfilPushSozlama({
@@ -77,14 +105,17 @@ export function IlovaProfilPushSozlama({
             </div>
           </div>
         </div>
-        {user.telegramUlanish?.username ? (
-          <span className="max-w-[48%] [overflow-wrap:anywhere] rounded-full bg-sky-500/15 px-2.5 py-1 font-bold text-sky-300">
-            @{user.telegramUlanish.username}
-          </span>
-        ) : user.telegramUlanish ? (
-          <span className="shrink-0 rounded-full bg-emerald-500/15 px-2.5 py-1 font-bold text-emerald-400">
-            Ulangan
-          </span>
+        {user.telegramUlanish ? (
+          <Link
+            href="/profil/telegram?qaytish=ilova"
+            className="min-h-[36px] max-w-[52%] [overflow-wrap:anywhere] inline-flex items-center gap-1 rounded-full bg-sky-500/15 px-3 py-1 font-bold text-sky-300 hover:bg-sky-500/25 transition-colors"
+            title="Telegram ulanishini boshqarish yoki uzish"
+          >
+            <span>
+              {user.telegramUlanish.username ? `@${user.telegramUlanish.username}` : 'Ulangan'}
+            </span>
+            <Ikon nom="ong" olcham={12} className="shrink-0 opacity-75" />
+          </Link>
         ) : (
           <Link
             href="/profil/telegram?qaytish=ilova"
@@ -105,6 +136,7 @@ export function IlovaProfilPushSozlama({
           <Ikon nom="past" olcham={16} />
         </summary>
         <div className={shisha.qatorlar}>
+          <EffektTanlash />
           {faolKurs && (
             <button type="button" onClick={() => onMoslashOch?.()} className={shisha.qator}>
               <Ikon nom="kolba" olcham={18} />
@@ -152,7 +184,9 @@ export function IlovaProfilPushSozlama({
                     role="switch"
                     aria-checked={kreativYoqilgan}
                     onClick={kreativToggle}
-                    className={`relative inline-flex h-7 w-12 before:absolute before:-inset-y-2 before:inset-x-0 shrink-0 items-center rounded-full border transition-colors ${
+                    className="inline-flex h-12 w-12 shrink-0 items-center rounded-full"
+                  >
+                    <span className={`inline-flex h-7 w-full items-center rounded-full border transition-colors ${
                       kreativYoqilgan ? 'border-emerald-400 bg-emerald-500' : 'border-[var(--ilova-border)] bg-slate-500/35'
                     }`}
                   >
@@ -162,6 +196,7 @@ export function IlovaProfilPushSozlama({
                         kreativYoqilgan ? 'translate-x-6' : 'translate-x-1'
                       }`}
                     />
+                    </span>
                   </button>
                 </div>
 
@@ -305,7 +340,10 @@ export function IlovaProfilPushSozlama({
               }
             }
           } catch {}
-          signOut({ callbackUrl: '/ilova/kurs' })
+          chiqishVaKeshTozala(signOut, {
+            callbackUrl:
+              typeof window !== 'undefined' ? ilovaAsosiyManzil(window.location.pathname) : '/ilova',
+          })
         }}
         className="jda-bosish w-full min-h-[50px] rounded-[22px] border border-rose-500/35 bg-rose-500/15 px-4 py-3 text-xs font-extrabold text-rose-200 flex items-center justify-center gap-2"
       >
@@ -369,7 +407,7 @@ export function IlovaProfilTahrirModal({ tema, ochiq, onYop, forma, setForma, sa
             />
           </div>
           <div>
-            <label htmlFor="profil-bio">Kursdagi maqsad <span>(ixtiyoriy)</span></label>
+            <label htmlFor="profil-bio">O‘quv maqsadingiz <span>(ixtiyoriy)</span></label>
             <textarea
               rows={2}
               maxLength={240}

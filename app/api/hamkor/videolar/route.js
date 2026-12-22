@@ -11,6 +11,8 @@ import { authOptions } from '../../auth/[...nextauth]/route'
 import { prisma } from '@/lib/prisma'
 import { isPartnerRole } from '@/lib/roles'
 import { KanalXatosi, kanalimniOl, sorovdanKanalId } from '@/lib/kanal'
+import { xavfsizHttpUrl } from '@/lib/xavfsiz-havola'
+import { doskaBloklaJavob } from '@/lib/doska-himoya'
 
 /**
  * @param {Request} [request] Tanlangan kanalni aniqlash uchun
@@ -21,6 +23,8 @@ async function kanalTekshir(request = null, body = null) {
   if (!session?.user) {
     return { xato: NextResponse.json({ error: 'Tizimga kirmagansiz' }, { status: 401 }) }
   }
+  const doskaXato = doskaBloklaJavob(session, 'Elektron doskada hamkor videolari yopiq')
+  if (doskaXato) return { xato: doskaXato }
   if (!isPartnerRole(session.user.role)) {
     return { xato: NextResponse.json({ error: 'Hamkor huquqi kerak' }, { status: 403 }) }
   }
@@ -56,8 +60,13 @@ export async function POST(request) {
     if (!sarlavha?.trim() || !videoUrl?.trim()) {
       return NextResponse.json({ error: 'Sarlavha va video havolasi majburiy' }, { status: 400 })
     }
-    if (!/^https?:\/\//i.test(videoUrl.trim())) {
+    const tozaVideoUrl = xavfsizHttpUrl(videoUrl)
+    if (!tozaVideoUrl) {
       return NextResponse.json({ error: 'Havola http:// yoki https:// bilan boshlanishi kerak' }, { status: 400 })
+    }
+    const tozaThumb = thumbnail?.trim() ? xavfsizHttpUrl(thumbnail) : null
+    if (thumbnail?.trim() && !tozaThumb) {
+      return NextResponse.json({ error: 'Muqova rasmi http:// yoki https:// havola bo‘lishi kerak' }, { status: 400 })
     }
 
     const video = await prisma.channelVideo.create({
@@ -65,8 +74,8 @@ export async function POST(request) {
         channelId: kanal.id,
         sarlavha: sarlavha.trim().slice(0, 200),
         tavsif: tavsif?.trim() || null,
-        videoUrl: videoUrl.trim(),
-        thumbnail: thumbnail?.trim() || null,
+        videoUrl: tozaVideoUrl,
+        thumbnail: tozaThumb,
         tartib: Number.isInteger(tartib) ? tartib : 0,
         nashr: nashr !== false,
       },
@@ -91,13 +100,32 @@ export async function PUT(request) {
     const mavjud = await prisma.channelVideo.findFirst({ where: { id, channelId: kanal.id } })
     if (!mavjud) return NextResponse.json({ error: 'Video topilmadi' }, { status: 404 })
 
+    let tozaVideoUrl = null
+    if (videoUrl !== undefined && String(videoUrl).trim()) {
+      tozaVideoUrl = xavfsizHttpUrl(videoUrl)
+      if (!tozaVideoUrl) {
+        return NextResponse.json({ error: 'Havola http:// yoki https:// bilan boshlanishi kerak' }, { status: 400 })
+      }
+    }
+    let tozaThumb
+    if (thumbnail !== undefined) {
+      if (String(thumbnail || '').trim()) {
+        tozaThumb = xavfsizHttpUrl(thumbnail)
+        if (!tozaThumb) {
+          return NextResponse.json({ error: 'Muqova rasmi http:// yoki https:// havola bo‘lishi kerak' }, { status: 400 })
+        }
+      } else {
+        tozaThumb = null
+      }
+    }
+
     const video = await prisma.channelVideo.update({
       where: { id },
       data: {
         ...(sarlavha?.trim() ? { sarlavha: sarlavha.trim().slice(0, 200) } : {}),
         ...(tavsif !== undefined ? { tavsif: tavsif?.trim() || null } : {}),
-        ...(videoUrl?.trim() ? { videoUrl: videoUrl.trim() } : {}),
-        ...(thumbnail !== undefined ? { thumbnail: thumbnail?.trim() || null } : {}),
+        ...(tozaVideoUrl ? { videoUrl: tozaVideoUrl } : {}),
+        ...(tozaThumb !== undefined ? { thumbnail: tozaThumb } : {}),
         ...(Number.isInteger(tartib) ? { tartib } : {}),
         ...(nashr !== undefined ? { nashr: Boolean(nashr) } : {}),
       },

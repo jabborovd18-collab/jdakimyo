@@ -13,8 +13,8 @@ async function toplamYarat({ slug, count, previousIds }) {
   if (!category) {
     return NextResponse.json({ error: "Bunday kategoriya yo'q" }, { status: 400 })
   }
-  if (!Number.isInteger(count) || count < 1 || count > QUIZ_ENG_KOP_SAVOL) {
-    return NextResponse.json({ error: "Savollar soni noto'g'ri" }, { status: 400 })
+  if (!Number.isInteger(count) || count < 5 || count > QUIZ_ENG_KOP_SAVOL) {
+    return NextResponse.json({ error: "Savollar soni kamida 5 ta bo'lishi kerak" }, { status: 400 })
   }
 
   const xavfsizTarix = Array.isArray(previousIds)

@@ -28,7 +28,8 @@ export function useIlovaVideoEkran({ qobiqRef, videoRef, manbaRef, oynatilmoqda,
   }, [kengEkran, cssKengEkran])
 
   useEffect(() => {
-    const uyquniBlokla = async () => {
+    let bekor = false
+    const boshqar = async () => {
       if (typeof navigator === 'undefined' || !navigator.wakeLock?.request) return
       if (!oynatilmoqda || pauzada || document.hidden) {
         if (wakeLockRef.current) {
@@ -39,15 +40,26 @@ export function useIlovaVideoEkran({ qobiqRef, videoRef, manbaRef, oynatilmoqda,
       }
       if (!wakeLockRef.current) {
         try {
-          wakeLockRef.current = await navigator.wakeLock.request('screen')
-          wakeLockRef.current.addEventListener?.('release', () => {
-            wakeLockRef.current = null
+          const sentinel = await navigator.wakeLock.request('screen')
+          if (bekor || document.hidden) {
+            sentinel.release().catch(() => {})
+            return
+          }
+          wakeLockRef.current = sentinel
+          sentinel.addEventListener?.('release', () => {
+            if (wakeLockRef.current === sentinel) wakeLockRef.current = null
           })
         } catch {}
       }
     }
-    uyquniBlokla()
+    boshqar()
+    const onVis = () => {
+      if (!bekor) boshqar()
+    }
+    document.addEventListener('visibilitychange', onVis)
     return () => {
+      bekor = true
+      document.removeEventListener('visibilitychange', onVis)
       if (wakeLockRef.current) {
         wakeLockRef.current.release().catch(() => {})
         wakeLockRef.current = null

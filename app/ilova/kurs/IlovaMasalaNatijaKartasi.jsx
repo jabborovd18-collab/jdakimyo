@@ -1,15 +1,50 @@
 'use client'
 
 import shisha from './IlovaMasalaShishasi.module.css'
-import { useState } from 'react'
+import { useState, useEffect, useRef } from 'react'
+import { ilovaFetch } from '@/lib/ilova-fetch'
 import Ikon from '@/components/Ikon'
 import BoyitilganMatn from '@/components/BoyitilganMatn'
-import { kimyoMatnniLatexga } from '@/lib/kimyo-matn-format'
 import { RANG_STIL } from './masalaRasmSiqish'
 
 function xavfsizRasmHavola(url) {
   const s = String(url || '').trim()
   return /^(\/(?!\/)|https:\/\/)/i.test(s) ? s : ''
+}
+
+function Etiroz({ toplam, masala, topshiriq }) {
+  const [holat, setHolat] = useState(masala.etirozHolati === 'korildi' ? 'Ustoz ko‘rib chiqdi.' :
+    masala.etirozHolati === 'ochiq' ? 'E’tiroz ustozga yuborildi.' : '')
+  const [sabab, setSabab] = useState(0)
+  const [band, setBand] = useState(false)
+  async function yubor() {
+    if (band) return
+    setBand(true)
+    try {
+      const res = await ilovaFetch('/api/ilova/kurs/masala', {
+        method:'POST', headers:{ 'Content-Type':'application/json' }, timeoutMs:12000,
+        body:JSON.stringify({ amal:'etiroz', toplamId:toplam.id, topshiriqId:topshiriq.id,
+          sorovId:topshiriq.sorovId, raqam:masala.raqam, rang:masala.rang, sabab }),
+      })
+      const data = await res.json().catch(() => null)
+      if (res.status === 409) return setHolat('Natija yangilandi. Daftarni qayta oching.')
+      if (res.status === 429) return setHolat('Bir daqiqa kutib, qayta urinib ko‘ring.')
+      if (!res.ok || !data?.success) throw new Error()
+      setHolat(data.holat === 'korildi' ? 'Ustoz ko‘rib chiqdi.' : 'E’tiroz ustozga yuborildi.')
+    } catch { setHolat('Yuborish tasdiqlanmadi. Aloqani tekshirib, yana urinib ko‘ring.') }
+    finally { setBand(false) }
+  }
+  return <details className={shisha.izoh}>
+    <summary>Natijaga e’tiroz</summary>
+    {!(holat.startsWith('Ustoz') || holat.startsWith('E’tiroz')) && <>
+      <select aria-label="E’tiroz sababi" value={sabab} onChange={e=>setSabab(Number(e.target.value))}
+        className="w-full rounded-xl bg-[var(--ilova-bg)] p-3 text-sm">
+        {['Yozuv noto‘g‘ri o‘qilgan','Hisobga qo‘shilmayman','Javob kalitini tekshiring','Boshqa sabab'].map((s,i)=><option key={s} value={i}>{s}</option>)}
+      </select>
+      <button className={shisha.mashq} type="button" disabled={band} onClick={yubor}>{band ? 'Yuborilmoqda…' : 'Ustozga yuborish'}</button>
+    </>}
+    {holat && <p role="status">{holat}</p>}
+  </details>
 }
 
 export default function IlovaMasalaNatijaKartasi({
@@ -18,13 +53,9 @@ export default function IlovaMasalaNatijaKartasi({
   masalalar,
   tanlanganRaqam,
   tanlanganMasala,
-  qolganXatolar,
-  filtrlanganXatolar,
-  joriyXatoIndeksi,
+  qayd,
   xaritaOchiq,
   setXaritaOchiq,
-  xatoRangiFiltr,
-  setXatoRangiFiltr,
   masalaniTanla,
   namunaKorsat,
   setNamunaKorsat,
@@ -32,7 +63,7 @@ export default function IlovaMasalaNatijaKartasi({
   setYechimRasmXato,
   yechimRasmUrindi,
   setYechimRasmUrindi,
-  setQaytaModal,
+  band,
   setOgohlantirishRaqam,
   onVideoOch,
   belgi,
@@ -45,200 +76,85 @@ export default function IlovaMasalaNatijaKartasi({
     tanlanganMasala.yechimKorildi ||
     tanlanganMasala.daftarYechimMatn ||
     tanlanganMasala.daftarYechimRasmUrl ||
-    (topshiriq?.holat === 'tekshirildi' && tanlanganMasala.rang !== 'yechilmagan')
+    (topshiriq?.holat === 'tekshirildi' && (tanlanganMasala.rang === 'toliq_togri' || tanlanganMasala.urinishSoni >= 3))
   )
-  let yechimYozuvi = 'Daftar yechimi (so‘nggi chora)'
+  let yechimYozuvi = 'Tayyor yechimni ochish'
   if (!yechimMavjud) yechimYozuvi = 'Daftar yechimi biriktirilmagan'
   else if (!yechimOchilishiMumkin) yechimYozuvi = 'Avval shu masalani ishlab, tekshirtiring'
   else if (tanlanganMasala.yechimKorildi) yechimYozuvi = yechimKorinyapti ? 'Yechimni yashirish' : 'Yechimni ko‘rsatish'
-
-  const holatSoni = [
-    { key: 'toliq_togri', val: topshiriq?.yashilSoni ?? 0 },
-    { key: 'faqat_kalit', val: topshiriq?.binafshaSoni ?? 0 },
-    { key: 'yechim_togri_kalit_xato', val: topshiriq?.kulrangSoni ?? 0 },
-    { key: 'xato_yechilgan', val: topshiriq?.sariqSoni ?? 0 },
-    { key: 'yechilmagan', val: topshiriq?.qizilSoni ?? masalalar.length },
-  ]
+  const [filtr, setFiltr] = useState('hamma')
+  const [yol, setYol] = useState(null)
+  const [bet, setBet] = useState(0)
+  const dialog = useRef(null)
+  const xato = m => ['xato_yechilgan', 'yechim_togri_kalit_xato'].includes(m.rang)
+  const guruh = m => xato(m) ? 'xato' : m.rang === 'yechilmagan' ? 'qolgan' : m.rang === 'faqat_kalit' ? 'binafsha' : 'hamma'
+  const tanla = k => k === 'hamma' ? masalalar : masalalar.filter(m => guruh(m) === k)
+  const tur = tanlanganMasala ? guruh(tanlanganMasala) : 'hamma'
+  const yonalish = yol === 'hamma' ? 'hamma' : tur
+  const navbat = tanla(yonalish)
+  const indeks = navbat.findIndex(m => m.raqam === tanlanganRaqam)
+  const royxat = tanla(filtr)
+  const start = Math.min(bet, Math.max(0, Math.ceil(royxat.length / 20) - 1)) * 20
+  const nomlar = { hamma: 'Barchasi', xato: 'Xatolar', qolgan: 'Qolgan', binafsha: 'Binafsha' }
+  const boshqa = tanlanganMasala?.usulRaqami && masalalar.find(m => m.raqam !== tanlanganRaqam && m.usulRaqami === tanlanganMasala?.usulRaqami && m.rang !== 'toliq_togri' && !m.yechimKorildi)
+  const urinish = tanlanganMasala?.urinishSoni ?? (tur === 'qolgan' ? 0 : 1)
+  const namuna = (urinish >= 3 || tanlanganMasala?.yechimKorildi || tur === 'hamma') && (videoBor || tanlanganMasala?.namunaMasalasi)
+  useEffect(() => {
+    const el = dialog.current
+    if (!el) return
+    if (xaritaOchiq) {
+      if (!el.open) el.showModal()
+    } else if (el.open) {
+      el.close()
+    }
+  }, [xaritaOchiq])
   const xavfsizYechimRasm = xavfsizRasmHavola(tanlanganMasala?.daftarYechimRasmUrl)
-
   return (
     <>
-      <div className={`${shisha.panel} rounded-2xl border border-[var(--ilova-border)] bg-[var(--ilova-surface)] overflow-hidden`}>
-        <button
-          type="button"
-          aria-expanded={xaritaOchiq}
-          onClick={() => setXaritaOchiq((v) => !v)}
-          className="jda-bosish w-full min-h-[44px] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-left hover:bg-white/[0.03] transition"
-        >
-          <div className="flex items-center gap-2 min-w-0">
-            <Ikon nom="jadval" olcham={15} className="text-cyan-300 shrink-0" />
-            <span className="text-xs font-extrabold text-white">Masalalar xaritasi</span>
-            <span className="text-xs text-[var(--ilova-muted)]">
-              ({topshiriq?.yashilSoni ?? 0}/{toplam?.masalaSoni || masalalar.length})
-            </span>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <span className="rounded-lg border border-[var(--ilova-border)] bg-white/5 px-2.5 py-1 text-xs font-bold text-cyan-200">
-              {xaritaOchiq ? 'Yig‘ish ▴' : 'Ochish ▾'}
-            </span>
-          </div>
+      <div className={shisha.boshqar}>
+        <button type="button" aria-label="Oldingi masala" disabled={navbat.length < 2} onClick={() => masalaniTanla(navbat[(indeks + navbat.length - 1) % navbat.length].raqam)}>←</button>
+        <button type="button" aria-haspopup="dialog" onClick={() => {
+          const ochish = yol === tur ? tur : 'hamma'
+          setFiltr(ochish)
+          setBet(Math.max(0, Math.floor(tanla(ochish).indexOf(tanlanganMasala) / 20)))
+          qayd('xarita')
+          setXaritaOchiq(true)
+        }}>
+          <strong>Masalalar xaritasi</strong>
+          <small>{nomlar[yonalish]} · {indeks + 1}/{navbat.length}</small>
         </button>
-
-        {xaritaOchiq && (
-          <div className="border-t border-[var(--ilova-border)] p-3 space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--ilova-muted)]">
-              <span>Tahlil uchun masalani tanlang</span>
-              <span>O‘tish: ≥ {toplam?.yashilMin ?? 26} ✓, ≤ {toplam?.binafshaMax ?? 4} ●</span>
-            </div>
-            <div className="grid grid-cols-5 gap-1.5 text-center">
-              {holatSoni.map((item) => {
-                const st = RANG_STIL[item.key]
-                return (
-                  <div key={item.key} className="rounded-xl border border-[var(--ilova-border)] bg-white/[0.03] px-1 py-1.5">
-                    <div className="flex items-center justify-center gap-1 text-xs font-extrabold text-white">
-                      <span className={`h-2 w-2 rounded-full ${st.nuqta}`} />
-                      <span>{st.belgi}</span>
-                      <span>{item.val}</span>
-                    </div>
-                    <div className="text-xs text-[var(--ilova-muted)] mt-0.5 truncate">{st.qisqa}</div>
-                  </div>
-                )
-              })}
-            </div>
-            <div className="grid grid-cols-5 sm:grid-cols-6 gap-1.5">
-              {masalalar.map((m) => {
-                const st = RANG_STIL[m.rang] || RANG_STIL.yechilmagan
-                const tanlangan = m.raqam === tanlanganRaqam
-                return (
-                  <button
-                    key={m.raqam}
-                    type="button"
-                    onClick={() => masalaniTanla(m.raqam, { xaritaniYop: true })}
-                    aria-label={`${m.raqam}-masala (${st.nomi})`}
-                    className={`jda-bosish relative min-h-[44px] flex items-center justify-center gap-1 rounded-xl border py-2 text-xs font-extrabold transition ${
-                      tanlangan ? st.aktiv : st.katak
-                    }`}
-                  >
-                    <span>{m.raqam}</span>
-                    <span aria-hidden="true" className="opacity-85">{st.belgi}</span>
-                    {m.raqamAlmashgan && (
-                      <span className="absolute -top-1 -right-1 rounded-full bg-cyan-400 px-1 text-xs font-black text-slate-950">
-                        ⇄
-                      </span>
-                    )}
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-        )}
+        <button type="button" aria-label="Keyingi masala" disabled={navbat.length < 2} onClick={() => masalaniTanla(navbat[(indeks + 1) % navbat.length].raqam)}>→</button>
       </div>
-
-      {topshiriq?.holat === 'tekshirilmoqda' ? (
-        <div className="rounded-2xl border border-cyan-400/35 bg-cyan-500/10 px-3.5 py-2.5 text-xs text-cyan-100">
-          Daftaringiz tekshirilmoqda — tekshiruv yakunlanishi bilan barcha masalalar bo‘yicha xulosa shu yerda ochiladi.
-        </div>
-      ) : topshiriq?.holat !== 'tekshirildi' ? (
-        <div className="rounded-2xl border border-dashed border-[var(--ilova-border)] bg-[var(--ilova-surface)]/80 px-3.5 py-2.5 text-xs text-slate-300">
-          Daftar rasmini yuklang — tekshiruv tugagach qolgan xatolar tahlili shu yerda chiqadi.
-        </div>
-      ) : qolganXatolar.length === 0 ? (
-        <div className="rounded-2xl border border-emerald-400/35 bg-emerald-500/10 p-4 text-center space-y-2.5">
-          <div className="text-sm font-extrabold text-emerald-200">Barcha masalalar to‘g‘ri ✓</div>
-          <p className="text-xs text-slate-300">
-            Xatolar qolmadi — istalgan masalani ko‘rish uchun «Masalalar xaritasi» ni oching yoki 0 dan qayta yeching.
-          </p>
-          <button
-            type="button"
-            onClick={() => setQaytaModal(true)}
-            className="jda-bosish min-h-[44px] inline-flex items-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-500/15 px-3.5 py-2 text-xs font-extrabold text-amber-200"
-          >
-            <Ikon nom="qayta" olcham={14} /> Qayta yechish (natija yangilanadi)
-          </button>
-        </div>
-      ) : (
-        <div className={`${shisha.panel} rounded-2xl border border-[var(--ilova-border)] bg-[var(--ilova-surface)] p-3 space-y-2.5`}>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="text-xs font-extrabold text-white">
-              Qayta ko‘rib chiqing <span className="text-amber-300">({qolganXatolar.length} ta)</span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                disabled={!filtrlanganXatolar.length || (filtrlanganXatolar.length === 1 && joriyXatoIndeksi === 0)}
-                onClick={() => {
-                  const prevIdx = joriyXatoIndeksi > 0 ? joriyXatoIndeksi - 1 : filtrlanganXatolar.length - 1
-                  const nishon = filtrlanganXatolar[prevIdx]
-                  if (nishon) masalaniTanla(nishon.raqam)
-                }}
-                className="jda-bosish min-h-[44px] rounded-lg border border-[var(--ilova-border)] bg-white/5 px-3 py-1.5 text-xs font-bold text-slate-200 disabled:opacity-40"
-              >
-                ← Oldingi
-              </button>
-              <span className="text-xs font-bold text-[var(--ilova-muted)] tabular-nums px-1">
-                {joriyXatoIndeksi >= 0 ? `${joriyXatoIndeksi + 1}/${filtrlanganXatolar.length}` : '—'}
-              </span>
-              <button
-                type="button"
-                disabled={!filtrlanganXatolar.length || (filtrlanganXatolar.length === 1 && joriyXatoIndeksi === 0)}
-                onClick={() => {
-                  const nextIdx =
-                    joriyXatoIndeksi >= 0 && joriyXatoIndeksi + 1 < filtrlanganXatolar.length ? joriyXatoIndeksi + 1 : 0
-                  const nishon = filtrlanganXatolar[nextIdx]
-                  if (nishon) masalaniTanla(nishon.raqam)
-                }}
-                className="jda-bosish min-h-[44px] rounded-lg border border-[var(--ilova-border)] bg-white/5 px-3 py-1.5 text-xs font-bold text-slate-200 disabled:opacity-40"
-              >
-                Keyingi →
-              </button>
-            </div>
+      <dialog ref={dialog} aria-label="Masalalar xaritasi" className={shisha.xarita} onCancel={() => setXaritaOchiq(false)}>
+        {xaritaOchiq && <>
+          <div className="flex items-center justify-between">
+            <strong>Masalalar xaritasi</strong>
+            <button type="button" aria-label="Xaritani yopish" onClick={() => setXaritaOchiq(false)}>×</button>
           </div>
-
-          <div className="flex flex-wrap gap-1.5">
-            <button
-              type="button"
-              onClick={() => {
-                setXatoRangiFiltr('barchasi')
-                if (qolganXatolar[0] && qolganXatolar.every((m) => m.raqam !== tanlanganRaqam)) {
-                  masalaniTanla(qolganXatolar[0].raqam)
-                }
-              }}
-              className={`min-h-[44px] rounded-full px-3 py-1 text-xs font-bold transition ${
-                xatoRangiFiltr === 'barchasi'
-                  ? 'bg-cyan-400 text-slate-950'
-                  : 'border border-[var(--ilova-border)] bg-white/5 text-slate-300'
-              }`}
-            >
-              Barchasi ({qolganXatolar.length})
-            </button>
-            {['yechim_togri_kalit_xato', 'xato_yechilgan', 'faqat_kalit', 'yechilmagan'].map((k) => {
-              const soni = qolganXatolar.filter((m) => m.rang === k).length
-              if (soni === 0) return null
-              const st = RANG_STIL[k]
-              const faol = xatoRangiFiltr === k
-              return (
-                <button
-                  key={k}
-                  type="button"
-                  onClick={() => {
-                    setXatoRangiFiltr(k)
-                    const birinchi = qolganXatolar.find((m) => m.rang === k)
-                    if (birinchi) masalaniTanla(birinchi.raqam)
-                  }}
-                  className={`min-h-[44px] inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold transition ${
-                    faol ? 'bg-white text-slate-950' : 'border border-[var(--ilova-border)] bg-white/5 text-slate-300'
-                  }`}
-                >
-                  <span className={`h-2 w-2 rounded-full ${st.nuqta}`} />
-                  <span>{st.belgi} {st.qisqa} ({soni})</span>
-                </button>
-              )
+          <details>
+            <summary onClick={e => { if (!e.currentTarget.parentElement.open) qayd('ranglar') }}>Ranglar ma’nosi</summary>
+            {Object.entries(RANG_STIL).map(([k, st]) => <p key={k} className="py-1">
+              <span className={'mr-2 inline-block size-3 rounded-full ' + st.nuqta} />
+              <strong>{st.qisqa}</strong> · {k === 'faqat_kalit' ? 'Faqat javob yoki yordam bilan' : k === 'yechilmagan' ? 'Hali tekshirilmagan' : st.nomi}
+            </p>)}
+            <p className="mt-2">O‘tish uchun kamida {toplam?.yashilMin ?? 26} ta yashil kerak. Qolgan ranglar bo‘yicha ruxsat etilgan sonlar quyida.</p>
+            <p>Binafsha ≤ {toplam?.binafshaMax ?? 4} · Kulrang ≤ {toplam?.kulrangMax ?? 0} · Sariq ≤ {toplam?.sariqMax ?? 0} · Qizil ≤ {toplam?.qizilMax ?? 0}</p>
+          </details>
+          <div className="grid grid-cols-2 gap-1">
+            {Object.entries(nomlar).map(([k, nom]) => <button key={k} type="button" disabled={!tanla(k).length} aria-pressed={filtr === k} onClick={() => {setFiltr(k); setBet(0)}}>{nom} ({tanla(k).length})</button>)}
+          </div>
+          {royxat.length > 20 && <div className="flex flex-wrap gap-1 my-2">
+            {Array.from({length: Math.ceil(royxat.length / 20)}, (_, i) => <button className="grow" type="button" key={i} aria-pressed={start === i * 20} onClick={() => setBet(i)}>{royxat[i * 20].raqam}–{royxat[Math.min(royxat.length, i * 20 + 20) - 1].raqam}</button>)}
+          </div>}
+          <div className="grid grid-cols-5 gap-1.5 mt-2">
+            {royxat.slice(start, start + 20).map(m => {
+              const st = RANG_STIL[m.rang] || RANG_STIL.yechilmagan
+              const nom = m.rang === 'faqat_kalit' && m.yechimKorildi ? 'Yordam bilan' : st.nomi
+              return <button type="button" key={m.raqam} aria-label={m.raqam + '-masala (' + nom + ')'} aria-current={m.raqam === tanlanganRaqam} className={st.katak} onClick={() => { setYol(filtr); masalaniTanla(m.raqam, { xaritaniYop: true }) }}>{m.raqam} {st.belgi}</button>
             })}
           </div>
-        </div>
-      )}
-
+        </>}
+      </dialog>
       {tanlanganMasala && (
         <div
           key={`masala-${tanlanganMasala.raqam}`}
@@ -251,15 +167,15 @@ export default function IlovaMasalaNatijaKartasi({
                 {(() => {
                   const st = RANG_STIL[tanlanganMasala.rang] || RANG_STIL.yechilmagan
                   return (
-                    <span className={`rounded-full border px-2.5 py-0.5 text-xs font-bold ${st.badge}`}>
-                      {st.belgi} {st.nomi}
+                    <span className={`rounded-full border px-2.5 py-0.5 text-xs font-bold ${st.badge} ${shisha.baho}`}>
+                      {st.belgi} {tanlanganMasala.yechimKorildi && tanlanganMasala.rang === 'faqat_kalit' ? 'Yechim ko‘rilgan' : st.nomi}
                     </span>
                   )
                 })()}
               </div>
               {tanlanganMasala.raqamAlmashgan && (
                 <p className="text-xs text-cyan-300 mt-1">
-                  Raqami biroz almashgan bo‘lsa ham, to‘g‘ri masala sifatida qabul qilindi ✓
+                  Daftardagi raqam to‘plamdagi raqamga mos kelmadi. Masala shartini tekshiring.
                 </p>
               )}
             </div>
@@ -268,12 +184,15 @@ export default function IlovaMasalaNatijaKartasi({
             </span>
           </div>
 
+          {tanlanganMasala.maydaXato && <div className={shisha.qadam}><BoyitilganMatn matn={tanlanganMasala.maydaXato} /></div>}
+          {(tanlanganMasala.oqilganYechim || tanlanganMasala.oqilganKalit || (tanlanganMasala.tavsif && tur !== 'qolgan')) && <details className={shisha.izoh}>
+            <summary onClick={e => { if (!e.currentTarget.parentElement.open) qayd('tafsilot', tanlanganRaqam) }}>Tekshiruv tafsilotlari</summary>
           {tanlanganMasala.oqilganYechim && (
             <div className="rounded-xl border border-[var(--ilova-border)] bg-[var(--ilova-surface-2)] px-3 py-2 text-xs [--v3-urgu:#67e8f9] [--v3-matn:var(--ilova-text)] [--v3-fon:var(--ilova-bg)] [--v3-chiziq:rgba(255,255,255,0.12)]">
               <div className="text-xs font-bold uppercase tracking-wider text-[var(--ilova-muted)] mb-1">
                 Daftaringizdan o‘qilgan yechim:
               </div>
-              <BoyitilganMatn matn={kimyoMatnniLatexga(tanlanganMasala.oqilganYechim)} />
+              <BoyitilganMatn matn={tanlanganMasala.oqilganYechim} />
             </div>
           )}
 
@@ -282,36 +201,49 @@ export default function IlovaMasalaNatijaKartasi({
               <span className="text-[var(--ilova-muted)]">Javob: </span>
               <span className="font-bold text-white inline-block">
                 <BoyitilganMatn
-                  matn={kimyoMatnniLatexga(tanlanganMasala.oqilganKalit)}
+                  matn={tanlanganMasala.oqilganKalit}
                   className="inline-block [&_p]:inline space-y-0"
                 />
               </span>
             </div>
           )}
 
-          {tanlanganMasala.maydaXato && (
-            <div className="rounded-xl border border-amber-400/35 bg-amber-500/10 px-3 py-2 text-xs text-amber-100 [--v3-urgu:#fde68a] [--v3-matn:var(--ilova-text)] [--v3-fon:var(--ilova-bg)] [--v3-chiziq:rgba(251,191,36,0.25)]">
-              <span className="font-extrabold">Eslatma: </span>
-              <BoyitilganMatn
-                matn={kimyoMatnniLatexga(tanlanganMasala.maydaXato)}
-                className="inline [&_p]:inline space-y-0"
-              />
-            </div>
-          )}
-
-          {tanlanganMasala.tavsif && (
+          {tanlanganMasala.tavsif && tanlanganMasala.tavsif !== tanlanganMasala.maydaXato && (
             <div className="text-xs leading-relaxed text-slate-300 [--v3-urgu:#67e8f9] [--v3-matn:var(--ilova-text)] [--v3-fon:var(--ilova-bg)] [--v3-chiziq:rgba(255,255,255,0.12)]">
-              <BoyitilganMatn matn={kimyoMatnniLatexga(tanlanganMasala.tavsif)} />
+              <BoyitilganMatn matn={tanlanganMasala.tavsif} />
             </div>
           )}
 
+          {tur !== 'qolgan' && <Etiroz key={[topshiriq?.sorovId,tanlanganRaqam,tanlanganMasala.etirozHolati].join('-')} topshiriq={topshiriq} toplam={toplam} masala={tanlanganMasala} />}
+          </details>}
+          {tur !== 'qolgan' && (tur !== 'hamma' || namuna || yechimMavjud) && <details className={shisha.izoh}>
+            <summary onClick={e => { if (!e.currentTarget.parentElement.open) qayd('yordam', tanlanganRaqam) }}>{tur === 'hamma' ? 'Yechimni solishtirish' : 'Yordam olish'}</summary>
+            {urinish < 2 && tur !== 'hamma' && !tanlanganMasala.yechimKorildi && <p>Hisobni tekshirib, tuzatilgan betni yuboring. Ikkinchi urinishdan so‘ng maslahat ochiladi.</p>}
+            {(urinish >= 2 || tanlanganMasala.yechimKorildi) && <>
+          {topshiriq?.holat === 'tekshirildi' && tanlanganMasala.rang !== 'toliq_togri' && (
+            <p className={shisha.qadam}>
+              <strong>Keyingi qadam</strong>
+              {tanlanganMasala.yechimKorildi
+                ? 'Yechimni yashirib, masalani mustaqil ishlab ko‘ring. Yechim ko‘rilgani haqidagi belgi saqlanadi.'
+                : ({
+                    yechilmagan: 'Masala raqamini aniq yozing. Yechim tushgan betni tanlab yuboring.',
+                    faqat_kalit: 'Formulani, sonlarni qanday qo‘yganingizni va hisobni yozib, yangi surat yuboring.',
+                    yechim_togri_kalit_xato: 'Oxirgi hisobni, vergul o‘rnini va o‘lchov birligini tekshirib, javobni qayta yozing.',
+                    xato_yechilgan: 'Daftaringizni o‘qilgan yozuv bilan solishtiring. Formula va hisobni tekshirib, tuzatilgan betni yuboring.',
+                  })[tanlanganMasala.rang]}
+            </p>
+          )}
+            </>}
+            {urinish === 2 && !tanlanganMasala.yechimKorildi && tur !== 'hamma' && (videoBor || tanlanganMasala.namunaMasalasi || yechimMavjud) && <p>Uchinchi urinishdan so‘ng qo‘shimcha yordam ochiladi.</p>}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+            {namuna && <>
             <button
               type="button"
               disabled={!videoBor && !tanlanganMasala.namunaMasalasi}
               onClick={() => {
                 const nv = tanlanganMasala.namunaVideo
                 if (nv?.id && onVideoOch) {
+                  qayd('video', tanlanganRaqam)
                   onVideoOch(nv.id, {
                     startSec: nv.startSec ?? null,
                     endSec: nv.endSec ?? null,
@@ -319,6 +251,7 @@ export default function IlovaMasalaNatijaKartasi({
                     usulRaqami: tanlanganMasala.usulRaqami,
                   })
                 } else if (tanlanganMasala.namunaMasalasi) {
+                  if (!namunaKorsat) qayd('namuna', tanlanganRaqam)
                   setNamunaKorsat((v) => !v)
                 }
               }}
@@ -334,16 +267,18 @@ export default function IlovaMasalaNatijaKartasi({
               <button
                 type="button"
                 aria-expanded={namunaKorsat}
-                onClick={() => setNamunaKorsat((ochiq) => !ochiq)}
+                onClick={() => { if (!namunaKorsat) qayd('namuna', tanlanganRaqam); setNamunaKorsat(!namunaKorsat) }}
                 className="jda-bosish min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl border border-cyan-400/35 bg-cyan-500/10 text-xs font-bold text-cyan-200"
               >
                 <Ikon nom="kitob" olcham={14} />
                 {namunaKorsat ? 'Namunani yashirish' : 'Namunani ko‘rish'}
               </button>
             )}
+            </>}
+            {yechimOchilishiMumkin && (
             <button
               type="button"
-              disabled={!yechimOchilishiMumkin}
+              disabled={!yechimOchilishiMumkin || (band && !tanlanganMasala.yechimKorildi)}
               onClick={() => {
                 if (!yechimOchilishiMumkin) return
                 if (tanlanganMasala.yechimKorildi) setYashirinYechim(yechimKorinyapti ? tanlanganRaqam : null)
@@ -357,14 +292,15 @@ export default function IlovaMasalaNatijaKartasi({
               <Ikon nom="kitob" olcham={14} />
               {yechimYozuvi}
             </button>
+            )}
           </div>
 
-          {namunaKorsat && tanlanganMasala.namunaMasalasi && (
+          {namuna && namunaKorsat && tanlanganMasala.namunaMasalasi && (
             <div className="rounded-xl border border-cyan-400/30 bg-cyan-500/10 p-3 text-xs text-slate-100 [--v3-urgu:#67e8f9] [--v3-matn:var(--ilova-text)] [--v3-fon:var(--ilova-bg)] [--v3-chiziq:rgba(34,211,238,0.25)]">
               <div className="font-extrabold text-cyan-200 mb-1">
                 O‘xshash namuna ({tanlanganMasala.usulRaqami}-usul):
               </div>
-              <BoyitilganMatn matn={kimyoMatnniLatexga(tanlanganMasala.namunaMasalasi)} />
+              <BoyitilganMatn matn={tanlanganMasala.namunaMasalasi} />
             </div>
           )}
 
@@ -375,7 +311,7 @@ export default function IlovaMasalaNatijaKartasi({
               </div>
               {tanlanganMasala.daftarYechimMatn && (
                 <div className="text-xs text-slate-100 leading-relaxed">
-                  <BoyitilganMatn matn={kimyoMatnniLatexga(tanlanganMasala.daftarYechimMatn)} />
+                  <BoyitilganMatn matn={tanlanganMasala.daftarYechimMatn} />
                 </div>
               )}
               {xavfsizYechimRasm && (
@@ -417,6 +353,8 @@ export default function IlovaMasalaNatijaKartasi({
               )}
             </div>
           )}
+          </details>}
+          {tanlanganMasala.yechimKorildi && tur !== 'qolgan' && boshqa && <button type="button" className={shisha.mashq} onClick={() => { setYol(null); masalaniTanla(boshqa.raqam) }}>Mustaqil mashq · {boshqa.raqam}-masala →</button>}
         </div>
       )}
     </>

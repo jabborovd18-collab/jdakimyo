@@ -12,6 +12,7 @@ import {
   ChatXatosi, MAX_QADALGAN_SUHBAT, MAX_UZUNLIK, ODAM, blokHolati, qatnashchimi, sherik, yozishMumkinmi,
 } from '@/lib/chat'
 import { xabarYubor } from '@/lib/bildirishnoma'
+import { doskaBloklaJavob } from '@/lib/doska-himoya'
 
 async function suhbatniTekshir(id, menId) {
   const suhbat = await prisma.conversation.findUnique({
@@ -33,6 +34,8 @@ export async function GET(request, { params }) {
     if (!session?.user) {
       return NextResponse.json({ error: 'Tizimga kirmagansiz' }, { status: 401 })
     }
+    const doskaXato = doskaBloklaJavob(session, 'Elektron doskada shaxsiy chat yopiq')
+    if (doskaXato) return doskaXato
 
     const { id } = await params
     const menId = session.user.id
@@ -106,6 +109,8 @@ export async function POST(request, { params }) {
     if (!session?.user) {
       return NextResponse.json({ error: 'Tizimga kirmagansiz' }, { status: 401 })
     }
+    const doskaXato = doskaBloklaJavob(session, 'Elektron doskada shaxsiy chat yopiq')
+    if (doskaXato) return doskaXato
 
     const { id } = await params
     const menId = session.user.id
@@ -208,6 +213,8 @@ export async function PUT(request, { params }) {
     if (!session?.user) {
       return NextResponse.json({ error: 'Tizimga kirmagansiz' }, { status: 401 })
     }
+    const doskaXato = doskaBloklaJavob(session, 'Elektron doskada shaxsiy chat yopiq')
+    if (doskaXato) return doskaXato
 
     const { id } = await params
     const menId = session.user.id
@@ -311,6 +318,8 @@ export async function DELETE(request, { params }) {
     if (!session?.user) {
       return NextResponse.json({ error: 'Tizimga kirmagansiz' }, { status: 401 })
     }
+    const doskaXato = doskaBloklaJavob(session, 'Elektron doskada shaxsiy chat yopiq')
+    if (doskaXato) return doskaXato
 
     const { id } = await params
     const menId = session.user.id

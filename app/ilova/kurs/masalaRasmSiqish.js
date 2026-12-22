@@ -56,18 +56,36 @@ const MAX_KIRUVCHI_MB = 25
 const MIN_RASM_OLCHAM = 200
 const MAX_RASM_TOLIQ_OLCHAM = 1600
 
-export function tarmoqXatoMatni(e, standart = 'Internet aloqasini tekshirib qayta urinib ko‘ring.') {
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-    return 'Internet aloqasi uzilgan. Tarmoqni yoqib qayta urinib ko‘ring — rasmlar saqlanib turibdi.'
+export function masalaYoriq(status, sabab, amal = 'yuborish', tur = '') {
+  if (status === 401) return 'Kirish muddati tugadi. Asl rasmlarni saqlab, hisobingizga qayta kiring.'
+  if (status === 403 && tur === 'URINISH') return 'Bu masala yechimi uchinchi urinishdan keyin ochiladi.'
+  if (status === 403) {
+    const matn = String(sabab || '')
+    if (/video|PDF/i.test(matn)) return 'Darsga qayting. Avval videoni ko‘ring va PDF qo‘llanmani o‘qing.'
+    if (/oldingi/i.test(matn)) return 'Darslar yo‘lagiga qaytib, oldingi majburiy darsni yakunlang.'
+    if (/daftar|urinib/i.test(matn)) return 'Avval shu masalaning yechimini daftarga yozib, rasmini tekshirtiring.'
+    if (/obuna|sinov/i.test(matn)) return 'Profilingizda kursga kirish muddatini tekshiring. Kerak bo‘lsa, ustozga murojaat qiling.'
+    return 'Bu to‘plamga kirish yopiq. Darsga qayting yoki ustozga murojaat qiling.'
   }
-  const msg = String(e?.message || '')
-  if (e?.name === 'AbortError' || /abort|timeout/i.test(msg)) {
-    return 'Internet juda sekin yoki server javobi kechikdi. Qayta urinib ko‘ring — rasmlar saqlanib turibdi.'
+  if (status === 404 && amal === 'yechim') return 'Tayyor yechim topilmadi. Masala raqamini ustozga yuboring.'
+  if (status === 404) return 'To‘plam topilmadi. Darslar yo‘lagiga qaytib, to‘plamni qayta tanlang.'
+  if (status === 413) return 'Jami hajm 4 MB dan oshdi. Bir necha betni olib tashlang va ularni alohida yuboring.'
+  if (status === 429) return /7 soniya/.test(sabab || '') ? 'Oldingi tekshiruv hozirgina tugadi. 7 soniya kuting.' : 'Urinishlar ko‘paydi. Biroz kutib, yana urinib ko‘ring.'
+  if (status === 422) return tur === 'boshqa_toplam'
+    ? 'Masala raqamlari mos kelmadi. Dars va to‘plamni tekshiring yoki mos sahifani tanlang.'
+    : 'Yechimni o‘qib bo‘lmadi. Raqamlar va yozuvlar to‘liq ko‘rinadigan qilib, yorug‘ joyda qayta suratga oling.'
+  if (status === 409) {
+    if (tur === 'KALIT') return 'Javoblar yangilandi. Ustozdan daftaringizni qayta tekshirishni so‘rang.'
+    if (tur === 'YANGILANDI') return 'Daftar holati o‘zgardi. Yangilangan natijani tekshiring.'
+    if (tur === 'NAVBAT') return 'Oldingi sahifalar navbatda. Natija chiqqach, faqat yangi sahifalarni yuboring.'
+    if (/avval tekshirilgan|bir xil rasm/i.test(sabab || '')) return 'Bu sahifa avval yuborilgan. Natijani ko‘ring yoki yangi surat tanlang.'
+    return 'Boshqa tekshiruv hali tugamadi. Holatni tekshiring va natija chiqquncha qayta yubormang.'
   }
-  if (/failed to fetch|networkerror|network request/i.test(msg)) {
-    return 'Serverga ulanib bo‘lmadi. Internet barqarorlashgach qayta urinib ko‘ring.'
-  }
-  return msg || standart
+  if (amal === 'ochish') return 'To‘plam ochilmadi. Aloqani tekshirib, «Yangilash»ni bosing. Takrorlansa, dars nomini ustozga yuboring.'
+  if (amal === 'yechim') return 'Yechim ochilmadi. Holatni yangilab, shu masalani qayta tanlang.'
+  if (amal === 'qayta') return 'Qayta boshlash tasdiqlanmadi. Avval joriy natijani tekshiring.'
+  if (status === 400) return 'Rasmni qabul qilib bo‘lmadi. Sahifani JPG yoki PNG ko‘rinishida qayta tanlang.'
+  return 'Daftar qabul qilingani tasdiqlanmadi. Rasmlar shu oynada qoldi. Avval holatni tekshiring.'
 }
 
 async function faylXeshHisobla(fayl) {
@@ -84,7 +102,44 @@ async function faylXeshHisobla(fayl) {
   return `${fayl.name}:${fayl.size}:${fayl.lastModified || 0}`
 }
 
-export async function rasmSiqVaTekshir(aslFayl) {
+function yonTomon(p,w,h) {
+  const rows = new Float64Array(h)
+  const gray = i => p[i * 4 + 1]
+  const ink=new Uint8Array(w*h); let count = 0
+  for (let y=6;y<h-6;y++) for (let x=6;x<w-6;x++) {
+    const i=y*w+x
+    if (gray(i)>155 || gray(i)+25 > Math.min(gray(i-5),gray(i+5),gray(i-5*w),gray(i+5*w))) continue
+    count++;ink[i]=1
+    rows[y]++
+  }
+  let dx=0,dy=0
+  for(let y=4;y<h-4;y++) for(let x=4;x<w-4;x++){
+    const i=y*w+x
+    if(!ink[i]) continue
+    for(let d=7;d<=18;d++) for(let j=-3;j<=3;j++) {
+      if(x+d<w) dx+=ink[i+d+j*w]
+      if(y+d<h) dy+=ink[i+d*w+j]
+    }
+  }
+  // Yonboshlagan satrlar va raqamlar yig‘ilgan chet aniq bo‘lsagina buramiz.
+  if (count < 320 || dy < dx * 1.28 || !dy) return 0
+  const markaz = rows.reduce((s,v,i)=>s+i*v,0)/(count*h)
+  return markaz < 0.43 ? 270 : markaz > 0.57 ? 90 : 0
+}
+
+function daftarBurchagi(img,w,h) {
+  try {
+    const c = document.createElement('canvas')
+    const scale = Math.min(1,450 / Math.max(w,h))
+    c.width = Math.round(w*scale)
+    c.height = Math.round(h*scale)
+    const ctx = c.getContext('2d')
+    ctx.drawImage(img,0,0,c.width,c.height)
+    return yonTomon(ctx.getImageData(0,0,c.width,c.height).data,c.width,c.height)
+  } catch { return 0 }
+}
+
+export async function rasmSiqVaTekshir(aslFayl, burish = null) {
   if (!aslFayl) throw new Error('Fayl tanlanmadi')
   const svgmi = /svg/i.test(aslFayl.type || '') || /\.svg$/i.test(aslFayl.name || '')
   const rasmFormatmi =
@@ -118,35 +173,66 @@ export async function rasmSiqVaTekshir(aslFayl) {
     const yangiW = Math.max(1, Math.round(w * masshtab))
     const yangiH = Math.max(1, Math.round(h * masshtab))
 
+    const burchak = burish ?? daftarBurchagi(img,w,h)
+    const yon = burchak === 90 || burchak === 270
     let yakuniyFayl = aslFayl
-    const qaytaKodla = masshtab < 1 || aslFayl.size > 380 * 1024 || aslFayl.type !== 'image/jpeg'
+    const qaytaKodla = burchak !== 0 || masshtab < 1 || aslFayl.size > 380 * 1024 || aslFayl.type !== 'image/jpeg'
 
     if (qaytaKodla && typeof document !== 'undefined') {
       const canvas = document.createElement('canvas')
-      canvas.width = yangiW
-      canvas.height = yangiH
-      const ctx = canvas.getContext('2d')
-      if (ctx) {
-        ctx.fillStyle = '#ffffff'
-        ctx.fillRect(0, 0, yangiW, yangiH)
-        ctx.drawImage(img, 0, 0, yangiW, yangiH)
-        let blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.82))
-        if (blob && blob.size > MAQSAD_BET_BAYT) {
-          for (const sifat of [0.7, 0.58]) {
-            const kichikroq = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', sifat))
-            if (kichikroq && kichikroq.size > 1024) {
-              blob = kichikroq
-              if (blob.size <= MAQSAD_BET_BAYT) break
+      try {
+        canvas.width = yon ? yangiH : yangiW
+        canvas.height = yon ? yangiW : yangiH
+        const ctx = canvas.getContext('2d')
+        if (ctx) {
+          ctx.translate(canvas.width / 2, canvas.height / 2)
+          ctx.rotate(burchak * Math.PI / 180)
+          ctx.translate(-yangiW / 2, -yangiH / 2)
+          ctx.fillStyle = '#ffffff'
+          ctx.fillRect(0, 0, yangiW, yangiH)
+          ctx.drawImage(img, 0, 0, yangiW, yangiH)
+          let blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.82))
+          if (blob && blob.size > MAQSAD_BET_BAYT) {
+            for (const sifat of [0.7, 0.58]) {
+              const kichikroq = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', sifat))
+              if (kichikroq && kichikroq.size > 1024) {
+                blob = kichikroq
+                if (blob.size <= MAQSAD_BET_BAYT) break
+              }
             }
           }
+          if (blob && blob.size > MAQSAD_BET_BAYT && Math.max(yangiW, yangiH) > 1280) {
+            const kichScale = 1280 / Math.max(yangiW, yangiH)
+            const kW = Math.max(1, Math.round(yangiW * kichScale))
+            const kH = Math.max(1, Math.round(yangiH * kichScale))
+            canvas.width = yon ? kH : kW
+            canvas.height = yon ? kW : kH
+            const ctx2 = canvas.getContext('2d')
+            if (ctx2) {
+              ctx2.translate(canvas.width / 2, canvas.height / 2)
+              ctx2.rotate(burchak * Math.PI / 180)
+              ctx2.translate(-kW / 2, -kH / 2)
+              ctx2.fillStyle = '#ffffff'
+              ctx2.fillRect(0, 0, kW, kH)
+              ctx2.drawImage(img, 0, 0, kW, kH)
+              const kichBlob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.52))
+              if (kichBlob && kichBlob.size > 1024 && kichBlob.size < blob.size) {
+                blob = kichBlob
+              }
+            }
+          }
+          if (blob && blob.size > 1024 && (burchak || blob.size < aslFayl.size || aslFayl.type !== 'image/jpeg' || masshtab < 1)) {
+            const tozaNom = (aslFayl.name || 'daftar.jpg').replace(/\.[^.]+$/, '') + '.jpg'
+            yakuniyFayl = new File([blob], tozaNom, { type: 'image/jpeg', lastModified: Date.now() })
+          }
         }
-        if (blob && blob.size > 1024 && (blob.size < aslFayl.size || aslFayl.type !== 'image/jpeg' || masshtab < 1)) {
-          const tozaNom = (aslFayl.name || 'daftar.jpg').replace(/\.[^.]+$/, '') + '.jpg'
-          yakuniyFayl = new File([blob], tozaNom, { type: 'image/jpeg', lastModified: Date.now() })
-        }
+      } finally {
+        canvas.width = 0
+        canvas.height = 0
       }
     }
 
+    if (burchak && yakuniyFayl === aslFayl) throw new Error("Rasmni burib bo‘lmadi")
     if (yakuniyFayl.size > MAX_BITTA_SIQILGAN_BAYT) {
       throw new Error(`${aslFayl.name}: siqilgandan keyin ham 4 MB dan katta — sahifani yaqinroqdan rasmga oling.`)
     }
@@ -158,8 +244,9 @@ export async function rasmSiqVaTekshir(aslFayl) {
       fayl: yakuniyFayl,
       nomi: aslFayl.name || yakuniyFayl.name,
       hajmKb: Math.max(1, Math.round(yakuniyFayl.size / 1024)),
-      kenglik: yangiW,
-      balandlik: yangiH,
+      aslFayl, burchak,
+      kenglik: yon ? yangiH : yangiW,
+      balandlik: yon ? yangiW : yangiH,
       oldKorishUrl,
       barmoqIzi,
     }

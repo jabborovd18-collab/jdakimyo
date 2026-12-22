@@ -2,6 +2,8 @@ import { describe, test, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { register } from 'node:module'
 
+// Ikkinchi bosqich (pullik kurslar) regressiya sinovlari; amaldagi 1-bosqich test/ilova-kurs-bepul-bosqich.test.js da sukut holatda tekshiriladi.
+process.env.ILOVA_BEPUL_BOSQICH = 'false'
 register(new URL('./helpers/ilova-loader-hooks.mjs', import.meta.url))
 
 const { mockState, resetMocks } = await import('./helpers/mocks/state.mjs')
@@ -313,6 +315,39 @@ describe('JDA Kimyo Ilova — P1/P2 haqiqiy runtime va zanjir testlari', () => {
       }),
     )
     assert.equal(res.status, 409)
+  })
+
+  test('Testni faollashtirishda dars bankini tekshirish va ommaviy ochishni qoralamalar bilan cheklash', async () => {
+    mockState.session = { user: { id: 'admin1', role: 'superadmin' } }
+    const t = { id: 't1', nomi: '7-dars', darsRaqam: 7, kursId: 'k1', savollar: [], savolBankDanSoni: 20 }
+    let son = 19
+    let yozuv
+    mockState.prisma = {
+      user: { findUnique: async () => ({ id: 'admin1', role: 'superadmin', isBanned: false }) },
+      kursMavzuTest: {
+        findUnique: async () => t, findMany: async () => [t],
+        updateMany: async ({ where }) => { yozuv = where; return { count: 1 } },
+      },
+      kursSavolBank: { groupBy: async ({ where }) => {
+        assert.equal(where.faol, true)
+        return [{ kursId: 'k1', darsRaqam: 7, _count: { _all: son } }]
+      } },
+      auditLog: { create: async () => ({}) },
+    }
+    const yubor = body => adminKursRoute.POST(makeReq('https://www.jdakimyo.uz/api/admin/ilova-kurs', {
+      method: 'POST', headers: { origin: 'https://www.jdakimyo.uz', host: 'www.jdakimyo.uz' },
+      body: { holat: 'faol', ...body },
+    }))
+    const guruh = { turi: 'testlar_ommaviy_holat', ids: ['t1'] }
+    assert.equal((await yubor({ ...t, turi: 'test_saqla' })).status, 400)
+    assert.equal((await yubor({ turi: 'test_holat', id: 't1' })).status, 400)
+    assert.equal((await yubor(guruh)).status, 400)
+    assert.equal(yozuv, undefined)
+    son = 20
+    assert.equal((await yubor(guruh)).status, 200)
+    assert.deepEqual(yozuv, { id: { in: ['t1'] }, holat: 'qoralama' })
+    assert.equal((await yubor({ ...guruh, holat: 'qoralama' })).status, 200)
+    assert.deepEqual(yozuv, { id: { in: ['t1'] }, holat: 'faol' })
   })
 
   test('Admin test_saqla darsRaqam saqlaydi va savol-bank ochirish soft-delete (faol: false) ishlatadi (J-10, J11)', async () => {

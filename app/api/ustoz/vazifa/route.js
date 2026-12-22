@@ -4,7 +4,7 @@ import { getServerSession } from 'next-auth'
 import { authOptions } from '@/app/api/auth/[...nextauth]/route'
 import { prisma } from '@/lib/prisma'
 import { ustozPaneliOchiqmi } from '@/lib/roles'
-import { createNotification } from '@/lib/bildirishnoma'
+import { xabarYuborKopga } from '@/lib/bildirishnoma'
 
 // GET - Barcha vazifalar (filter bilan)
 export async function GET(request) {
@@ -201,16 +201,18 @@ export async function POST(request) {
         where: { groupId: group.id, holat: 'faol' },
         select: { studentId: true }
       })
-      for (const m of activeMembers) {
-        createNotification({
-          userId: m.studentId,
-          title: `📝 Yangi vazifa: ${assignment.title}`,
-          message: `"${group.name}" guruhida yangi vazifa e'lon qilindi. Topshirish muddati: ${new Date(assignment.deadline).toLocaleDateString('uz-UZ')}.`,
-          type: 'system',
-          icon: '📝',
-          link: '/profil/vazifalar',
-          sentBy: session.user.id,
-        }).catch(() => {})
+      if (activeMembers.length > 0) {
+        await xabarYuborKopga(
+          activeMembers.map((m) => m.studentId),
+          {
+            turi: 'tizim',
+            icon: '📝',
+            sarlavha: `📝 Yangi vazifa: ${assignment.title}`,
+            matn: `"${group.name}" guruhida yangi vazifa e'lon qilindi. Topshirish muddati: ${new Date(assignment.deadline).toLocaleDateString('uz-UZ')}.`,
+            havola: '/profil/vazifalar',
+            adminId: session.user.id,
+          },
+        ).catch(() => {})
       }
     }
 

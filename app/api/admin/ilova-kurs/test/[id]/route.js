@@ -4,6 +4,7 @@ import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { checkAdminAuth } from '@/lib/admin-auth'
 import { csvYasa, reytingTartibla, testHolatiniHisobla } from '@/lib/ilova-kurs'
+import { testDarsRaqaminiAjrat } from '@/lib/ilova-video'
 import { sanaVaqt } from '@/lib/sana'
 
 export const dynamic = 'force-dynamic'
@@ -110,13 +111,34 @@ export async function GET(request, context) {
       })
     }
 
-    // Savollar kesimidagi aniqlik statistikasi (faqat 1-urinishlar)
-    const savollar = Array.isArray(test.savollar) ? test.savollar : []
+    // Savollar kesimidagi aniqlik statistikasi (faqat 1-urinishlar; bankli testlarni ham qamrab oladi)
+    const asosiySavollar = Array.isArray(test.savollar) ? test.savollar : []
+    let savollar = asosiySavollar
+    if ((test.savolBankDanSoni || 0) > 0 || asosiySavollar.length === 0) {
+      const darsRaqam = (Number.isInteger(test.darsRaqam) ? test.darsRaqam : testDarsRaqaminiAjrat(test)) || 0
+      const bankSavollar =
+        typeof prisma.kursSavolBank?.findMany === 'function'
+          ? await prisma.kursSavolBank.findMany({
+              where: { kursId: test.kursId, darsRaqam, faol: true },
+              orderBy: { createdAt: 'asc' },
+              take: 500,
+              select: { id: true, matn: true, togriId: true },
+            })
+          : []
+      const korilgan = new Set()
+      savollar = []
+      for (const s of [...asosiySavollar, ...bankSavollar]) {
+        if (!s?.id || korilgan.has(s.id)) continue
+        korilgan.add(s.id)
+        savollar.push(s)
+      }
+    }
     const savolStat = savollar.map((s, idx) => {
       let togriSoni = 0
       let jamiJavob = 0
       for (const u of birinchiUrinishlar) {
         if (u.user?.role === 'admin' || u.user?.role === 'superadmin') continue
+        if (Array.isArray(u.savolTartibi) && u.savolTartibi.length > 0 && !u.savolTartibi.includes(s.id)) continue
         jamiJavob += 1
         if (u.javoblar && u.javoblar[s.id] === s.togriId) {
           togriSoni += 1

@@ -9,6 +9,7 @@ import { NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '../auth/[...nextauth]/route'
 import { royxatniOl, sanoqniOl, oqilganDebBelgila } from '@/lib/bildirishnoma'
+import { doskaBloklaJavob } from '@/lib/doska-himoya'
 
 export async function GET(request) {
   try {
@@ -16,6 +17,8 @@ export async function GET(request) {
     if (!session?.user?.id) {
       return NextResponse.json({ error: 'Tizimga kirmagansiz' }, { status: 401 })
     }
+    const doskaXato = doskaBloklaJavob(session, 'Elektron doskada shaxsiy bildirishnomalar yopiq')
+    if (doskaXato) return doskaXato
 
     const { searchParams } = new URL(request.url)
     const sanoq = await sanoqniOl(session.user.id)
@@ -42,6 +45,8 @@ export async function POST(request) {
     if (!session?.user?.id) {
       return NextResponse.json({ error: 'Tizimga kirmagansiz' }, { status: 401 })
     }
+    const doskaXato = doskaBloklaJavob(session, 'Elektron doskada shaxsiy bildirishnomalar yopiq')
+    if (doskaXato) return doskaXato
 
     // `idlar` bo'lmasa — hammasi o'qilgan deb belgilanadi
     const body = await request.json().catch(() => ({}))

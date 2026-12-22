@@ -13,9 +13,27 @@ function darsRaqamXavfsiz(raw) {
   return Number.isInteger(n) && n >= 0 && n <= 999 ? n : 1
 }
 
+function ovozSeriyalashtir(o) {
+  if (!o) return o
+  return { ...o, hajmBayt: o.hajmBayt != null ? Number(o.hajmBayt) : null }
+}
+
 function audioSeriyalashtir(a) {
   if (!a) return a
-  return { ...a, hajmBayt: a.hajmBayt != null ? Number(a.hajmBayt) : null }
+  return {
+    ...a,
+    hajmBayt: a.hajmBayt != null ? Number(a.hajmBayt) : null,
+    ...(Array.isArray(a.ovozlar) ? { ovozlar: a.ovozlar.map(ovozSeriyalashtir) } : {}),
+  }
+}
+
+function tozaDiktorSlug(raw) {
+  return String(raw || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 48)
 }
 
 export const dynamic = 'force-dynamic'
@@ -77,6 +95,7 @@ export async function GET(request) {
       where: kursId ? { kursId } : {},
       include: {
         kurs: { select: { id: true, nomi: true, slug: true } },
+        ovozlar: { orderBy: [{ standart: 'desc' }, { tartib: 'asc' }, { createdAt: 'asc' }] },
         _count: { select: { tinglashlar: { where: { tinglandi: true } } } },
       },
       orderBy: [{ darsRaqam: 'asc' }, { tartib: 'asc' }, { createdAt: 'desc' }],
@@ -114,6 +133,7 @@ export async function POST(request) {
       const tavsif = String(fd.get('tavsif') || '').trim() || null
       const darsRaqam = darsRaqamXavfsiz(fd.get('darsRaqam'))
       const davomiylikSoniya = parseInt(fd.get('davomiylikSoniya') || '0', 10) || null
+      const bepul = fd.get('bepul') === 'true' || fd.get('bepul') === '1'
       const file = fd.get('file')
 
       if (!kursId || !nomi || !file || typeof file === 'string') {
@@ -155,6 +175,7 @@ export async function POST(request) {
           audioUrl: blob.url,
           davomiylikSoniya,
           hajmBayt: buf.length,
+          bepul,
           holat: 'faol',
           tartib: darsRaqam,
         },
@@ -238,6 +259,7 @@ export async function POST(request) {
           audioUrl,
           davomiylikSoniya: Number(body.davomiylikSoniya) > 0 ? Math.floor(Number(body.davomiylikSoniya)) : null,
           hajmBayt: Number(body.hajmBayt) > 0 ? Math.floor(Number(body.hajmBayt)) : null,
+          bepul: body.bepul === true,
           holat: body.holat === 'qoralama' ? 'qoralama' : 'faol',
           tartib: darsRaqam,
         },
@@ -249,6 +271,23 @@ export async function POST(request) {
       const holat = ['faol', 'qoralama', 'yopiq'].includes(body.holat) ? body.holat : 'faol'
       await prisma.kursAudio.update({ where: { id: String(body.id) }, data: { holat } })
       return NextResponse.json({ success: true })
+    }
+
+    if (amal === 'bepul' && body.id) {
+      const id = String(body.id).trim()
+      const bepul = body.bepul === true
+      const audio = await prisma.kursAudio.update({ where: { id }, data: { bepul } })
+      await prisma.auditLog
+        .create({
+          data: {
+            adminId: user.id,
+            action: bepul ? 'AUDIO_BEPUL_YOQILDI' : 'AUDIO_BEPUL_OCHIRILDI',
+            targetType: 'KursAudio',
+            targetId: id,
+          },
+        })
+        .catch(() => {})
+      return NextResponse.json({ success: true, audio: audioSeriyalashtir(audio) })
     }
 
     if (amal === 'tahrir' && body.id) {
@@ -272,21 +311,207 @@ export async function POST(request) {
           tartib: darsRaqam,
           ...(davom !== undefined ? { davomiylikSoniya: davom } : {}),
           ...(body.tavsif !== undefined ? { tavsif: String(body.tavsif || '').trim().slice(0, 2000) || null } : {}),
+          ...(body.bepul !== undefined ? { bepul: body.bepul === true } : {}),
         },
       })
       return NextResponse.json({ success: true, audio: audioSeriyalashtir(audio) })
     }
 
+    if (amal === 'ovoz_saqla' && body.audioId) {
+      const audioId = String(body.audioId).trim()
+      const diktorNomi = String(body.diktorNomi || '').trim().slice(0, 80)
+      const diktorSlug = tozaDiktorSlug(body.diktorSlug || diktorNomi)
+      if (!diktorNomi || !diktorSlug) {
+        return NextResponse.json({ error: 'Diktor nomi va slug kerak' }, { status: 400 })
+      }
+      const audio = await prisma.kursAudio.findUnique({ where: { id: audioId }, select: { id: true } })
+      if (!audio) return NextResponse.json({ error: 'Audio bob topilmadi' }, { status: 404 })
+
+      const manbaTuri = body.manbaTuri === 'r2' ? 'r2' : body.manbaTuri === 'blob' ? 'blob' : 'url'
+      const r2Kalit = manbaTuri === 'r2' ? tozaR2Kalit(body.r2Kalit) : null
+      let audioUrl = null
+      if (manbaTuri === 'url' || manbaTuri === 'blob') {
+        const tek = await xavfsizTashqiHttpsTekshir(body.audioUrl)
+        if (!tek.ok) {
+          return NextResponse.json({ error: tek.xato || 'To‘g‘ri tashqi HTTPS audio havola kiriting' }, { status: 400 })
+        }
+        audioUrl = tek.url
+      }
+      if (manbaTuri === 'r2' && !r2Kalit) {
+        return NextResponse.json({ error: 'Yaroqli R2 kaliti kerak' }, { status: 400 })
+      }
+
+      const standart = Boolean(body.standart)
+      const tartib = Number.isFinite(Number(body.tartib)) ? Math.max(0, Math.floor(Number(body.tartib))) : 0
+      const davomiylikSoniya = Number(body.davomiylikSoniya) > 0 ? Math.floor(Number(body.davomiylikSoniya)) : null
+      const hajmBayt = Number(body.hajmBayt) > 0 ? BigInt(Math.floor(Number(body.hajmBayt))) : null
+      const diktorTavsif = body.diktorTavsif ? String(body.diktorTavsif).trim().slice(0, 160) : null
+
+      const eskiOvoz = await prisma.kursAudioOvoz.findUnique({
+        where: { audioId_diktorSlug: { audioId, diktorSlug } },
+      })
+      if (standart) {
+        await prisma.kursAudioOvoz.updateMany({ where: { audioId, standart: true }, data: { standart: false } })
+      }
+      const ovoz = await prisma.kursAudioOvoz.upsert({
+        where: { audioId_diktorSlug: { audioId, diktorSlug } },
+        create: {
+          audioId,
+          diktorSlug,
+          diktorNomi,
+          diktorTavsif,
+          manbaTuri,
+          r2Kalit,
+          audioUrl,
+          davomiylikSoniya,
+          hajmBayt,
+          standart,
+          tartib,
+        },
+        update: {
+          diktorNomi,
+          diktorTavsif,
+          manbaTuri,
+          r2Kalit,
+          audioUrl,
+          davomiylikSoniya,
+          hajmBayt,
+          standart,
+          tartib,
+        },
+      })
+      if (standart) {
+        await prisma.kursAudio.update({
+          where: { id: audioId },
+          data: { manbaTuri, r2Kalit, audioUrl, davomiylikSoniya, hajmBayt },
+        })
+      }
+      if (eskiOvoz?.manbaTuri === 'r2' && eskiOvoz.r2Kalit && eskiOvoz.r2Kalit !== r2Kalit) {
+        const [aCount, oCount] = await Promise.all([
+          prisma.kursAudio.count({ where: { r2Kalit: eskiOvoz.r2Kalit } }),
+          prisma.kursAudioOvoz.count({ where: { r2Kalit: eskiOvoz.r2Kalit } }),
+        ])
+        if (aCount + oCount === 0) await r2ObyektniOchir(eskiOvoz.r2Kalit).catch(() => {})
+      }
+      return NextResponse.json({ success: true, ovoz: ovozSeriyalashtir(ovoz) })
+    }
+
+    if (amal === 'pdf_presign') {
+      if (!r2KonfigOl().tayyor) {
+        return NextResponse.json({ error: 'R2 sozlanmagan' }, { status: 400 })
+      }
+      const audioId = String(body.audioId || '').trim()
+      const hajmBayt = Number(body.hajmBayt) || 0
+      if (!audioId || hajmBayt <= 0 || hajmBayt > 35 * 1024 * 1024) {
+        return NextResponse.json({ error: 'PDF hajmi 35 MB dan oshmasligi kerak' }, { status: 400 })
+      }
+      const audio = await prisma.kursAudio.findUnique({ where: { id: audioId }, select: { id: true, kursId: true } })
+      if (!audio) return NextResponse.json({ error: 'Audio bob topilmadi' }, { status: 404 })
+      const kalit = `ilova-kurs/audio-pdf/${audio.kursId}/${audio.id}_${Date.now()}.pdf`
+      const yuklashUrl = r2ImzolanganHavola({
+        method: 'PUT',
+        kalit,
+        muddatSoniya: 900,
+        contentType: 'application/pdf',
+        contentLength: hajmBayt,
+      })
+      return NextResponse.json({ success: true, pdfKalit: kalit, yuklashUrl })
+    }
+
+    if (amal === 'pdf_saqla' && body.audioId) {
+      const audioId = String(body.audioId).trim()
+      const pdfKalit = tozaR2Kalit(body.pdfKalit)
+      if (!pdfKalit || !pdfKalit.endsWith('.pdf')) {
+        return NextResponse.json({ error: 'Yaroqli PDF R2 kaliti kerak' }, { status: 400 })
+      }
+      const pdfBetlar = Math.max(1, Math.min(500, Math.floor(Number(body.pdfBetlar) || 1)))
+      const eski = await prisma.kursAudio.findUnique({ where: { id: audioId }, select: { id: true, pdfKalit: true } })
+      if (!eski) return NextResponse.json({ error: 'Audio bob topilmadi' }, { status: 404 })
+      const yangi = await prisma.kursAudio.update({
+        where: { id: audioId },
+        data: { pdfKalit, pdfBetlar },
+      })
+      if (eski.pdfKalit && eski.pdfKalit !== pdfKalit) {
+        await r2ObyektniOchir(eski.pdfKalit).catch(() => {})
+      }
+      return NextResponse.json({ success: true, audio: audioSeriyalashtir(yangi) })
+    }
+
+    if (amal === 'pdf_ochir' && body.audioId) {
+      const audioId = String(body.audioId).trim()
+      const eski = await prisma.kursAudio.findUnique({ where: { id: audioId }, select: { id: true, pdfKalit: true } })
+      if (!eski) return NextResponse.json({ error: 'Audio bob topilmadi' }, { status: 404 })
+      await prisma.kursAudio.update({ where: { id: audioId }, data: { pdfKalit: null, pdfBetlar: 0 } })
+      if (eski.pdfKalit) await r2ObyektniOchir(eski.pdfKalit).catch(() => {})
+      return NextResponse.json({ success: true })
+    }
+
+    if (amal === 'ovoz_ochir' && body.ovozId) {
+      const eskiOvoz = await prisma.kursAudioOvoz.findUnique({ where: { id: String(body.ovozId) } })
+      if (!eskiOvoz) return NextResponse.json({ error: 'Diktor ovozi topilmadi' }, { status: 404 })
+      await prisma.kursAudioOvoz.delete({ where: { id: eskiOvoz.id } })
+
+      // Agar asosiy (standart) diktor o‘chirilsa, qolgan birinchi diktorni asosiyga ko‘tarib KursAudio bilan sinxronlaymiz
+      if (eskiOvoz.standart) {
+        const keyingiAsosiy = await prisma.kursAudioOvoz.findFirst({
+          where: { audioId: eskiOvoz.audioId },
+          orderBy: [{ tartib: 'asc' }, { createdAt: 'asc' }],
+        })
+        if (keyingiAsosiy) {
+          await Promise.all([
+            prisma.kursAudioOvoz.update({ where: { id: keyingiAsosiy.id }, data: { standart: true } }),
+            prisma.kursAudio.update({
+              where: { id: eskiOvoz.audioId },
+              data: {
+                manbaTuri: keyingiAsosiy.manbaTuri,
+                r2Kalit: keyingiAsosiy.r2Kalit,
+                audioUrl: keyingiAsosiy.audioUrl,
+                davomiylikSoniya: keyingiAsosiy.davomiylikSoniya,
+                hajmBayt: keyingiAsosiy.hajmBayt,
+              },
+            }),
+          ])
+        }
+      }
+
+      if (eskiOvoz.manbaTuri === 'r2' && eskiOvoz.r2Kalit) {
+        const [aCount, oCount] = await Promise.all([
+          prisma.kursAudio.count({ where: { r2Kalit: eskiOvoz.r2Kalit } }),
+          prisma.kursAudioOvoz.count({ where: { r2Kalit: eskiOvoz.r2Kalit } }),
+        ])
+        if (aCount + oCount === 0) await r2ObyektniOchir(eskiOvoz.r2Kalit).catch(() => {})
+      } else if (eskiOvoz.manbaTuri === 'blob' && eskiOvoz.audioUrl) {
+        await del(eskiOvoz.audioUrl).catch(() => {})
+      }
+      return NextResponse.json({ success: true })
+    }
+
     if (amal === 'ochir' && body.id) {
-      const eski = await prisma.kursAudio.findUnique({ where: { id: String(body.id) } })
+      const eski = await prisma.kursAudio.findUnique({
+        where: { id: String(body.id) },
+        include: { ovozlar: true },
+      })
       if (!eski) return NextResponse.json({ error: 'Audio topilmadi' }, { status: 404 })
-      if (eski.manbaTuri === 'r2' && eski.r2Kalit) {
-        const boshqaBor = await prisma.kursAudio.count({ where: { r2Kalit: eski.r2Kalit, id: { not: eski.id } } })
-        if (boshqaBor === 0) await r2ObyektniOchir(eski.r2Kalit).catch(() => {})
-      } else if (eski.manbaTuri === 'blob' && eski.audioUrl) {
-        await del(eski.audioUrl).catch(() => {})
+      const r2Kalitlar = new Set()
+      const blobUrllar = new Set()
+      if (eski.manbaTuri === 'r2' && eski.r2Kalit) r2Kalitlar.add(eski.r2Kalit)
+      if (eski.pdfKalit) r2Kalitlar.add(eski.pdfKalit)
+      if (eski.manbaTuri === 'blob' && eski.audioUrl) blobUrllar.add(eski.audioUrl)
+      for (const o of eski.ovozlar || []) {
+        if (o.manbaTuri === 'r2' && o.r2Kalit) r2Kalitlar.add(o.r2Kalit)
+        if (o.manbaTuri === 'blob' && o.audioUrl) blobUrllar.add(o.audioUrl)
       }
       await prisma.kursAudio.delete({ where: { id: eski.id } })
+      for (const kalit of r2Kalitlar) {
+        const [aCount, oCount] = await Promise.all([
+          prisma.kursAudio.count({ where: { r2Kalit: kalit } }),
+          prisma.kursAudioOvoz.count({ where: { r2Kalit: kalit } }),
+        ])
+        if (aCount + oCount === 0) await r2ObyektniOchir(kalit).catch(() => {})
+      }
+      for (const u of blobUrllar) {
+        await del(u).catch(() => {})
+      }
       await prisma.auditLog
         .create({
           data: { adminId: user.id, action: 'AUDIO_OCHIRILDI', targetType: 'KursAudio', targetId: eski.id },
@@ -297,6 +522,9 @@ export async function POST(request) {
 
     return NextResponse.json({ error: 'Noma’lum amal' }, { status: 400 })
   } catch (e) {
+    if (e?.code === 'P2025') {
+      return NextResponse.json({ error: 'Audio bob topilmadi' }, { status: 404 })
+    }
     console.error('[admin ilova audio POST]', e)
     return NextResponse.json({ error: 'Server xatosi' }, { status: 500 })
   }

@@ -5,6 +5,11 @@ import { ilovaSessiyaOl } from '@/lib/ilova-sessiya'
 import { prisma } from '@/lib/prisma'
 import { isAdminRole } from '@/lib/roles'
 import { ILOVA_ROBOTS_SARLAVHA } from '@/lib/ilova-kurs'
+import {
+  BEPUL_YOPILGAN_XABARLAR,
+  bepulOchiqTestlarniAjrat,
+  ilovaFaqatBepulBosqichmi,
+} from '@/lib/ilova-bepul'
 import { kursAzolikHolati } from '@/lib/ilova-kurs-reyting'
 import { testDarsRaqaminiAjrat } from '@/lib/ilova-video'
 import {
@@ -16,6 +21,36 @@ export const dynamic = 'force-dynamic'
 
 const SPAM_OYNA_MS = 10 * 60 * 1000
 const SPAM_MAX_SONI = 15
+const shikoyatNavbatMap = new Map()
+
+function ixtiyoriyMetodOl(obyekt, metod) {
+  if (!obyekt) return null
+  try {
+    const fn = obyekt[metod]
+    return typeof fn === 'function' ? fn.bind(obyekt) : null
+  } catch {
+    return null
+  }
+}
+
+async function shikoyatQulfiBilan(kalit, vazifa) {
+  const oldingi = shikoyatNavbatMap.get(kalit) || Promise.resolve()
+  let yakunla
+  const joriy = new Promise((resolve) => {
+    yakunla = resolve
+  })
+  const zanjir = oldingi.then(() => joriy)
+  shikoyatNavbatMap.set(kalit, zanjir)
+  try {
+    await oldingi
+    return await vazifa()
+  } finally {
+    yakunla()
+    if (shikoyatNavbatMap.get(kalit) === zanjir) {
+      shikoyatNavbatMap.delete(kalit)
+    }
+  }
+}
 
 export async function POST(request) {
   try {
@@ -39,8 +74,9 @@ export async function POST(request) {
       )
     }
 
-    const azolik = await kursAzolikHolati(userId, dbUser.role || session.user.role)
-    if (!azolik.kirishRuxsati) {
+    const bepulBosqich = ilovaFaqatBepulBosqichmi()
+    const azolik = bepulBosqich ? null : await kursAzolikHolati(userId, dbUser.role || session.user.role)
+    if (!bepulBosqich && !azolik.kirishRuxsati) {
       return NextResponse.json(
         { error: 'Kurs a’zoligi topilmadi' },
         { status: 403, headers: ILOVA_ROBOTS_SARLAVHA },
@@ -65,9 +101,15 @@ export async function POST(request) {
         slug: true,
         nomi: true,
         mavzuNomi: true,
+        testTuri: true,
+        sinf: true,
+        holat: true,
+        majburiyVideoId: true,
         darsRaqam: true,
         tartib: true,
+        savolBankDanSoni: true,
         savollar: true,
+        kurs: { select: { id: true, faol: true, ketmaKet: true, turkumTuri: true } },
       },
     })
     if (!test) {
@@ -77,13 +119,23 @@ export async function POST(request) {
       )
     }
 
-    const adminmi = isAdminRole(dbUser.role || session.user.role)
-    const ruxsatKursIds = new Set(azolik.biriktirilganKurslar.map((k) => k.id))
-    if (!adminmi && !ruxsatKursIds.has(test.kursId)) {
-      return NextResponse.json(
-        { error: 'Bu testga kirish ruxsatingiz yo‘q' },
-        { status: 403, headers: ILOVA_ROBOTS_SARLAVHA },
-      )
+    if (bepulBosqich) {
+      const ochiq = await bepulOchiqTestlarniAjrat([test], prisma)
+      if (!ochiq.length) {
+        return NextResponse.json(
+          { error: BEPUL_YOPILGAN_XABARLAR.test },
+          { status: 403, headers: ILOVA_ROBOTS_SARLAVHA },
+        )
+      }
+    } else {
+      const adminmi = isAdminRole(dbUser.role || session.user.role)
+      const ruxsatKursIds = new Set(azolik.biriktirilganKurslar.map((k) => k.id))
+      if (!adminmi && !ruxsatKursIds.has(test.kursId)) {
+        return NextResponse.json(
+          { error: 'Bu testga kirish ruxsatingiz yo‘q' },
+          { status: 403, headers: ILOVA_ROBOTS_SARLAVHA },
+        )
+      }
     }
 
     let urinishSavolIds = null
@@ -104,23 +156,28 @@ export async function POST(request) {
     }
 
     const testSavollar = Array.isArray(test.savollar) ? test.savollar : []
+    const urinishdaBormi = urinishSavolIds ? urinishSavolIds.has(savolId) : false
     let topilganSavol = testSavollar.find((s) => String(s?.id || '') === savolId) || null
 
-    if (!topilganSavol && prisma.kursSavolBank?.findFirst) {
-      const darsRaqam = testDarsRaqaminiAjrat(test) || 0
-      topilganSavol = await prisma.kursSavolBank.findFirst({
+    const bankFindFirst = ixtiyoriyMetodOl(prisma.kursSavolBank, 'findFirst')
+    const bankdanQidirishMumkin =
+      (test.savolBankDanSoni || 0) > 0 || testSavollar.length === 0 || urinishdaBormi
+    if (!topilganSavol && bankFindFirst && bankdanQidirishMumkin) {
+      const darsRaqam = (Number.isInteger(test.darsRaqam) ? test.darsRaqam : testDarsRaqaminiAjrat(test)) || 0
+      topilganSavol = await bankFindFirst({
         where: { id: savolId, kursId: test.kursId, darsRaqam },
         select: { id: true, matn: true },
       })
-      if (!topilganSavol) {
-        topilganSavol = await prisma.kursSavolBank.findFirst({
+      // Nega faqat urinishdaBormi paytda kengaytirish: boshqa yopiq pullik dars savol bankiga
+      // urinishId siz shikoyat bog'lab bo'lmasligi uchun.
+      if (!topilganSavol && urinishdaBormi) {
+        topilganSavol = await bankFindFirst({
           where: { id: savolId, kursId: test.kursId },
           select: { id: true, matn: true },
         })
       }
     }
 
-    const urinishdaBormi = urinishSavolIds ? urinishSavolIds.has(savolId) : false
     if (!topilganSavol && !urinishdaBormi) {
       return NextResponse.json(
         { error: 'Savol ushbu testda topilmadi' },
@@ -128,51 +185,76 @@ export async function POST(request) {
       )
     }
 
-    const mavjudOchiq = await prisma.ilovaSavolShikoyat.findFirst({
-      where: { userId, testId, savolId, holat: 'yangi' },
-      select: { id: true, holat: true },
-    })
-    if (mavjudOchiq) {
+    const saqlashVazifa = async (db) => {
+      // Nega User qatorini FOR UPDATE qilish: IlovaSavolShikoyat da (userId, testId, savolId, holat='yangi')
+      // qisman noyob indeksi yo'q; ko'p nusxali serverless muhitda qayta urinish dublikat yozmasin.
+      const queryRaw = ixtiyoriyMetodOl(db, '$queryRaw')
+      if (queryRaw) {
+        await queryRaw`SELECT "id" FROM "User" WHERE "id" = ${userId} FOR UPDATE`
+      }
+      const shikoyatModel = ixtiyoriyMetodOl(db?.ilovaSavolShikoyat, 'findFirst')
+        ? db.ilovaSavolShikoyat
+        : prisma.ilovaSavolShikoyat
+      const mavjudOchiq = await shikoyatModel.findFirst({
+        where: { userId, testId, savolId, holat: 'yangi' },
+        select: { id: true, holat: true },
+      })
+      if (mavjudOchiq) {
+        return { holat: 'allaqachon', shikoyat: mavjudOchiq }
+      }
+
+      const chegaraVaqti = new Date(Date.now() - SPAM_OYNA_MS)
+      const oxirgiSoni = await shikoyatModel.count({
+        where: { userId, createdAt: { gte: chegaraVaqti } },
+      })
+      if (oxirgiSoni >= SPAM_MAX_SONI) {
+        return { holat: 'spam' }
+      }
+
+      const yaratilgan = await shikoyatModel.create({
+        data: {
+          userId,
+          testId,
+          urinishId,
+          savolId,
+          sabab,
+          izoh,
+          savolMatn: savolMatniniAjrat(topilganSavol),
+        },
+        select: { id: true, holat: true, createdAt: true },
+      })
+      return { holat: 'yangi', shikoyat: yaratilgan }
+    }
+
+    const txFn = ixtiyoriyMetodOl(prisma, '$transaction')
+    const natija = await shikoyatQulfiBilan(`${userId}:${testId}:${savolId}`, () =>
+      txFn ? txFn((tx) => saqlashVazifa(tx), { maxWait: 10000, timeout: 15000 }) : saqlashVazifa(prisma),
+    )
+
+    if (natija.holat === 'allaqachon') {
       return NextResponse.json(
         {
           success: true,
           allaqachon: true,
-          shikoyat: mavjudOchiq,
+          shikoyat: natija.shikoyat,
           message: 'Bu savol bo‘yicha xabaringiz allaqachon qabul qilingan.',
         },
         { headers: ILOVA_ROBOTS_SARLAVHA },
       )
     }
 
-    const chegaraVaqti = new Date(Date.now() - SPAM_OYNA_MS)
-    const oxirgiSoni = await prisma.ilovaSavolShikoyat.count({
-      where: { userId, createdAt: { gte: chegaraVaqti } },
-    })
-    if (oxirgiSoni >= SPAM_MAX_SONI) {
+    if (natija.holat === 'spam') {
       return NextResponse.json(
         { error: 'Juda ko‘p xabar yuborildi. Biroz kutib qayta urinib ko‘ring.' },
         { status: 429, headers: ILOVA_ROBOTS_SARLAVHA },
       )
     }
 
-    const yaratilgan = await prisma.ilovaSavolShikoyat.create({
-      data: {
-        userId,
-        testId,
-        urinishId,
-        savolId,
-        sabab,
-        izoh,
-        savolMatn: savolMatniniAjrat(topilganSavol),
-      },
-      select: { id: true, holat: true, createdAt: true },
-    })
-
     return NextResponse.json(
       {
         success: true,
         allaqachon: false,
-        shikoyat: yaratilgan,
+        shikoyat: natija.shikoyat,
         message: 'Xabaringiz yuborildi. Ustozlar tez orada tekshiradi.',
       },
       { headers: ILOVA_ROBOTS_SARLAVHA },

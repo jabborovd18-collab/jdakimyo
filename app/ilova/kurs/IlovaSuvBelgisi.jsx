@@ -121,7 +121,7 @@ export default function IlovaSuvBelgisi({
             <div>{belgi}</div>
             {i % 2 === 0 && (
               <div className="text-xs tracking-widest opacity-80 mt-0.5">
-                PROCTORED EXAM · JDA KIMYO
+                JDA KIMYO · NAZORAT
               </div>
             )}
           </div>

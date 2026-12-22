@@ -78,7 +78,7 @@
 .markaz {
   display: grid;
   justify-items: center;
-  gap: 8px;
+  gap: 10px;
   margin-bottom: 3dvh;
   text-align: center;
   line-height: 1.15;
@@ -131,25 +131,29 @@
   animation: yaltirash 1750ms 1550ms ease-in-out both;
 }
 .atom {
-  width: 71%;
+  width: 82%;
   height: auto;
+  border-radius: 50%;
+  object-fit: cover;
   animation: atom 1200ms 150ms cubic-bezier(.18,.8,.24,1) both;
 }
 .nomi {
-  font-size: clamp(20px, 6vw, 34px);
-  font-weight: 450;
-  letter-spacing: -.025em;
+  font-size: clamp(26px, 7.6vw, 44px);
+  font-weight: 850;
+  letter-spacing: .018em;
   animation: yozuv 850ms 680ms both;
 }
 .nomi strong {
-  font-size: 1.28em;
-  font-weight: 850;
-  letter-spacing: .012em;
+  font-size: 1em;
+  font-weight: inherit;
+  letter-spacing: inherit;
 }
 .shior {
   color: var(--shior);
-  font-size: clamp(16px, 4.8vw, 24px);
+  font-size: clamp(15px, 4.3vw, 22px);
   font-weight: 450;
+  letter-spacing: -.01em;
+  max-width: 90vw;
   animation: yozuv 800ms 1100ms both;
 }
 @keyframes yaqinlash {

@@ -1,74 +1,800 @@
-.ekran { max-width: 46rem; margin-inline: auto; min-height: 100dvh; display: flex; flex-direction: column; padding: 12px 16px max(18px,env(safe-area-inset-bottom)); }
+:global([data-audio-mini]) ~ .ekran { min-height: calc(100dvh - 56px); }
 .ekran {
-  --oyna-ust: #1c5154c9;
-  --oyna-ost: #0b2129d9;
-  --oyna-qirra: #93f6e08c;
-  --oyna-aks: #d2fff3b0;
-  --oyna-faol: #12534a;
-  --oyna-soya: #00121666;
+  max-width: 46rem;
+  margin-inline: auto;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  padding: max(12px, env(safe-area-inset-top)) 16px max(18px, env(safe-area-inset-bottom));
 }
-:global([data-tema="light"]) .ekran {
-  --oyna-ust: #ffffffec;
-  --oyna-ost: #d3efe9c9;
-  --oyna-qirra: #35796f77;
-  --oyna-aks: #fff;
-  --oyna-faol: #c2efdf;
-  --oyna-soya: #254e532f;
+
+.ekran,
+.duel {
+  --oyna-ust: rgba(18, 66, 68, 0.78);
+  --oyna-ost: rgba(6, 24, 30, 0.88);
+  --oyna-qirra: rgba(145, 248, 224, 0.34);
+  --oyna-aks: rgba(235, 255, 250, 0.68);
+  --oyna-faol: rgba(13, 86, 74, 0.88);
+  --oyna-soya: rgba(0, 12, 18, 0.72);
+  --oyna-pill: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.03) 56%, rgba(0, 18, 24, 0.24));
+  --oyna-btn-fill: linear-gradient(172deg, #a7ffea 0%, #48ebb9 46%, #14c995 100%);
+  --oyna-btn-ink: #022620;
+  --oyna-btn-lip: rgba(0, 74, 56, 0.52);
+  --oyna-glow: rgba(16, 185, 129, 0.34);
+  --signal: #ffdfaa;
+  --chiziq: rgba(176, 255, 240, 0.18);
 }
+
+:global([data-tema="light"]) .ekran,
+:global([data-tema="light"]) .duel {
+  --oyna-ust: rgba(255, 255, 255, 0.94);
+  --oyna-ost: rgba(226, 248, 243, 0.86);
+  --oyna-qirra: rgba(15, 118, 110, 0.26);
+  --oyna-aks: rgba(255, 255, 255, 0.98);
+  --oyna-faol: rgba(198, 246, 232, 0.94);
+  --oyna-soya: rgba(10, 62, 66, 0.16);
+  --oyna-pill: linear-gradient(180deg, rgba(255, 255, 255, 0.95), rgba(226, 247, 243, 0.76));
+  --oyna-btn-fill: linear-gradient(172deg, #10b981 0%, #059669 55%, #047857 100%);
+  --oyna-btn-ink: #ffffff;
+  --oyna-btn-lip: rgba(2, 68, 50, 0.36);
+  --oyna-glow: rgba(5, 150, 105, 0.22);
+  --signal: #894407;
+  --chiziq: rgba(15, 118, 110, 0.16);
+}
+
+/* ═══ 1. Yuqori HUD Boshqaruv Paneli ═══ */
+.boshqaruv {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.boshqaruv button:nth-of-type(2) {
+  justify-self: end;
+}
+
+.hudPill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 13px;
+  border-radius: 16px;
+  border: 1px solid var(--oyna-qirra);
+  background: var(--oyna-pill), var(--panel, var(--oyna-ost));
+  color: var(--ilova-text);
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow:
+    inset 0 1.5px 1px var(--oyna-aks),
+    inset 0 -2px 5px rgba(0, 22, 28, 0.2),
+    0 10px 20px -12px var(--oyna-soya);
+  backdrop-filter: blur(20px) saturate(165%);
+  -webkit-backdrop-filter: blur(20px) saturate(165%);
+  transition: transform 130ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.hudPill:active {
+  transform: translateY(1px) scale(0.975);
+}
+
+.hudVosita {
+  border-color: rgba(56, 226, 216, 0.42);
+  color: #8bfce8;
+}
+
+:global([data-tema="light"]) .hudVosita {
+  color: #047857;
+}
+
+.hudTaymer {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 16px;
+  border: 1px solid rgba(82, 247, 200, 0.48);
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(52, 240, 192, 0.24), transparent 72%),
+    var(--panel, var(--oyna-ost));
+  color: #9bfee4;
+  font-family: ui-monospace, "SF Mono", monospace;
+  font-size: 14.5px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  box-shadow:
+    inset 0 1.5px 1px var(--oyna-aks),
+    0 10px 22px -12px var(--oyna-glow);
+  backdrop-filter: blur(20px) saturate(165%);
+  -webkit-backdrop-filter: blur(20px) saturate(165%);
+}
+
+:global([data-tema="light"]) .hudTaymer {
+  color: #065f46;
+  border-color: rgba(5, 150, 105, 0.42);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(209, 250, 229, 0.85));
+}
+
+.hudTaymerXavf {
+  border-color: rgba(251, 113, 133, 0.65);
+  background: linear-gradient(180deg, rgba(225, 29, 72, 0.34), rgba(136, 19, 55, 0.56));
+  color: #ffe4e6;
+  animation: taymerPuls 1.2s ease-in-out infinite;
+}
+
+:global([data-tema="light"]) .hudTaymerXavf {
+  border-color: rgba(225, 29, 72, 0.55);
+  background: linear-gradient(180deg, #ffe4e6, #fecdd3);
+  color: #9f1239;
+}
+
+@keyframes taymerPuls {
+  0%, 100% { box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.45), 0 0 0 0 rgba(244, 63, 94, 0.38); }
+  50% { box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.45), 0 0 0 6px rgba(244, 63, 94, 0); }
+}
+
+/* ═══ 2. Sarlavha va Progress Paneli ═══ */
+.satr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 10px 0 8px;
+  padding: 11px 14px;
+  border-radius: 20px;
+  border: 1px solid var(--oyna-qirra);
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.08), transparent 45%),
+    var(--panel, var(--oyna-ost));
+  box-shadow:
+    inset 0 1px 0 var(--oyna-aks),
+    0 10px 22px -14px var(--oyna-soya);
+  backdrop-filter: blur(20px) saturate(165%);
+  -webkit-backdrop-filter: blur(20px) saturate(165%);
+  flex-wrap: wrap;
+}
+
+.satr h1 {
+  font-size: 15.5px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+  color: var(--ilova-text);
+}
+
+.satr span {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ilova-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.jarayon {
+  width: 100%;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--chiziq);
+  padding: 1px;
+}
+
+.jarayon i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #10b981, #34f0c0, #38e2d8);
+  box-shadow: 0 0 10px rgba(52, 240, 192, 0.55);
+  transition: width 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* ═══ 3. Savol Raqamlari 3D Pill Navigatori ═══ */
+.raqamlar {
+  display: flex;
+  overflow-x: auto;
+  gap: 7px;
+  scroll-snap-type: x proximity;
+  padding: 2px 0 6px;
+}
+
+.raqamlar button {
+  scroll-snap-align: start;
+  flex: 1 0 max(44px, calc((100% - 42px) / 7));
+  min-height: 44px;
+  min-width: 44px;
+  border-radius: 15px;
+  border: 1px solid var(--chiziq);
+  background: var(--oyna-pill), var(--panel, var(--oyna-ost));
+  color: var(--ilova-muted);
+  font-size: 13px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  transition: transform 130ms ease, background 160ms ease, border-color 160ms ease, color 160ms ease;
+}
+
+.raqamlar button:active {
+  transform: scale(0.95);
+}
+
+@media (max-width: 375px) {
+  .raqamlar button {
+    flex-basis: max(44px, calc((100% - 28px) / 5));
+  }
+}
+@media (min-width: 600px) {
+  .raqamlar button {
+    flex-basis: 48px;
+    flex-grow: 0;
+  }
+}
+
+.raqamlar button[data-belgi="true"]:not([aria-current]) {
+  border-color: rgba(52, 211, 153, 0.48);
+  background: linear-gradient(170deg, rgba(16, 185, 129, 0.32), rgba(6, 78, 59, 0.65));
+  color: #b7ffec;
+  box-shadow: inset 0 1px 0 rgba(209, 255, 241, 0.45);
+}
+
+:global([data-tema="light"]) .raqamlar button[data-belgi="true"]:not([aria-current]) {
+  border-color: rgba(5, 150, 105, 0.42);
+  background: linear-gradient(170deg, #d1fae5, #a7f3d0);
+  color: #065f46;
+}
+
+.raqamlar button[aria-current] {
+  border-color: rgba(255, 255, 255, 0.45);
+  background: var(--oyna-btn-fill);
+  color: var(--oyna-btn-ink) !important;
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.78),
+    inset 0 -2.5px 0 var(--oyna-btn-lip),
+    0 8px 18px -6px var(--oyna-glow);
+}
+
+/* ═══ 4. Asosiy 3D Zumrad Liquid Glass Savol Kartasi ═══ */
+.amallar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--chiziq);
+}
+
+.tartib {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(82, 247, 200, 0.36);
+  background: rgba(16, 185, 129, 0.16);
+  font-weight: 800;
+  font-size: 12.5px;
+  letter-spacing: 0.01em;
+  color: #77f9d8;
+}
+
+:global([data-tema="light"]) .tartib {
+  border-color: rgba(5, 150, 105, 0.32);
+  background: rgba(16, 185, 129, 0.12);
+  color: #047857;
+}
+
 .savol {
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  padding: 14px 16px 16px;
+  padding: 14px 18px 18px;
   display: grid;
-  gap: 10px;
+  gap: 13px;
   border: 1px solid var(--oyna-qirra);
-  border-radius: 22px;
-  background: radial-gradient(ellipse at 104% -12%, #48e7b94f, transparent 53%),
-    linear-gradient(125deg, var(--oyna-ust), var(--oyna-ost) 64%, var(--oyna-ust));
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
-  box-shadow: inset 0 1px 1px var(--oyna-aks), inset 0 -3px 4px #21cca936,
-    0 10px 20px -9px var(--oyna-soya);
+  border-radius: 26px;
+  background:
+    radial-gradient(ellipse 85% 58% at 100% -10%, rgba(52, 240, 192, 0.24), transparent 58%),
+    radial-gradient(ellipse 65% 48% at 4% 110%, rgba(6, 182, 212, 0.13), transparent 56%),
+    linear-gradient(132deg, var(--oyna-ust), var(--oyna-ost) 66%, var(--oyna-ust));
+  -webkit-backdrop-filter: blur(24px) saturate(175%);
+  backdrop-filter: blur(24px) saturate(175%);
+  box-shadow:
+    inset 0 1.5px 1px var(--oyna-aks),
+    inset 0 -4px 12px rgba(0, 32, 34, 0.24),
+    0 2px 0 rgba(0, 46, 54, 0.22),
+    0 20px 40px -18px var(--oyna-soya);
 }
+
 .savol::before {
   content: '';
   position: absolute;
-  z-index: -1;
-  top: -48px;
-  right: -28px;
-  width: 62%;
-  height: 95px;
-  border-radius: 50%;
-  transform: rotate(-14deg);
+  inset: 1px 14% auto;
+  height: 1.5px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.85) 30%,
+    rgba(130, 255, 226, 0.96) 50%,
+    rgba(255, 255, 255, 0.85) 70%,
+    transparent
+  );
   pointer-events: none;
-  background: linear-gradient(170deg, transparent 44%, #b1ffed26);
-  box-shadow: 0 1px 0 #beffed36;
 }
-.rasm, .variantRasmi { display: block; width: 100%; object-fit: contain; border-radius: 10px; padding: 6px; background: #f4faf8; color: #163c32; }
-.rasm { height: clamp(125px,21dvh,220px); }
-.javoblar { display: grid; gap: 8px; }
-.javoblar[data-rasmli="true"] { grid-template-columns: repeat(2,minmax(0,1fr)); }
+
+.savolMatn {
+  font-size: clamp(1rem, 2.7vw, 1.16rem);
+  font-weight: 700;
+  line-height: 1.52;
+  color: var(--ilova-text);
+  overflow-wrap: anywhere;
+}
+
+.ekran .amallar .shikoyat {
+  color: var(--signal);
+  font-weight: 700;
+  border-radius: 13px;
+}
+
+.ekran .amallar .saqla {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 40px;
+  min-width: 40px;
+  padding: 0 11px;
+  border-radius: 13px;
+  border: 1px solid var(--chiziq);
+  background: var(--oyna-pill);
+  color: var(--ilova-muted);
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 120ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+.ekran .amallar .saqla:active {
+  transform: scale(0.96);
+}
+
+.ekran .amallar .saqla[aria-pressed="true"] {
+  border-color: rgba(251, 191, 36, 0.55);
+  background: rgba(245, 158, 11, 0.18);
+  color: var(--signal);
+}
+
+.rasm,
+.variantRasmi {
+  display: block;
+  width: 100%;
+  object-fit: contain;
+  border-radius: 14px;
+  padding: 8px;
+  background: #f4faf8;
+  color: #163c32;
+}
+.rasm {
+  height: clamp(125px, 21dvh, 220px);
+}
+
+/* ═══ 5. 3D Zumrad Glass Javob Variantlari ═══ */
+.javoblar {
+  display: grid;
+  gap: 10px;
+}
+.javoblar[data-rasmli="true"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
 .javob {
-  min-width: 0; display: flex; flex-direction: column; overflow: hidden;
-  border-radius: 16px; border: 1px solid var(--ilova-border);
-  background: linear-gradient(164deg, var(--oyna-ust), var(--oyna-ost) 58%);
-  box-shadow: inset 0 1px 0 #d6fff436, inset 0 -2px 2px #00463c20, 0 4px 10px -6px var(--oyna-soya);
+  position: relative;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 20px;
+  border: 1px solid var(--oyna-qirra);
+  background:
+    linear-gradient(164deg, var(--oyna-ust), var(--oyna-ost) 66%);
+  box-shadow:
+    inset 0 1.5px 1px rgba(226, 255, 248, 0.3),
+    inset 0 -3px 6px rgba(0, 26, 30, 0.22),
+    0 10px 22px -14px var(--oyna-soya);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  transition: transform 140ms ease, border-color 160ms ease, box-shadow 180ms ease, background 180ms ease;
 }
+
+@media (hover: hover) {
+  .javob:hover {
+    transform: translateY(-1px);
+    border-color: rgba(82, 247, 200, 0.5);
+  }
+}
+
+.javob:active {
+  transform: translateY(1px) scale(0.992);
+}
+
 .javob[data-tanlangan="true"] {
   border-color: var(--ilova-accent);
-  background: linear-gradient(130deg, #6df6ce2b, transparent 56%),
-    linear-gradient(175deg, var(--oyna-faol) 38%, var(--oyna-ost));
-  box-shadow: inset 0 1px 0 var(--oyna-aks), inset 3px 0 0 var(--ilova-accent),
-    inset 0 -2px 6px #19d4aa38, 0 3px 12px #00af882b;
+  background:
+    radial-gradient(ellipse 75% 70% at 8% 50%, rgba(52, 240, 192, 0.24), transparent 64%),
+    linear-gradient(172deg, var(--oyna-faol) 28%, var(--oyna-ost));
+  box-shadow:
+    inset 0 1.5px 1px var(--oyna-aks),
+    inset 4px 0 0 var(--ilova-accent),
+    inset 0 -3px 8px rgba(16, 185, 129, 0.28),
+    0 12px 26px -12px var(--oyna-glow);
 }
-.variant { display: flex; align-items: center; flex: 1; width: 100%; text-align: left; gap: 10px; min-height: 48px; padding: 10px 12px; color: var(--ilova-text); }
-.variant:focus-visible, .kattalashtir:focus-visible { outline-offset: -3px; }
-.variantRasmi { height: 98px; }
-.kattalashtir { font-size: .75rem; min-height: 44px; border-top: 1px solid var(--ilova-border); color: var(--ilova-text); }
-.keyingi { flex: 1; min-height: 44px; border-radius: 12px; background: linear-gradient(174deg,#14785d,#075743 64%,#096c58); border: 1px solid #72e6ba91; box-shadow: inset 0 1px 0 #ceffe787, inset 0 -2px 3px #003d3e70, 0 4px 10px -6px var(--oyna-soya); color: white; font-size: .85rem; font-weight: 700; }
-.kattaRasm[open] { inset: 0; margin: auto; padding: 12px; width: min(94vw,900px); border-radius: 16px; background: #eff8f5; color: #10372c; }
+
+.variant {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  width: 100%;
+  text-align: left;
+  gap: 13px;
+  min-height: 58px;
+  padding: 11px 14px;
+  color: var(--ilova-text);
+  cursor: pointer;
+}
+
+.variant:focus-visible,
+.kattalashtir:focus-visible {
+  outline: 2px solid var(--ilova-accent);
+  outline-offset: -3px;
+}
+
+.ekran .variant > span:first-child {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  margin: 0;
+  border-radius: 12px;
+  border: 1px solid var(--oyna-qirra);
+  background: var(--oyna-pill);
+  color: var(--ilova-text);
+  font-size: 14px;
+  font-weight: 800;
+  box-shadow: inset 0 1px 0 var(--oyna-aks);
+  transition: background 160ms ease, color 160ms ease, box-shadow 160ms ease;
+}
+
+.ekran .variant[aria-pressed="true"] > span:first-child {
+  border-color: rgba(255, 255, 255, 0.55);
+  background: var(--oyna-btn-fill);
+  color: var(--oyna-btn-ink);
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.78),
+    inset 0 -2px 0 var(--oyna-btn-lip),
+    0 6px 14px -5px var(--oyna-glow);
+}
+
+.ekran .variant > div {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.46;
+  overflow-wrap: anywhere;
+}
+
+.tanlov {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.22);
+  color: var(--ilova-accent);
+  flex: none;
+}
+
+.variantRasmi {
+  height: 98px;
+}
+.kattalashtir {
+  font-size: 0.75rem;
+  font-weight: 700;
+  min-height: 44px;
+  border-top: 1px solid var(--chiziq);
+  color: var(--ilova-text);
+  background: rgba(0, 0, 0, 0.08);
+}
+
+/* ═══ 6. Pastki 3D Navigatsiya Paneli ═══ */
+.pastki {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-top: 12px;
+  margin-top: 10px;
+  border-top: 1px solid var(--chiziq);
+}
+
+.oldingiBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 52px;
+  padding: 0 18px;
+  border-radius: 18px;
+  border: 1px solid var(--oyna-qirra);
+  background: var(--oyna-pill), var(--panel, var(--oyna-ost));
+  color: var(--ilova-text);
+  font-size: 13.5px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 var(--oyna-aks), 0 8px 18px -12px var(--oyna-soya);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  transition: transform 130ms ease, opacity 150ms ease;
+}
+
+.oldingiBtn:active {
+  transform: translateY(1px) scale(0.98);
+}
+
+.oldingiBtn:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+.keyingi {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 0 20px;
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.42);
+  background: var(--oyna-btn-fill);
+  color: var(--oyna-btn-ink);
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.78),
+    inset 0 -3px 0 var(--oyna-btn-lip),
+    0 14px 26px -10px var(--oyna-glow);
+  transition: transform 130ms ease, box-shadow 160ms ease, opacity 150ms ease;
+}
+
+.keyingi:active {
+  transform: translateY(1.5px) scale(0.988);
+}
+
+.keyingi:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.xavfBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 52px;
+  padding: 0 18px;
+  border-radius: 18px;
+  border: 1px solid rgba(251, 113, 133, 0.55);
+  background: linear-gradient(170deg, #fb7185 0%, #e11d48 56%, #be123c 100%);
+  color: #ffffff;
+  font-size: 13.5px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.42),
+    inset 0 -3px 0 rgba(110, 10, 38, 0.48),
+    0 12px 24px -12px rgba(225, 29, 72, 0.5);
+  transition: transform 130ms ease, opacity 150ms ease;
+}
+
+.xavfBtn:active {
+  transform: translateY(1px) scale(0.985);
+}
+
+.xavfBtn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* ═══ 7. 3D Zumrad Tasdiq Modali ═══ */
+.modalParda {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(0, 14, 20, 0.72);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+@media (min-width: 640px) {
+  .modalParda {
+    align-items: center;
+  }
+}
+
+.modalQuti {
+  position: relative;
+  width: 100%;
+  max-width: 390px;
+  display: grid;
+  gap: 12px;
+  padding: 22px 20px 20px;
+  border-radius: 28px;
+  border: 1px solid var(--oyna-qirra);
+  background:
+    radial-gradient(ellipse 80% 52% at 50% -12%, rgba(52, 240, 192, 0.22), transparent 62%),
+    linear-gradient(170deg, var(--oyna-ust), var(--oyna-ost));
+  color: var(--ilova-text);
+  box-shadow:
+    inset 0 1.5px 1px var(--oyna-aks),
+    0 28px 56px -18px rgba(0, 10, 16, 0.85);
+  backdrop-filter: blur(26px) saturate(175%);
+  -webkit-backdrop-filter: blur(26px) saturate(175%);
+}
+
+.modalQuti::before {
+  content: "";
+  position: absolute;
+  inset: 1px 18% auto;
+  height: 1.5px;
+  background: linear-gradient(90deg, transparent, rgba(167, 255, 235, 0.92) 50%, transparent);
+  pointer-events: none;
+}
+
+/* ═══ Duel ekrani mosligi (IlovaDuelJangEkrani.jsx) ═══ */
+.duel .javob { align-items: stretch; }
+.duel .variant { padding: 12px; min-height: 56px; overflow-wrap: anywhere; }
+.duel .belgi { border-radius: 50%; width: 30px; height: 30px; display: grid; place-items: center; flex: none; background: var(--ilova-surface); border: 1px solid var(--oyna-qirra); font-weight: 750; }
+.duel [data-tanlangan="true"] .belgi { background: #60f3cf; color: #002820; }
+.duel .variant:focus-visible { outline: 2px solid var(--ilova-accent); }
+.duel .javoblar[data-rasmli="true"] .variant { flex-direction: column; align-items: stretch; gap: 6px; padding: 8px; }
+.duel .variantRasmi { height: clamp(76px, 12dvh, 120px); }
+.bosqich { display: flex; gap: 5px; margin: 0 0 12px; }
+.bosqich i { height: 4px; border-radius: 6px; background: var(--ilova-border); flex: 1; }
+.bosqich i[data-faol="true"] { background: var(--ilova-accent); }
+
+/* ═══ Kattalashtirilgan rasm va Shikoyat oynasi ═══ */
+.kattaRasm[open] {
+  inset: 0;
+  margin: auto;
+  padding: 12px;
+  width: min(94vw, 900px);
+  border-radius: 20px;
+  background: #eff8f5;
+  color: #10372c;
+}
 .kattaRasm::backdrop { background: #020a0de6; }
-.kattaRasm img { display: block; width: 100%; height: min(74dvh,720px); object-fit: contain; }
+.kattaRasm img { display: block; width: 100%; height: min(74dvh, 720px); object-fit: contain; }
 .kattaRasm button { display: block; margin-left: auto; min-height: 44px; padding-inline: 16px; font-weight: 700; }
 
+.ekran .xabar[open] {
+  background: linear-gradient(155deg, var(--oyna-ust), var(--ilova-bg) 68%);
+  border: 1px solid var(--oyna-qirra);
+  box-shadow: inset 0 1.5px 1px var(--oyna-aks), 0 22px 65px #00161377;
+  padding: 18px;
+  width: min(94vw, 400px);
+  max-height: 90dvh;
+}
+.xabar::backdrop { background: #001114bb; backdrop-filter: blur(6px); }
+.xabar fieldset label { border: 1px solid var(--chiziq); border-radius: 14px; padding: 10px; margin-bottom: 5px; cursor: pointer; }
+.xabar fieldset label:has(:checked) { background: var(--oyna-faol); border-color: var(--ilova-accent); }
+.xabar input { width: 17px; height: 17px; flex: none; }
+.xabar button[type="submit"] { border-radius: 16px; min-height: 48px; background: #006451; }
+.xabar textarea { resize: vertical; }
+
+/* ═══ Faol quiz fon manzaralari (0..4) ═══ */
+.ekran[data-manzara] {
+  isolation: isolate;
+  --parda: linear-gradient(#001624c4, #00162359 30%, #00192578 65%, #001320e6);
+  --panel: rgba(5, 32, 40, 0.8);
+  --ilova-muted: #b6d6d8;
+  --oyna-ust: rgba(18, 62, 68, 0.86);
+  --oyna-ost: rgba(7, 27, 34, 0.9);
+}
+.ekran[data-manzara="0"] { --manzara: url('/ilova/kurs/manzara/0.webp'); }
+.ekran[data-manzara="1"] { --manzara: url('/ilova/kurs/manzara/1.webp'); }
+.ekran[data-manzara="2"] { --manzara: url('/ilova/kurs/manzara/2.webp'); }
+.ekran[data-manzara="3"] { --manzara: url('/ilova/kurs/manzara/3.webp'); }
+.ekran[data-manzara]::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--parda), var(--manzara) center top / cover no-repeat, var(--ilova-bg);
+}
+
+:global([data-tema="light"]) .ekran[data-manzara] {
+  --parda: linear-gradient(#f2fffee8, #f2fffe55 32%, #dcfffc72 70%, #edffffe8);
+  --panel: rgba(244, 255, 253, 0.88);
+  --ilova-muted: #34545b;
+  --oyna-ust: rgba(255, 255, 255, 0.96);
+  --oyna-ost: rgba(226, 248, 244, 0.9);
+}
+
+.ekran[data-manzara="4"] {
+  --manzara: url('/ilova/kurs/manzara/4.webp');
+  --parda: linear-gradient(#001624a8, #00162348 55%, transparent 70%, #001320cc);
+  position: relative;
+}
+:global([data-tema="light"]) .ekran[data-manzara="4"] {
+  --parda: linear-gradient(#f2fffef0, #e4fffaa8 54%, #dcfffc12 73%, #edfffff0);
+}
+.ekran[data-manzara="4"]::before {
+  position: absolute;
+  inset: 0 auto 0 50%;
+  width: 100vw;
+  transform: translateX(-50%);
+  background-size: cover, 100% min(100%, 105dvh);
+  background-position: center, right bottom;
+  background-color: #122719;
+}
+.ekran[data-manzara="4"] :global(.jda-silliq-ekran) { flex: none; }
+
+@font-face {
+  font-family: JdaItalianno;
+  src: url('/fonts/italiano-quiz.woff') format('woff');
+  font-display: swap;
+}
+
+.film { flex: 1; display: flex; align-items: center; min-height: clamp(96px, 19dvh, 205px); pointer-events: none; }
+.film span {
+  margin: 0 0 0 1.5vw;
+  font: 400 clamp(30px, 9.3vw, 48px)/1.3 JdaItalianno, "Times New Roman", serif;
+  transform: rotate(-6deg);
+  white-space: nowrap;
+  color: #fff2cb;
+  text-shadow: 0 2px 5px #001909, 0 0 16px #001909;
+}
+@media (min-aspect-ratio: 9/16) {
+  .ekran[data-manzara="4"]::before {
+    background-size: cover, auto 100dvh;
+    background-position: center, right bottom;
+    mask-image: linear-gradient(90deg, transparent, black 25%);
+  }
+  .film { justify-content: flex-end; }
+  .film span { margin-right: max(2rem, calc(32dvh - max(0px, 100vw - 46rem) / 2)); font-size: clamp(30px, 5dvh, 48px); }
+}
+
+/* ═══ Kichik ekran moslashuvi ═══ */
+@media (max-width: 379px) {
+  .saqla span { display: none; }
+  .hudPill, .hudTaymer { padding-inline: 10px; gap: 4px; }
+  .ekran .variant { padding: 9px 11px; }
+}
+@media (max-width: 359px) {
+  .ekran { padding-inline: 10px; }
+  .ekran .savol { padding: 10px 12px 14px; gap: 8px; }
+  .amallar button { padding-inline: 6px; }
+  .ekran .rasm { height: clamp(100px, 16dvh, 135px); }
+  .ekran .variant { min-height: 46px; padding: 8px 10px; }
+}
+@media (max-height: 740px) {
+  .ekran .variant { min-height: 48px; padding-block: 8px; }
+  .ekran .savol { gap: 9px; padding-bottom: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hudPill, .raqamlar button, .javob, .oldingiBtn, .keyingi, .xavfBtn, .jarayon i { transition: none; }
+  .hudTaymerXavf { animation: none; }
+}

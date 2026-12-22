@@ -7,6 +7,7 @@ import Link from 'next/link'
 import toast from 'react-hot-toast'
 import { useFon } from '@/components/FonTanlagich'
 import Ikon from '@/components/Ikon'
+import BoyitilganMatn from '@/components/BoyitilganMatn'
 import QuizUlashishModal from '@/components/QuizUlashishModal'
 
 export default function UstozQuizSolvePage() {
@@ -383,7 +384,7 @@ export default function UstozQuizSolvePage() {
                   {currentIdx + 1}-SAVOL ({currentQ.points || 1} ball)
                 </span>
                 <h2 className="text-base sm:text-lg font-semibold text-[var(--v3-matn)] leading-relaxed">
-                  {currentQ.questionText}
+                  <BoyitilganMatn matn={currentQ.questionText} />
                 </h2>
               </div>
 
@@ -411,9 +412,9 @@ export default function UstozQuizSolvePage() {
                       }`}>
                         {harf}
                       </span>
-                      <span className="text-xs sm:text-sm text-[var(--v3-matn)] leading-relaxed flex-1">
-                        {opt}
-                      </span>
+                      <div className="text-xs sm:text-sm text-[var(--v3-matn)] leading-relaxed flex-1 min-w-0">
+                        <BoyitilganMatn matn={opt} />
+                      </div>
                     </button>
                   )
                 })}
@@ -540,7 +541,7 @@ export default function UstozQuizSolvePage() {
                       </div>
 
                       <div className="text-xs font-semibold text-[var(--v3-matn)]">
-                        {r.questionText}
+                        <BoyitilganMatn matn={r.questionText} />
                       </div>
 
                       <div className="grid gap-1.5 text-xs">
@@ -560,7 +561,10 @@ export default function UstozQuizSolvePage() {
                                   : 'bg-[var(--v3-fon-2)] border-[var(--v3-chiziq)] text-[var(--v3-xira)]'
                               }`}
                             >
-                              <span>{String.fromCharCode(65 + optIdx)}) {opt}</span>
+                              <div className="flex items-baseline gap-1.5 min-w-0 flex-1">
+                                <span className="shrink-0">{String.fromCharCode(65 + optIdx)})</span>
+                                <BoyitilganMatn matn={opt} />
+                              </div>
                               {isCorrectOpt && <span className="text-[10px] uppercase font-bold">To{"'"}g{"'"}ri javob</span>}
                               {isUserSel && !isCorrectOpt && <span className="text-[10px] uppercase font-bold">Sizning javobingiz</span>}
                             </div>
@@ -571,7 +575,7 @@ export default function UstozQuizSolvePage() {
                       {r.explanation && (
                         <div className="p-3 rounded-lg bg-[var(--v3-fon-2)] border border-[var(--v3-chiziq)] text-xs text-[var(--v3-xira)]">
                           <strong className="text-[var(--v3-urgu-2)] block mb-0.5">Izoh:</strong>
-                          {r.explanation}
+                          <BoyitilganMatn matn={r.explanation} />
                         </div>
                       )}
                     </div>

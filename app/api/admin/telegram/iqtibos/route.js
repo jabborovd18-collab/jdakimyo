@@ -16,10 +16,10 @@ import { iqtibosniTarqat } from '@/lib/iqtibos-yubor'
 
 export const maxDuration = 60
 
-/** Iqtibos — gamifikatsiya emas, kontent; shu huquq bilan boshqariladi */
+/** Telegram guruhlarga ommaviy tarqatish — faqat superadmin ruxsati bilan */
 async function ruxsat() {
-  const { isAdmin, user } = await checkAdminAuth('kontent')
-  return { ok: isAdmin, user }
+  const { isSuperAdmin, user } = await checkAdminAuth()
+  return { ok: isSuperAdmin, user }
 }
 
 // GET — bugungi iqtibos va guruhlar

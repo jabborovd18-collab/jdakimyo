@@ -28,8 +28,8 @@ const FETCH_TIMEOUT_MS = 35000
 
 export default function ProfilDashboard() {
   const { data: session } = useSession()
-  const [profile, setProfile] = useState(() => keshdanProfilniOl(null))
-  const [isLoading, setIsLoading] = useState(() => !keshdanProfilniOl(null)?.user)
+  const [profile, setProfile] = useState(null)
+  const [isLoading, setIsLoading] = useState(true)
   const [isRefreshing, setIsRefreshing] = useState(false)
   const [error, setError] = useState('')
 

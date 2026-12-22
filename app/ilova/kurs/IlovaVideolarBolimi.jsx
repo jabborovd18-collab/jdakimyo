@@ -6,6 +6,9 @@ import Ikon from '@/components/Ikon'
 
 const IlovaVideoPleyer = dynamic(() => import('./IlovaVideoPleyer'), { ssr: false })
 
+const kursKaliti = (v) => v.kursId || v.kursNomi || 'kurs'
+const raqam = (n) => Number(n) > 0 ? Number(n) : Infinity
+
 function davomiylikFormat(soniya) {
   const s = Math.max(0, Math.floor(Number(soniya) || 0))
   if (!s) return ''
@@ -27,6 +30,7 @@ export default function IlovaVideolarBolimi({
   masalagaQaytish = false,
   darsgaQaytish = false,
 }) {
+  const [kursTanlov, setKursTanlov] = useState(null)
   const [bolimFiltr, setBolimFiltr] = useState('barchasi')
   const [darsFiltr, setDarsFiltr] = useState('barchasi')
   const [ochiqVideoId, setOchiqVideoId] = useState(fokusVideoId)
@@ -34,15 +38,29 @@ export default function IlovaVideolarBolimi({
   useEffect(() => {
     if (fokusVideoId) {
       setOchiqVideoId(fokusVideoId)
+      setKursTanlov(null)
       setBolimFiltr('barchasi')
       setDarsFiltr('barchasi')
     }
   }, [fokusVideoId])
 
-  const darslarRoyxati = useMemo(() => {
-    const s = new Set(videolar.map((v) => v.darsRaqam).filter((n) => n > 0))
-    return [...s].sort((a, b) => a - b)
+  const kurslar = useMemo(() => {
+    const nomlar = new Map()
+    for (const v of videolar) nomlar.set(kursKaliti(v), v.kursNomi || 'Kurs')
+    return [...nomlar].sort((a, b) => a[1].localeCompare(b[1], 'uz', { numeric: true }))
   }, [videolar])
+  const fokus = videolar.find((v) => v.id === fokusVideoId)
+  const kurs = kurslar.some(([id]) => id === kursTanlov) ? kursTanlov
+    : fokus ? kursKaliti(fokus) : kurslar[0]?.[0]
+  const ketmaKet = useMemo(() => videolar.filter((v) => kursKaliti(v) === kurs)
+    .sort((a, b) => raqam(a.darsRaqam) - raqam(b.darsRaqam)
+      || Number(b.bolim === 'dars') - Number(a.bolim === 'dars')
+      || raqam(a.turRaqami) - raqam(b.turRaqami)), [videolar, kurs])
+
+  const darslarRoyxati = useMemo(() => {
+    const s = new Set(ketmaKet.map((v) => v.darsRaqam).filter((n) => n > 0))
+    return [...s].sort((a, b) => a - b)
+  }, [ketmaKet])
 
   const aktivVideo = useMemo(
     () => (ochiqVideoId ? videolar.find((v) => v.id === ochiqVideoId) || null : null),
@@ -50,12 +68,24 @@ export default function IlovaVideolarBolimi({
   )
 
   const filtrlangan = useMemo(() => {
-    return videolar.filter((v) => {
+    return ketmaKet.filter((v) => {
       if (bolimFiltr !== 'barchasi' && v.bolim !== bolimFiltr) return false
       if (darsFiltr !== 'barchasi' && String(v.darsRaqam) !== darsFiltr) return false
       return true
     })
-  }, [videolar, bolimFiltr, darsFiltr])
+  }, [ketmaKet, bolimFiltr, darsFiltr])
+
+  const navbat = aktivVideo && filtrlangan.includes(aktivVideo) ? filtrlangan : ketmaKet
+  const joy = navbat.findIndex((v) => v.id === ochiqVideoId)
+  const yonVideo = (qadam) => {
+    const v = navbat[joy + qadam]
+    if (!v) return
+    if (navbat === ketmaKet) {
+      setDarsFiltr('barchasi')
+      setBolimFiltr('barchasi')
+    }
+    videoniTanla(v.id)
+  }
 
   const videoniTanla = (vidId) => {
     setOchiqVideoId(vidId)
@@ -78,6 +108,20 @@ export default function IlovaVideolarBolimi({
           <p className="text-xs text-[var(--ilova-muted)]">{filtrlangan.length} ta video</p>
         </div>
       </div>
+
+      {kurslar.length > 1 && (
+        <label className="block text-xs font-semibold text-[var(--ilova-muted)]">
+          Kurs va chorak
+          <select value={kurs} onChange={(e) => {
+            setKursTanlov(e.target.value)
+            setOchiqVideoId(null)
+            setBolimFiltr('barchasi')
+            setDarsFiltr('barchasi')
+          }} className="mt-1.5 block min-h-12 w-full truncate rounded-2xl border border-[var(--ilova-border)] bg-[var(--ilova-bg)] px-3 text-base font-bold text-[var(--ilova-text)]">
+            {kurslar.map(([id, nom]) => <option key={id} value={id}>{nom}</option>)}
+          </select>
+        </label>
+      )}
 
       {aktivVideo && (
         <div className="rounded-3xl border border-[var(--ilova-border)] bg-[var(--ilova-surface)] p-3 sm:p-4 space-y-3 shadow-xl">
@@ -129,6 +173,19 @@ export default function IlovaVideolarBolimi({
             onTugallandi={onTugallandi}
           />
 
+          {joy >= 0 && navbat.length > 1 && (
+            <nav aria-label="Kursdagi videolar" className="flex items-center gap-2 text-xs font-bold">
+              <button type="button" disabled={!joy} onClick={() => yonVideo(-1)}
+                className="jda-bosish flex min-h-11 flex-1 items-center justify-center gap-1 rounded-xl border border-[var(--ilova-border)] disabled:opacity-40">
+                <Ikon nom="chap" olcham={15} /> Oldingi
+              </button>
+              <span className="tabular-nums">{joy + 1} / {navbat.length}</span>
+              <button type="button" disabled={joy === navbat.length - 1} onClick={() => yonVideo(1)}
+                className="jda-bosish flex min-h-11 flex-1 items-center justify-center gap-1 rounded-xl bg-emerald-300 text-[#032924] disabled:opacity-40">
+                Keyingi <Ikon nom="ong" olcham={15} />
+              </button>
+            </nav>
+          )}
           {aktivVideo.tavsif && <p className="text-xs text-slate-300 leading-relaxed">{aktivVideo.tavsif}</p>}
           <div className="hidden lg:flex items-center justify-between text-xs text-[var(--ilova-muted)] pt-0.5">
             <span>Bo‘sh joy — ijro yoki pauza · ← / → — 10 soniya · F — katta ekran · M — ovoz</span>
@@ -139,8 +196,8 @@ export default function IlovaVideolarBolimi({
       <div className="flex flex-wrap items-center gap-2">
         {[
           { id: 'barchasi', label: 'Barchasi' },
-          { id: 'usul', label: 'Masala usullari' },
           { id: 'dars', label: 'Dars videolari' },
+          { id: 'usul', label: 'Masala usullari' },
         ].map((f) => (
           <button
             key={f.id}
@@ -231,7 +288,7 @@ export default function IlovaVideolarBolimi({
                         </span>
                       ) : null}
                     </div>
-                    <h3 className="text-sm font-extrabold text-white mt-1">{v.nomi}</h3>
+                    <h3 className="text-sm font-extrabold text-white mt-1 [overflow-wrap:anywhere]">{v.nomi}</h3>
                     {v.tavsif && (
                       <p className="text-xs text-[var(--ilova-muted)] mt-1 line-clamp-2 leading-relaxed">{v.tavsif}</p>
                     )}

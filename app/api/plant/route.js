@@ -3,6 +3,15 @@ import { NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/app/api/auth/[...nextauth]/route'
 import { prisma } from '@/lib/prisma'
+import { toshkentKunOraligi, toshkentSanaKaliti } from '@/lib/faoliyat'
+
+function toshkentKunFarqi(hozir, oldingi) {
+  const k1 = toshkentSanaKaliti(hozir)
+  const k2 = toshkentSanaKaliti(oldingi)
+  const t1 = Date.parse(`${k1}T00:00:00Z`)
+  const t2 = Date.parse(`${k2}T00:00:00Z`)
+  return Math.round((t1 - t2) / 86400000)
+}
 
 const STAGES = [
   { min: 0, max: 9, name: 'Urug\'', emoji: '🌰' },
@@ -64,36 +73,30 @@ export async function GET() {
       })
     }
 
-    // Streak tekshirish (oxirgi suv berishdan beri)
+    // Streak tekshirish (oxirgi suv berishdan beri — Toshkent vaqti bo'yicha)
+    const hozir = new Date()
     let streakStatus = 'active'
     if (plant.lastWatered) {
-      const now = new Date()
-      const lastWatered = new Date(plant.lastWatered)
-      const daysDiff = Math.floor((now.setHours(0, 0, 0, 0) - lastWatered.setHours(0, 0, 0, 0)) / (1000 * 60 * 60 * 24))
+      const daysDiff = toshkentKunFarqi(hozir, plant.lastWatered)
       
       if (daysDiff === 1) {
         streakStatus = 'can_water' // Bugun suv berish mumkin
-      } else if (daysDiff === 0) {
+      } else if (daysDiff <= 0) {
         streakStatus = 'already_watered' // Bugun allaqachon suv berilgan
       } else if (daysDiff === 2) {
         streakStatus = 'warning_1day' // 1 kun o'tdi
       } else if (daysDiff <= 4) {
         streakStatus = 'warning_3days' // 3 kungacha
       } else {
-        streakStatus = 'dead' // 7+ kun - so'ligan
+        streakStatus = 'dead' // 5+ kun - so'ligan
       }
     } else {
       streakStatus = 'can_water'
     }
 
-    // Bugun suv berilganmi?
-    const today = new Date()
-    today.setHours(0, 0, 0, 0)
-    const wateredToday = plant.waterings.some(w => {
-      const wDate = new Date(w.createdAt)
-      wDate.setHours(0, 0, 0, 0)
-      return wDate.getTime() === today.getTime()
-    })
+    // Bugun suv berilganmi? (Toshkent kalendar kuni)
+    const bugunKalit = toshkentSanaKaliti(hozir)
+    const wateredToday = plant.waterings.some((w) => toshkentSanaKaliti(w.createdAt) === bugunKalit)
 
     const stageInfo = getStageInfo(plant.stage)
 
@@ -121,9 +124,20 @@ export async function POST(request) {
     if (!session?.user?.id) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
+    if (session.user.doskaTugaydi) {
+      return NextResponse.json({ error: 'Elektron doskada ko‘chatga suv berib bo‘lmaydi' }, { status: 403 })
+    }
 
-    const today = new Date()
-    today.setHours(0, 0, 0, 0)
+    const userHolat = await prisma.user.findUnique({
+      where: { id: session.user.id },
+      select: { isBanned: true },
+    })
+    if (!userHolat || userHolat.isBanned) {
+      return NextResponse.json({ error: 'Hisob bloklangan' }, { status: 403 })
+    }
+
+    const hozir = new Date()
+    const { boshi: today } = toshkentKunOraligi(hozir)
 
     const result = await prisma.$transaction(async (tx) => {
       let plant = await tx.plant.findUnique({
@@ -159,11 +173,11 @@ export async function POST(request) {
       let boostUsed = null
 
       if (plant.lastWatered) {
-        const now = new Date()
-        const lastWatered = new Date(plant.lastWatered)
-        const daysDiff = Math.floor((now.setHours(0, 0, 0, 0) - lastWatered.setHours(0, 0, 0, 0)) / (1000 * 60 * 60 * 24))
+        const daysDiff = toshkentKunFarqi(hozir, plant.lastWatered)
 
-        if (daysDiff === 1) {
+        if (daysDiff <= 0) {
+          throw new Error('BUGUN_SUV_BERILGAN')
+        } else if (daysDiff === 1) {
           newStreak += 1
           growthAmount = 2
         } else if (daysDiff === 2) {

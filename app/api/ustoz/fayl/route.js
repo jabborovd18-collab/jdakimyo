@@ -179,14 +179,26 @@ export async function DELETE(request) {
       return NextResponse.json({ error: 'Manzil kerak' }, { status: 400 })
     }
 
-    // FAQAT O'Z FAYLINI. Yo'lda ustoz id si bo'lgani uchun buni
-    // manzilning o'zidan tekshira olamiz — aks holda manzilni bilgan
-    // odam boshqa ustozning faylini o'chirib yuborardi.
-    if (!url.includes(`/vazifa/${session.user.id}/`)) {
+    // FAQAT O'Z FAYLINI va faqat Vercel Blob domenidan:
+    // query/fragment spoofing (?x=/vazifa/<id>/) va path traversal (..) ni bloklaymiz.
+    let parsedUrl
+    try {
+      parsedUrl = new URL(String(url))
+    } catch {
+      return NextResponse.json({ error: "Fayl manzili noto'g'ri" }, { status: 400 })
+    }
+    const host = parsedUrl.hostname.toLowerCase()
+    const cleanPath = parsedUrl.pathname
+    if (
+      parsedUrl.protocol !== 'https:' ||
+      !host.endsWith('.blob.vercel-storage.com') ||
+      cleanPath.includes('..') ||
+      !cleanPath.startsWith(`/vazifa/${session.user.id}/`)
+    ) {
       return NextResponse.json({ error: 'Bu fayl sizga tegishli emas' }, { status: 403 })
     }
 
-    await del(url)
+    await del(`${parsedUrl.origin}${cleanPath}`)
 
     return NextResponse.json({ success: true })
   } catch (error) {

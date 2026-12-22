@@ -2,13 +2,15 @@
 
 import BoyitilganMatn from '@/components/BoyitilganMatn'
 import Ikon from '@/components/Ikon'
+import shisha from './IlovaQuizShishasi.module.css'
+import { useEffect, useRef, useState } from 'react'
 import IlovaKimyoVositalariModal from './IlovaKimyoVositalariModal'
 
 export function IlovaDuelKutishEkrani({ duel, onBekor, onToast }) {
   const ulashUrl =
     typeof window !== 'undefined'
-      ? `${window.location.origin}/ilova/kurs?duel=${duel.kod}`
-      : `https://www.jdakimyo.uz/ilova/kurs?duel=${duel.kod}`
+      ? `${window.location.origin}/ilova/duel?duel=${duel.kod}`
+      : `https://www.jdakimyo.uz/ilova/duel?duel=${duel.kod}`
   const tgShare = `https://t.me/share/url?url=${encodeURIComponent(ulashUrl)}&text=${encodeURIComponent(
     `JDA Kimyo 1v1 Duelga chiq! Xona kodi: ${duel.kod}`,
   )}`
@@ -26,7 +28,7 @@ export function IlovaDuelKutishEkrani({ duel, onBekor, onToast }) {
         <p className="text-xs text-slate-300 mt-1">
           {uzoqKutildi
             ? 'Hozir navbatda bo‘sh kursdosh ko‘rinmadi — kod yoki havolani yuboring.'
-            : `${duel.kursNomi} · 5 ta savol · har savolga 45s`}
+            : `${duel.kursNomi} · ${duel.savolSoni || 10} ta savol · har savolga ${duel.harSavolSoniya || 45}s`}
         </p>
       </div>
 
@@ -65,6 +67,50 @@ export function IlovaDuelKutishEkrani({ duel, onBekor, onToast }) {
   )
 }
 
+function DuelVariant({ variant, harf, tanlangan, yopiq, javobYubor }) {
+  const [rasm, setRasm] = useState(variant.rasmUrl ? 'kutish' : 'tayyor')
+  const [urinish, setUrinish] = useState(0)
+  const imgRef = useRef(null)
+
+  useEffect(() => {
+    if (!variant.rasmUrl) {
+      setRasm('tayyor')
+      return
+    }
+    const el = imgRef.current
+    if (el && el.complete && el.naturalWidth > 0) {
+      setRasm('tayyor')
+    }
+  }, [variant.rasmUrl, urinish])
+
+  const rasmKutmoqda = Boolean(variant.rasmUrl) && !variant.matn && rasm === 'kutish'
+
+  return (
+    <div className={shisha.javob} data-tanlangan={tanlangan}>
+      <button
+        type="button"
+        disabled={yopiq || rasmKutmoqda}
+        aria-pressed={tanlangan}
+        onClick={() => javobYubor(variant.id)}
+        className={shisha.variant + ' jda-bosish'}
+      >
+        <span className={shisha.belgi}>{harf}</span>
+        <div className="flex-1 min-w-0 text-sm leading-relaxed">
+          {variant.rasmUrl && rasm !== 'xato' && (
+            <img ref={imgRef} key={urinish} className={shisha.variantRasmi} src={variant.rasmUrl} alt={harf + ' variant rasmi'}
+              onLoad={() => setRasm('tayyor')} onError={() => setRasm('xato')} />
+          )}
+          {variant.matn && <BoyitilganMatn matn={variant.matn} />}
+        </div>
+      </button>
+      {rasm === 'xato' && <button type="button" className={shisha.kattalashtir} onClick={() => {
+        setUrinish(n => n + 1)
+        setRasm('kutish')
+      }}>{harf} rasmi yuklanmadi. Qayta urinish</button>}
+    </div>
+  )
+}
+
 export function IlovaDuelJangEkrani({
   duel,
   aloqaSekin,
@@ -81,20 +127,24 @@ export function IlovaDuelJangEkrani({
   const menBall = duel.menBirinchimi ? duel.birinchiBall : duel.ikkinchiBall
   const raqibBall = duel.menBirinchimi ? duel.ikkinchiBall : duel.birinchiBall
   const savol = duel.joriySavol
+  const [savolRasmXato, setSavolRasmXato] = useState(false)
+  useEffect(() => {
+    setSavolRasmXato(false)
+  }, [duel.joriyIndeks, savol?.rasmUrl])
 
   return (
-    <div className="space-y-3.5">
+    <div className={shisha.duel + ' space-y-3.5'}>
       {aloqaSekin && (
         <div className="rounded-xl border border-amber-400/40 bg-amber-500/15 px-3 py-1.5 text-center text-xs font-semibold text-amber-200">
           Internet sekinlashdi — qayta ulanmoqda...
         </div>
       )}
 
-      <div className="jda-oq-qolsin rounded-[26px] border border-emerald-400/30 bg-gradient-to-br from-[#072721] via-[#0a1d24] to-[#081219] p-4 grid grid-cols-3 items-center gap-2 shadow-lg">
+      <div className="jda-oq-qolsin rounded-[26px] border border-emerald-400/30 bg-[linear-gradient(110deg,#0a5146,#081923_46%,#091520_54%,#482e59)] p-4 grid grid-cols-3 items-center gap-2 shadow-[inset_0_1px_1px_#ffffff55,0_8px_20px_#0002]">
         <div className="min-w-0">
           <div className="text-xs font-extrabold text-emerald-300 truncate">{men?.fullName || men?.username || 'Siz'}</div>
-          <div className="text-2xl font-black text-white">{menBall}</div>
-          <div className="text-[11px] text-slate-300">{duel.meningJoriyJavobim ? 'Belgilandi ✓' : 'O‘ylamoqda...'}</div>
+          <div className="text-4xl font-black text-white my-1 tabular-nums">{menBall}</div>
+          <div className="text-[11px] text-slate-300">{duel.meningJoriyJavobim ? 'Belgilandi' : mahalliySoniya <= 0 ? 'Vaqt tugadi' : 'O‘ylamoqda...'}</div>
         </div>
 
         <div className="text-center">
@@ -106,7 +156,7 @@ export function IlovaDuelJangEkrani({
             <button
               type="button"
               onClick={() => setVositaOchiq(true)}
-              className="mt-1.5 min-h-[38px] rounded-xl border border-cyan-400/35 bg-cyan-500/15 px-3 py-1 text-xs font-bold text-cyan-200"
+              className="mt-1.5 min-h-[44px] rounded-xl border border-cyan-400/35 bg-cyan-500/15 px-3 py-1 text-xs font-bold text-cyan-200"
             >
               Jadval
             </button>
@@ -115,7 +165,7 @@ export function IlovaDuelJangEkrani({
 
         <div className="min-w-0 text-right">
           <div className="text-xs font-extrabold text-amber-300 truncate">{raqib?.fullName || raqib?.username || 'Raqib'}</div>
-          <div className="text-2xl font-black text-white">{raqibBall}</div>
+          <div className="text-4xl font-black text-white my-1 tabular-nums">{raqibBall}</div>
           <div className="text-[11px] text-amber-300 font-semibold inline-flex items-center justify-end gap-1">
             {duel.raqibJavobBerdi ? <><span>Javob berdi</span><Ikon nom="chaqmoq" olcham={12} /></> : 'O‘ylamoqda...'}
           </div>
@@ -123,33 +173,29 @@ export function IlovaDuelJangEkrani({
       </div>
 
       <div key={duel.joriyIndeks} className="jda-silliq-ekran space-y-3">
-        <div className="rounded-2xl border border-[var(--ilova-border)] bg-[var(--ilova-surface)] p-4 space-y-2.5">
+        <div className={shisha.bosqich} aria-hidden="true">
+          {Array.from({ length: duel.savolSoni }, (_, i) => <i key={i} data-faol={i <= duel.joriyIndeks} />)}
+        </div>
+        <div className={shisha.savol}>
           {savol.mavzuNomi && <div className="text-xs font-semibold text-cyan-300">{savol.mavzuNomi}</div>}
-          <div className="text-[15px] text-white leading-relaxed"><BoyitilganMatn matn={savol.matn} /></div>
-          {savol.rasmUrl && (
-            <img src={savol.rasmUrl} alt="Savol rasmi" className="mx-auto max-h-52 rounded-xl border border-[var(--ilova-border)] object-contain" />
+          <div className="text-lg font-bold text-white leading-snug"><BoyitilganMatn matn={savol.matn} /></div>
+          {savol.rasmUrl && !savolRasmXato && (
+            <img
+              src={savol.rasmUrl}
+              alt="Savol rasmi"
+              onError={() => setSavolRasmXato(true)}
+              className="mx-auto max-h-52 rounded-xl border border-[var(--ilova-border)] object-contain"
+            />
           )}
         </div>
 
-        <div className="space-y-2">
+        <div className={shisha.javoblar} data-rasmli={savol.variantlar.every(v => v.rasmUrl && !v.matn)}>
           {savol.variantlar.map((v, vIdx) => {
-            const harf = String.fromCharCode(65 + vIdx)
-            const tanlangan = duel.meningJoriyJavobim === v.id
             return (
-              <button
-                key={v.id}
-                type="button"
-                disabled={Boolean(duel.meningJoriyJavobim)}
-                onClick={() => javobYubor(v.id)}
-                className={`jda-bosish w-full text-left rounded-2xl border p-3.5 min-h-[52px] flex items-start gap-3 ${
-                  tanlangan ? 'border-cyan-400 bg-cyan-500/20 text-white' : 'border-[var(--ilova-border)] bg-[var(--ilova-surface)] text-slate-200 disabled:opacity-60'
-                }`}
-              >
-                <span className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-xs font-bold ${tanlangan ? 'bg-cyan-400 text-slate-950' : 'bg-white/10 text-slate-300'}`}>
-                  {harf}
-                </span>
-                <div className="flex-1 min-w-0 text-sm leading-relaxed"><BoyitilganMatn matn={v.matn} /></div>
-              </button>
+              <DuelVariant key={v.id + ':' + (v.rasmUrl || '')} variant={v} harf={String.fromCharCode(65 + vIdx)}
+                tanlangan={duel.meningJoriyJavobim === v.id}
+                yopiq={mahalliySoniya <= 0 || Boolean(duel.meningJoriyJavobim)}
+                javobYubor={javobYubor} />
             )
           })}
         </div>
@@ -220,7 +266,7 @@ export function IlovaDuelNatijaEkrani({ duel, joriyUserId, onQaytaOynash }) {
                 G‘alaba uchun {duel.berilganXp} XP olindi
               </span>
             ) : (
-              <span className="text-xs text-amber-200">Bu g‘alaba uchun XP berilmadi.</span>
+              <span className="text-xs text-amber-200">{duel.xpXabar || 'Bu g‘alaba uchun XP berilmadi.'}</span>
             )}
           </div>
         )}
@@ -238,12 +284,15 @@ export function IlovaDuelNatijaEkrani({ duel, joriyUserId, onQaytaOynash }) {
           <div className="text-xs font-bold text-slate-300">Savollar tahlili</div>
           {duel.tahlil.map((t) => {
             const meningTanlov = duel.menBirinchimi ? t.birinchiTanlov : t.ikkinchiTanlov
-            const togri = meningTanlov === t.togriId
+            const kalitYopiq = Boolean(t.kalitYopiq || !t.togriId)
+            const togri = !kalitYopiq && meningTanlov === t.togriId
             return (
-              <div key={t.tartib} className={`rounded-2xl border p-3.5 space-y-2 text-xs ${togri ? 'border-emerald-500/30 bg-emerald-500/5' : 'border-rose-500/30 bg-rose-500/5'}`}>
+              <div key={t.tartib} className={`rounded-2xl border p-3.5 space-y-2 text-xs ${kalitYopiq ? 'border-amber-500/30 bg-amber-500/5' : togri ? 'border-emerald-500/30 bg-emerald-500/5' : 'border-rose-500/30 bg-rose-500/5'}`}>
                 <div className="flex justify-between font-bold">
                   <span className="text-slate-300">{t.tartib}-savol</span>
-                  <span className={togri ? 'text-emerald-300' : 'text-rose-300'}>{togri ? 'To‘g‘ri ✓' : 'Xato ✗'}</span>
+                  <span className={kalitYopiq ? 'text-amber-300' : togri ? 'text-emerald-300' : 'text-rose-300'}>
+                    {kalitYopiq ? 'Kalit yopiq' : togri ? 'To‘g‘ri ✓' : 'Xato ✗'}
+                  </span>
                 </div>
                 <div className="text-white text-sm"><BoyitilganMatn matn={t.matn} /></div>
                 {t.izoh && <div className="rounded-xl bg-white/5 px-3 py-2 text-cyan-100"><BoyitilganMatn matn={t.izoh} /></div>}

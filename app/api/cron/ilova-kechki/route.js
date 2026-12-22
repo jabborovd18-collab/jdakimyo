@@ -5,6 +5,7 @@
 import { NextResponse } from 'next/server'
 import { cronRuxsati } from '@/lib/cron-ishlar'
 import { kursObunachilarigaKreativTarqat } from '@/lib/ilova-bildirishnoma'
+import { ilovaFaqatBepulBosqichmi } from '@/lib/ilova-bepul'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
@@ -15,6 +16,9 @@ export async function GET(request) {
   }
 
   try {
+    if (ilovaFaqatBepulBosqichmi()) {
+      return NextResponse.json({ success: true, otkazildi: 'bepul_bosqich', yuborildi: 0 })
+    }
     const natija = await kursObunachilarigaKreativTarqat({
       vaqtTuri: 'kechki',
       maqsad: 'bugun_kirmagan',

@@ -17,13 +17,18 @@ import Bosqich2AdminBolimi from './Bosqich2AdminBolimi'
 import MasalaBoshqaruviBolimi from './MasalaBoshqaruviBolimi'
 import AudioBoshqaruviBolimi from './AudioBoshqaruviBolimi'
 import BildirishnomaBoshqaruviBolimi from './BildirishnomaBoshqaruviBolimi'
+import dynamic from 'next/dynamic'
 import AdminKurslarBolimi from './AdminKurslarBolimi'
 import AdminTestlarBolimi from './AdminTestlarBolimi'
 import AdminVideolarBolimi from './AdminVideolarBolimi'
 import AdminElonVaSozlama from './AdminElonVaSozlama'
 import AdminSavolShikoyatlariBolimi from './AdminSavolShikoyatlariBolimi'
 
+const Tahlil = dynamic(() => import('./Tahlil'), { loading: () => <AdminLoading /> })
+const AzolarMarkazi = dynamic(() => import('./AzolarMarkazi'), { loading: () => <AdminLoading /> })
+
 const BARCHA_TAB_IDLAR = [
+  'azolar', 'tahlil',
   'kurslar',
   'testlar',
   'shikoyatlar',
@@ -38,18 +43,15 @@ const BARCHA_TAB_IDLAR = [
 ]
 
 export default function IlovaKursBoshqaruvi() {
+  const [tanlovT, tanlaT] = useState(null)
+  const [filtrT, eslaT] = useState()
   const [tab, setTabState] = useState('kurslar')
   const [yuklanmoqda, setYuklanmoqda] = useState(true)
   const [yuborilmoqda, setYuborilmoqda] = useState(false)
   const [malumot, setMalumot] = useState(null)
 
   const [tanlanganKursId, setTanlanganKursId] = useState('')
-  const [azoSahifa, setAzoSahifa] = useState(1)
-  const [azoQidir, setAzoQidir] = useState('')
-  const [azoKursFiltr, setAzoKursFiltr] = useState('')
-  const [qidiruvMatn, setQidiruvMatn] = useState('')
-  const [qidiruvNatija, setQidiruvNatija] = useState([])
-  const [qidirmoqda, setQidirmoqda] = useState(false)
+  const [azoKurs, setAzoKurs] = useState('')
 
   const [testModal, setTestModal] = useState(false)
   const [tahrirTest, setTahrirTest] = useState(null)
@@ -66,13 +68,6 @@ export default function IlovaKursBoshqaruvi() {
   const formaYuklandiRef = useRef(false)
   const tanlanganKursRef = useRef(tanlanganKursId)
   tanlanganKursRef.current = tanlanganKursId
-  const azoSahifaRef = useRef(azoSahifa)
-  azoSahifaRef.current = azoSahifa
-  const azoQidirRef = useRef(azoQidir)
-  azoQidirRef.current = azoQidir
-  const azoKursRef = useRef(azoKursFiltr)
-  azoKursRef.current = azoKursFiltr
-
   const [reklamaForma, setReklamaForma] = useState({
     reklamaSarlavha: '',
     reklamaMatn: '',
@@ -88,6 +83,7 @@ export default function IlovaKursBoshqaruvi() {
 
   const setTab = useCallback((yangiTab) => {
     if (!BARCHA_TAB_IDLAR.includes(yangiTab)) return
+    if (yangiTab !== 'masalalar') tanlaT(null)
     setTabState(yangiTab)
     if (typeof window !== 'undefined') {
       try {
@@ -107,20 +103,16 @@ export default function IlovaKursBoshqaruvi() {
     } catch {}
   }, [])
 
-  const yukla = useCallback(async (sahifa = azoSahifaRef.current, qidir = azoQidirRef.current, kursFiltr = azoKursRef.current) => {
+  const yukla = useCallback(async () => {
     try {
-      const qs = new URLSearchParams()
-      if (sahifa > 1) qs.set('page', String(sahifa))
-      if (qidir && qidir.trim()) qs.set('azoQidir', qidir.trim())
-      if (kursFiltr && kursFiltr.trim()) qs.set('azoKursId', kursFiltr.trim())
       const [res, vidRes] = await Promise.all([
-        fetch(`/api/admin/ilova-kurs${qs.toString() ? `?${qs.toString()}` : ''}`, { cache: 'no-store' }),
-        fetch('/api/admin/ilova-kurs/video', { cache: 'no-store' }),
+        fetch('/api/admin/ilova-kurs?ixcham=1', { cache: 'no-store' }),
+        fetch('/api/admin/ilova-kurs/video', { cache: 'no-store' }).catch(() => null),
       ])
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || 'Xatolik')
       setMalumot(data)
-      if (vidRes.ok) {
+      if (vidRes?.ok) {
         const vidData = await vidRes.json().catch(() => null)
         if (vidData?.success) {
           setVideoMalumot({ videolar: vidData.videolar || [], konfig: vidData.konfig || {} })
@@ -152,12 +144,6 @@ export default function IlovaKursBoshqaruvi() {
   useEffect(() => {
     yukla()
   }, [yukla])
-
-  const onAzoSahifaOzgardi = async (p, q, k = azoKursFiltr) => {
-    setAzoSahifa(p)
-    setAzoKursFiltr(k || '')
-    await yukla(p, q, k || '')
-  }
 
   const faylYuklash = async (file) => {
     const fd = new FormData()
@@ -199,24 +185,6 @@ export default function IlovaKursBoshqaruvi() {
     }
   }
 
-  const foydalanuvchiQidir = async (e) => {
-    e?.preventDefault()
-    const q = qidiruvMatn.trim()
-    if (q.length < 2) {
-      toast.error('Kamida 2 ta belgi yozing')
-      return
-    }
-    setQidirmoqda(true)
-    try {
-      const res = await fetch(`/api/admin/ilova-kurs?qidir=${encodeURIComponent(q)}`)
-      const data = await res.json()
-      if (res.ok) setQidiruvNatija(data.foydalanuvchilar || [])
-      else toast.error(data.error || 'Qidirishga ruxsat yo‘q')
-    } finally {
-      setQidirmoqda(false)
-    }
-  }
-
   const testAnalitikaOch = async (testId) => {
     const res = await fetch(`/api/admin/ilova-kurs/test/${testId}`)
     const data = await res.json()
@@ -243,7 +211,8 @@ export default function IlovaKursBoshqaruvi() {
 
   const tabGuruhlar = useMemo(() => {
     const tarkib = [
-      { id: 'kurslar', label: 'Kurslar va A’zolar', ikon: 'odamlar', count: kurslar.length },
+      { id: 'kurslar', label: 'Kurslar', ikon: 'kitob', count: kurslar.length },
+      ...(adminHuquq.foydalanuvchilar ? [{ id: 'azolar', label: 'O‘quvchilar', ikon: 'odamlar' }, { id: 'tahlil', label: 'Tahlil', ikon: 'hisob' }] : []),
       { id: 'testlar', label: 'Testlar', ikon: 'quiz', count: testlar.length },
       {
         id: 'shikoyatlar',
@@ -279,26 +248,24 @@ export default function IlovaKursBoshqaruvi() {
 
   if (yuklanmoqda) return <AdminLoading />
 
-  const azoliklar = malumot?.azoliklar || []
-  const azolikSahifa = malumot?.azolikSahifa || { page: 1, limit: 50, jami: azoliklar.length }
   const qizilOgohlantirishlar = malumot?.qizilOgohlantirishlar || []
 
   return (
     <div className="space-y-6">
       <AdminPageHeader
-        title="JDA Kimyo Ilova (/ilova/kurs)"
-        subtitle="Yopiq kurs guruhlari, mavzu testlari, video/PDF zanjiri va Axborot markazi"
+        title="Kurs boshqaruvi"
+        subtitle="JDA Kimyo · O‘quvchilar, darslar va obunalar"
         ikon="ilova"
         badge={<AdminBadge tone="info">PWA</AdminBadge>}
         actions={
-          <a href="/ilova/kurs" target="_blank" rel="noreferrer" className="v3-tugma text-xs py-2 px-3.5">
+          <a href="/ilova" target="_blank" rel="noreferrer" className="v3-tugma text-xs py-2 px-3.5">
             <Ikon nom="tashqi" olcham={14} />
             Ilovani ochish
           </a>
         }
       />
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      {tab !== 'azolar' && tab !== 'tahlil' && <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <AdminStatCard label="Faol kurslar" value={stat.faolKurslarSoni || 0} ikon="kitob" tone="info" />
         <AdminStatCard
           label="Kurs a'zolari"
@@ -321,7 +288,7 @@ export default function IlovaKursBoshqaruvi() {
           ikon="kubok"
           tone="accent"
         />
-      </div>
+      </div>}
 
       <div className="space-y-2">
         <div className="text-xs font-semibold text-[var(--v3-xira)]">Kurs va o‘quv materiallari</div>
@@ -333,30 +300,27 @@ export default function IlovaKursBoshqaruvi() {
       {(tab === 'tolovlar' || tab === 'qollanmalar') && (
         <Bosqich2AdminBolimi turi={tab} kurslar={kurslar} onYangila={() => yukla()} />
       )}
-      {tab === 'masalalar' && <MasalaBoshqaruviBolimi kurslar={kurslar} onYangila={() => yukla()} />}
+      {tab === 'tahlil' && adminHuquq.foydalanuvchilar && (
+        <Tahlil kurslar={kurslar} initial={filtrT} remember={eslaT} history={u => {
+          tanlaT({ id: u.id, nom: u.fullName || u.username })
+          setTab('masalalar')
+        }} />
+      )}
+      {tab === 'masalalar' && <MasalaBoshqaruviBolimi boshlangich={tanlovT} kurslar={kurslar} onYangila={() => yukla()} />}
       {tab === 'audiolar' && <AudioBoshqaruviBolimi kurslar={kurslar} onYangila={() => yukla()} />}
       {tab === 'bildirishnoma' && <BildirishnomaBoshqaruviBolimi />}
 
+      {tab === 'azolar' && adminHuquq.foydalanuvchilar && (
+        <AzolarMarkazi kurslar={kurslar} kurs={azoKurs} setKurs={setAzoKurs} yangila={yukla} />
+      )}
       {tab === 'kurslar' && (
         <AdminKurslarBolimi
           kurslar={kurslar}
-          azoliklar={azoliklar}
-          azolikSahifa={azolikSahifa}
+          azolarniOch={(id) => { setAzoKurs(id); setTab('azolar'); window.scrollTo(0, 0) }}
           qizilOgohlantirishlar={qizilOgohlantirishlar}
           adminHuquq={adminHuquq}
           tanlanganKursId={tanlanganKursId}
           setTanlanganKursId={setTanlanganKursId}
-          azoQidir={azoQidir}
-          setAzoQidir={setAzoQidir}
-          azoKursFiltr={azoKursFiltr}
-          setAzoKursFiltr={setAzoKursFiltr}
-          onAzoSahifaOzgardi={onAzoSahifaOzgardi}
-          qidiruvMatn={qidiruvMatn}
-          setQidiruvMatn={setQidiruvMatn}
-          qidiruvNatija={qidiruvNatija}
-          qidirmoqda={qidirmoqda}
-          foydalanuvchiQidir={foydalanuvchiQidir}
-          setQidiruvNatija={setQidiruvNatija}
           postAmal={postAmal}
           yuborilmoqda={yuborilmoqda}
           onOchirTasdiq={setTasdiqOchirModal}

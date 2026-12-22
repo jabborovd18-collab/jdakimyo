@@ -7,6 +7,8 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
 
+// Ikkinchi bosqich (pullik kurslar) regressiya sinovlari; amaldagi 1-bosqich test/ilova-kurs-bepul-bosqich.test.js da sukut holatda tekshiriladi.
+process.env.ILOVA_BEPUL_BOSQICH = 'false'
 register('./helpers/ilova-loader-hooks.mjs', import.meta.url)
 
 const { mockState, resetMocks } = await import('./helpers/mocks/state.mjs')
@@ -206,7 +208,7 @@ describe('V3 Audit — Qayta ochilgan xatolar va integratsiya himoyasi', () => {
             tugashVaqti: null,
             majburiyVideoId: null,
             savolBankDanSoni: 0,
-            savollar: [1, 2, 3, 4, 5].map((n) => ({
+            savollar: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => ({
               id: `q${n}`,
               matn: `Savol ${n}`,
               variantlar: [{ id: 'a', matn: 'A' }, { id: 'b', matn: 'B' }],
@@ -1136,6 +1138,7 @@ describe('V3 Audit — Qayta ochilgan xatolar va integratsiya himoyasi', () => {
     mockState.session = { user: { id: 'u1', role: 'bakalavr' } }
     let natijaUpsertArg = null
     mockState.prisma = {
+      $transaction: async fn => fn(mockState.prisma),
       user: { findUnique: async () => ({ id: 'u1', role: 'bakalavr', isBanned: false }) },
       kurs: { findMany: async () => [{ id: 'k1', slug: 'k1', nomi: 'K1', ketmaKet: false, otishFoiz: 80, quizKetmaKetSoni: 3 }] },
       kursAzolik: {
@@ -1154,8 +1157,8 @@ describe('V3 Audit — Qayta ochilgan xatolar va integratsiya himoyasi', () => {
         findUnique: async () => ({ id: 'sav1', toplamId: 'top1', raqam: 1, daftarYechimRasmUrl: '/r.png', daftarYechimMatn: 'Yechim', namunaMasalasi: null }),
       },
       kursMasalaTopshiriq: {
-        findUnique: async () => ({ id: 'td1', holat: 'tekshirildi', natijalar: [{ rang: 'xato_yechilgan', yechimKorildi: false }] }),
-        upsert: async () => ({ id: 'td1', toplamId: 'top1', userId: 'u1' }),
+        findUnique: async () => ({ id: 'td1', holat: 'tekshirildi', providerMeta: { urinishlar: { 1: 3 } }, natijalar: [{ rang: 'xato_yechilgan', yechimKorildi: false }] }),
+        update: async () => ({ id: 'td1', toplamId: 'top1', userId: 'u1' }),
       },
       kursMasalaNatija: {
         upsert: async (args) => {

@@ -25,51 +25,135 @@ export default function BoyitilganMatn({ matn = "", className = "", autoKimyo = 
     if (!matn || typeof matn !== "string") return null;
     const tayyorMatn = autoKimyo ? kimyoMatnniLatexga(matn) : matn;
 
-    const qatorlar = tayyorMatn.split("\n");
+    // Ko'p qatorli $$...$$ display bloklarini avval butun holda ajratib olamiz
+    const bloklar = tayyorMatn.split(/(\$\$[\s\S]+?\$\$)/g);
+    const elementlar = [];
+    let keyIdx = 0;
 
-    return qatorlar.map((qator, qIdx) => {
-      const qatorTrimmed = qator.trim();
-
-      if (!qatorTrimmed) {
-        return <div key={qIdx} className="h-2" />;
-      }
-
-      if (qatorTrimmed.startsWith("$$") && qatorTrimmed.endsWith("$$")) {
-        const raw = qatorTrimmed.slice(2, -2).trim();
-        try {
-          const html = katex.renderToString(raw, {
-            ...KATEX_XAVFSIZ_OPS,
-            displayMode: true,
-          });
-          return (
-            <div
-              key={qIdx}
-              className="my-2 p-3 rounded-xl bg-[var(--ilova-surface-soft,var(--v3-fon,rgba(15,23,42,0.55)))] border border-[var(--ilova-border,var(--v3-chiziq,rgba(148,163,184,0.22)))] max-w-full overflow-x-auto text-center font-semibold text-slate-100"
-              dangerouslySetInnerHTML={{ __html: html }}
-            />
-          );
-        } catch {
-          return (
-            <div key={qIdx} className="my-1.5 p-2 font-mono text-xs overflow-x-auto">
-              {raw}
-            </div>
-          );
+    for (const blok of bloklar) {
+      if (!blok) continue;
+      const blokTrimmed = blok.trim();
+      if (blokTrimmed.startsWith("$$") && blokTrimmed.endsWith("$$") && blokTrimmed.length > 4) {
+        const raw = blokTrimmed.slice(2, -2).trim();
+        if (raw) {
+          try {
+            const html = katex.renderToString(raw, {
+              ...KATEX_XAVFSIZ_OPS,
+              displayMode: true,
+            });
+            elementlar.push(
+              <div
+                key={keyIdx++}
+                className="my-2 p-3 rounded-xl bg-[var(--ilova-surface-soft,var(--v3-fon,rgba(15,23,42,0.55)))] border border-[var(--ilova-border,var(--v3-chiziq,rgba(148,163,184,0.22)))] max-w-full overflow-x-auto text-center font-semibold text-[var(--ilova-text,var(--v3-matn,#f1f5f9))]"
+                dangerouslySetInnerHTML={{ __html: html }}
+              />
+            );
+          } catch {
+            elementlar.push(
+              <div key={keyIdx++} className="my-1.5 p-2 font-mono text-xs overflow-x-auto">
+                {raw}
+              </div>
+            );
+          }
         }
+        continue;
       }
 
-      return (
-        <p key={qIdx} className="leading-relaxed break-words">
-          <InlineBoySegments matn={qator} />
-        </p>
-      );
-    });
+      const qatorlar = blok.split("\n");
+      for (const qator of qatorlar) {
+        const qatorTrimmed = qator.trim();
+        if (!qatorTrimmed) {
+          elementlar.push(<div key={keyIdx++} className="h-2" />);
+          continue;
+        }
+        elementlar.push(
+          <p key={keyIdx++} className="leading-relaxed break-words">
+            <InlineBoySegments matn={qator} />
+          </p>
+        );
+      }
+    }
+
+    return elementlar;
   }, [matn, autoKimyo]);
 
   return <div className={`boyitilgan-matn space-y-1 ${className}`}>{renderedElements}</div>;
 }
 
+// iOS Safari < 16.4 lookbehind regex literallarini (SyntaxError) qabul qilmagani uchun
+// **...**, $$...$$ va inline $...$ ni lookbehindsiz xavfsiz tokenizator bilan ajratamiz.
+function inlineBolaklargaAjrat(str) {
+  const s = String(str || "");
+  const out = [];
+  let i = 0;
+  let matnBosh = 0;
+
+  const qoshMatn = (oxir) => {
+    if (oxir > matnBosh) out.push(s.slice(matnBosh, oxir));
+  };
+
+  while (i < s.length) {
+    // 1) **qalin**
+    if (s[i] === "*" && s[i + 1] === "*") {
+      const yop = s.indexOf("**", i + 2);
+      if (yop > i + 2 && !s.slice(i + 2, yop).includes("\n")) {
+        qoshMatn(i);
+        out.push(s.slice(i, yop + 2));
+        i = yop + 2;
+        matnBosh = i;
+        continue;
+      }
+    }
+
+    // 2) $$...$$ display math
+    if (s[i] === "$" && s[i + 1] === "$") {
+      const yop = s.indexOf("$$", i + 2);
+      if (yop > i + 2) {
+        qoshMatn(i);
+        out.push(s.slice(i, yop + 2));
+        i = yop + 2;
+        matnBosh = i;
+        continue;
+      }
+    }
+
+    // 3) $...$ inline math (valyuta: 500$ dan 1000$ gacha formula deb o'qilmasin)
+    if (s[i] === "$" && s[i + 1] !== "$") {
+      const oldingi = i > 0 ? s[i - 1] : "";
+      const keyingi = s[i + 1] || "";
+      if (!/\d/.test(oldingi) && keyingi && !/\s/.test(keyingi)) {
+        let j = i + 1;
+        let topildi = -1;
+        while (j < s.length && s[j] !== "\n") {
+          if (s[j] === "$") {
+            const ichiOxiri = s[j - 1] || "";
+            const tashqari = s[j + 1] || "";
+            if (!/\s/.test(ichiOxiri) && !/\d/.test(tashqari)) {
+              topildi = j;
+              break;
+            }
+          }
+          j += 1;
+        }
+        if (topildi > i + 1) {
+          qoshMatn(i);
+          out.push(s.slice(i, topildi + 1));
+          i = topildi + 1;
+          matnBosh = i;
+          continue;
+        }
+      }
+    }
+
+    i += 1;
+  }
+
+  qoshMatn(s.length);
+  return out;
+}
+
 function InlineBoySegments({ matn = "" }) {
-  const qismlar = String(matn).split(/(\*\*[^*\n]+\*\*|\$\$[\s\S]*?\$\$|\$[^$\n]+?\$)/g);
+  const qismlar = inlineBolaklargaAjrat(matn);
   return qismlar.map((qism, pIdx) => {
     if (!qism) return null;
 
@@ -91,7 +175,7 @@ function InlineBoySegments({ matn = "" }) {
         return (
           <span
             key={pIdx}
-            className="block my-2 p-2.5 rounded-xl bg-[var(--ilova-surface-soft,var(--v3-fon,rgba(15,23,42,0.55)))] border border-[var(--ilova-border,var(--v3-chiziq,rgba(148,163,184,0.22)))] max-w-full overflow-x-auto text-center font-semibold text-slate-100"
+            className="block my-2 p-2.5 rounded-xl bg-[var(--ilova-surface-soft,var(--v3-fon,rgba(15,23,42,0.55)))] border border-[var(--ilova-border,var(--v3-chiziq,rgba(148,163,184,0.22)))] max-w-full overflow-x-auto text-center font-semibold text-[var(--ilova-text,var(--v3-matn,#f1f5f9))]"
             dangerouslySetInnerHTML={{ __html: html }}
           />
         );
@@ -107,10 +191,15 @@ function InlineBoySegments({ matn = "" }) {
           ...KATEX_XAVFSIZ_OPS,
           displayMode: false,
         });
+        const uzunIfoda = raw.length > 52;
         return (
           <span
             key={pIdx}
-            className="inline-block max-w-full overflow-x-auto align-baseline px-0.5 text-inherit"
+            className={
+              uzunIfoda
+                ? "inline-block max-w-full overflow-x-auto align-middle px-0.5 text-inherit"
+                : "inline align-baseline px-0.5 text-inherit"
+            }
             dangerouslySetInnerHTML={{ __html: html }}
           />
         );

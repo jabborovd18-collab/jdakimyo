@@ -216,14 +216,6 @@ export async function POST(req) {
       })
       if (!event) return NextResponse.json({ error: 'Tadbir topilmadi' }, { status: 404 })
 
-      await prisma.seasonalPartnership.update({
-        where: { id: partnershipId },
-        data: {
-          isAnnounced: true,
-          publishedAt: new Date(),
-        },
-      })
-
       let certsCreated = 0
       const yaratilganSertifikatlar = []
       if (!sinovTestimi(event)) {
@@ -233,47 +225,62 @@ export async function POST(req) {
             const certReason = event.certReason ||
               `${event.partnerName || 'AlchemIQ'} va JDA Kimyo tomonidan tashkil etilgan ${event.title || '1 KUNLIK SINOV TESTIDA'} yuqori natija ko'rsatganligi va bilim darajasining a'lo darajada ekanligi uchun taqdim etiladi.`
 
-            const yangiCert = await prisma.certificate.create({
-              data: {
-                certId,
-                userId: attempt.userId,
-                fullName: attempt.user.fullName || attempt.user.username,
-                fan: `Mavsumiy Hamkorlik: ${event.title}`,
-                reason: certReason,
-                turi: SERTIFIKAT_TURLARI.hamkor,
-                metadata: {
-                  partnershipId: event.id,
-                  attemptId: attempt.id,
-                  partnerName: event.partnerName || null,
-                  badgeText: event.badgeText || 'YUKORI NATIJA',
-                  passed: Boolean(attempt.passed),
+            // Atomar shartli bog'lash: ikki parallel "E'lon qilish" so'rovi bitta urinishga 2 ta sertifikat bermaydi
+            const yangiCert = await prisma.$transaction(async (tx) => {
+              const claimed = await tx.partnershipAttempt.updateMany({
+                where: { id: attempt.id, certId: null },
+                data: { certId },
+              })
+              if (claimed.count === 0) return null
+
+              return tx.certificate.create({
+                data: {
+                  certId,
+                  userId: attempt.userId,
+                  fullName: attempt.user.fullName || attempt.user.username,
+                  fan: `Mavsumiy Hamkorlik: ${event.title}`,
+                  reason: certReason,
+                  turi: SERTIFIKAT_TURLARI.hamkor,
+                  metadata: {
+                    partnershipId: event.id,
+                    attemptId: attempt.id,
+                    partnerName: event.partnerName || null,
+                    badgeText: event.badgeText || 'YUKORI NATIJA',
+                    passed: Boolean(attempt.passed),
+                  },
+                  examName: event.title,
+                  grade: attempt.percentage >= 90 ? "A'lo (1-daraja)" : 'Yuqori natija',
+                  score: attempt.score,
+                  percentage: attempt.percentage,
+                  issuedById: admin.id,
+                  seals: {
+                    partnerName: event.partnerName,
+                    partnerLogo: normallashtirHamkorLogoUrl(event.partnerLogo) || ALCHEMIQ_LOGO,
+                    partnerSignName: event.partnerSignName || 'AlchemIQ Sardor Ergashev',
+                    partnerSignUrl: event.partnerSignUrl || null,
+                    jdaSignName: event.jdaSignName || 'JDA Kimyo Jamoasi',
+                    jdaSignUrl: event.jdaSignUrl || null,
+                    badgeText: event.badgeText || 'YUKORI NATIJA',
+                  },
                 },
-                examName: event.title,
-                grade: attempt.percentage >= 90 ? "A'lo (1-daraja)" : 'Yuqori natija',
-                score: attempt.score,
-                percentage: attempt.percentage,
-                issuedById: admin.id,
-                seals: {
-                  partnerName: event.partnerName,
-                  partnerLogo: normallashtirHamkorLogoUrl(event.partnerLogo) || ALCHEMIQ_LOGO,
-                  partnerSignName: event.partnerSignName || 'AlchemIQ Sardor Ergashev',
-                  partnerSignUrl: event.partnerSignUrl || null,
-                  jdaSignName: event.jdaSignName || 'JDA Kimyo Jamoasi',
-                  jdaSignUrl: event.jdaSignUrl || null,
-                  badgeText: event.badgeText || 'YUKORI NATIJA',
-                },
-              },
+              })
             })
 
-            await prisma.partnershipAttempt.update({
-              where: { id: attempt.id },
-              data: { certId },
-            })
-            yaratilganSertifikatlar.push(yangiCert)
-            certsCreated++
+            if (yangiCert) {
+              yaratilganSertifikatlar.push(yangiCert)
+              certsCreated++
+            }
           }
         }
       }
+
+      await prisma.seasonalPartnership.update({
+        where: { id: partnershipId },
+        data: {
+          isAnnounced: true,
+          publishedAt: event.publishedAt || new Date(),
+        },
+      })
 
       const pdfNatija = await foydalanuvchilargaSertifikatPdfYubor(yaratilganSertifikatlar)
 

@@ -5,9 +5,26 @@ import toast from 'react-hot-toast'
 import shisha from './IlovaOquvShishasi.module.css'
 import Ikon from '@/components/Ikon'
 import KimyoIkon from '@/components/ilova/KimyoIkonlar'
-import { Kristall3D, Masala3D } from '@/components/ilova/Kimyo3DRender'
+import { Atom3D, Kristall3D, Masala3D } from '@/components/ilova/Kimyo3DRender'
 import BulutliChorakBloki from './IlovaDarsBulutBloki'
 import IlovaDarsSheet from './IlovaDarsSheet'
+
+function darsIzohi(dars) {
+  if (!dars.ochiq) return dars.qulfSababi === 'sinov_chegara' ? 'To‘liq obunada ochiladi' : 'Oldingi darsni yakunlang'
+  if (dars.tugallandi) return 'Dars yakunlandi'
+  if (dars.masalaDarsmi) {
+    const son = dars.masalalar?.[0]?.masalaSoni
+    return (son ? son + ' ta masala · ' : '') + (dars.ixtiyoriy ? 'Ixtiyoriy' : 'Video va daftar')
+  }
+  if (!dars.bosqich1?.tugadi) {
+    const kerak = [
+      dars.videolar?.length && !dars.bosqich1?.videoTugadi && 'Video',
+      dars.qollanmalar?.length && !dars.bosqich1?.pdfTugadi && 'PDF',
+    ].filter(Boolean)
+    return kerak.join(' va ') || 'Dars materiallari'
+  }
+  return dars.testlar?.length ? 'Mavzu testi' : 'Dars materiallari'
+}
 
 function ProgressHalqa({ foiz = 0 }) {
   const r = 22
@@ -186,7 +203,7 @@ export default function IlovaDarsYolagi({
           ))}
         </div>
 
-        {chorakBloklar.length > 1 && (
+        {korinish !== 'malumot' && chorakBloklar.length > 1 && (
           <div className="flex min-w-0 items-center gap-1.5 overflow-x-auto no-scrollbar">
             {chorakBloklar.map((b, idx) => (
               <button
@@ -200,7 +217,7 @@ export default function IlovaDarsYolagi({
                 }`}
               >
                 <Ikon nom={b.chorak.ochiq ? 'ochiq' : 'qulf'} olcham={12} />
-                <span>{idx + 1}-chorak</span>
+                <span>{b.chorak.nomi?.match(/\d+\s*[-–]?\s*chorak/i)?.[0] || b.chorak.nomi || (idx + 1) + '-bo‘lim'}</span>
                 {b.chorak.ochiq && b.jamiSoni > 0 && (
                   <span className="text-xs opacity-80">
                     {b.tugaganSoni}/{b.jamiSoni}
@@ -217,13 +234,13 @@ export default function IlovaDarsYolagi({
           <div className="text-sm font-black text-white">Kurs qoidalari va zanjiri</div>
           <div className="space-y-2 text-xs text-zinc-400 leading-relaxed">
             <div className="rounded-xl border border-[var(--ilova-border)] bg-[var(--ilova-surface-2)] p-3">
-              <strong className="text-emerald-400">1. Video + PDF qo‘llanma:</strong> Har bir mavzu videosini to‘liq ko‘rish va qo‘llanmani o‘qish bilan test ochiladi.
+              <strong className="text-emerald-400">1. Dars materiallari</strong><p>Avval darsdagi majburiy videolarni ko‘ring va biriktirilgan PDF qo‘llanmalarni o‘qing.</p>
             </div>
             <div className="rounded-xl border border-[var(--ilova-border)] bg-[var(--ilova-surface-2)] p-3">
-              <strong className="text-sky-400">2. 80%+ nazorat testi:</strong> 40 talik bankdan 20 ta savol tushadi. Ketma-ket 3 marta &lt;80% bo‘lsa mavzu qizaradi va qayta o‘zlashtirish talab etiladi.
+              <strong className="text-sky-400">2. Mavzu testi</strong><p>Test mavjud bo‘lsa, uni yeching. Keyingi dars qulflangan bo‘lsa, avvalgi majburiy darslarning o‘tish shartlarini tekshiring.</p>
             </div>
             <div className="rounded-xl border border-[var(--ilova-border)] bg-[var(--ilova-surface-2)] p-3">
-              <strong className="text-amber-400">3. Masala bosqichlari:</strong> Qalam-qog‘ozda daftarga yechib rasm yuklanadi; har bir xato masala uchun video vaqt kodi ochiladi.
+              <strong className="text-amber-400">3. Masalalar</strong><p>Yechimingizni daftarga yozib, rasmini tekshirishga yuboring. Ixtiyoriy masalalarni keyinroq ham ishlashingiz mumkin.</p>
             </div>
           </div>
         </div>
@@ -282,7 +299,7 @@ export default function IlovaDarsYolagi({
                   <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-[var(--ilova-border)] bg-[var(--ilova-surface-2)] text-cyan-300">
                     <KimyoIkon nom="kolba" olcham={28} />
                   </span>
-                  <div className="text-xs font-extrabold text-white">Bu chorak yo‘lagi hozir yuklanmoqda</div>
+                  <div className="text-xs font-extrabold text-white">Bu chorakka hali dars qo‘shilmagan</div>
                   <p className="text-xs text-[var(--ilova-muted)] max-w-xs mx-auto">
                     Ustoz dars video, PDF va testlarni ulashi bilan bo‘limlar shu yerda ochiladi.
                   </p>
@@ -296,23 +313,9 @@ export default function IlovaDarsYolagi({
                     const tebranyapti = tebranKalit === `${chorak.id}:${dars.kalit}`
                     const raqamBelgi = dars.raqamBelgi || (masalaBoss && dars.darsRaqam > 0 ? `${dars.darsRaqam}+` : dars.darsRaqam || '★')
                     const holati = !dars.ochiq ? 'yopiq' : dars.tugallandi ? 'tayyor' : joriy ? 'joriy' : 'ochiq'
-                    const molekula = isOrganika ? 'organika-benzol.png' : 'molekula-emerald.png'
+                    const molekula = isOrganika ? 'organika-benzol.webp' : 'molekula-emerald.webp'
 
-                    const bosqichHolat = !dars.ochiq
-                      ? dars.qulfSababi === 'sinov_chegara'
-                        ? 'To‘liq obunada ochiladi'
-                        : 'Oldingi dars yakunlansa ochiladi'
-                      : dars.tugallandi
-                        ? ixtiyoriyDars
-                          ? 'O‘zlashtirildi · Ixtiyoriy kuchaytirilgan to‘plam'
-                          : 'Dars yakunlandi'
-                        : masalaBoss
-                          ? ixtiyoriyDars
-                            ? `${dars.masalalar?.[0]?.masalaSoni || 30} ta kuchaytirilgan masala · Ixtiyoriy`
-                            : `${dars.masalalar?.[0]?.masalaSoni || 30} ta masala · Video va daftar`
-                          : !dars.bosqich1?.tugadi
-                            ? '1-bosqich · ' + ([dars.videolar?.length && 'Video', dars.qollanmalar?.length && 'PDF'].filter(Boolean).join(' va ') || 'Dars materiallari')
-                            : '2-bosqich · Mavzu testi'
+                    const bosqichHolat = darsIzohi(dars)
 
                     return (
                       <div
@@ -335,16 +338,16 @@ export default function IlovaDarsYolagi({
                             <span className={shisha.darsRaqam}>
                               {masalaBoss ? `${raqamBelgi} Masala` : `${raqamBelgi}-dars`}
                               {ixtiyoriyDars && <span className="text-violet-300"> · Ixtiyoriy · Maxsus</span>}
-                              {holati === 'joriy' && ' · Hozirgi'}
+                              {holati === 'joriy' && ' · Joriy dars'}
                             </span>
                             <strong>{dars.nomi}</strong>
                             <small>{bosqichHolat}</small>
                           </span>
                           <span className={shisha.darsRasm} aria-hidden="true">
-                            {masalaBoss ? <Masala3D olcham={58} /> : holati === 'joriy' || idx % 3 === 0 ? (
+                            {masalaBoss ? <Masala3D olcham={58} /> : idx % 4 === 0 ? (
                               <img src={`/ilova/kurs/rasmlar/${molekula}`} alt="" width="72" height="72" />
-                            ) : idx % 3 === 1 ? <Kristall3D olcham={58} /> : (
-                              <img src="/ilova/kurs/rasmlar/hero-kolba.png" alt="" width="48" height="68" />
+                            ) : idx % 4 === 1 ? <Kristall3D olcham={58} /> : idx % 4 === 2 ? <Atom3D olcham={60} /> : (
+                              <img src="/ilova/kurs/rasmlar/hero-kolba.webp" alt="" width="48" height="68" />
                             )}
                           </span>
                         </button>
@@ -401,19 +404,7 @@ export default function IlovaDarsYolagi({
                               )}
                             </div>
                             <div className="text-xs text-[var(--ilova-muted)]">
-                              {!dars.ochiq
-                                ? dars.qulfSababi === 'sinov_chegara'
-                                  ? 'To‘liq obunada ochiladi'
-                                  : 'Oldingi darsdan keyin'
-                                : dars.tugallandi
-                                  ? '✓ O‘zlashtirildi'
-                                  : masalaBoss
-                                    ? ixtiyoriyDars
-                                      ? `${dars.masalalar?.[0]?.masalaSoni || 30} ta masala · Ixtiyoriy (to‘smaydi)`
-                                      : `${dars.masalalar?.[0]?.masalaSoni || 30} ta masala · Video va daftar`
-                                    : !dars.bosqich1.tugadi
-                                      ? '1-bosqich: Video va PDF'
-                                      : '2-bosqich: Quiz (3× 80%+)'}
+                              {darsIzohi(dars)}
                             </div>
                           </div>
                         </div>

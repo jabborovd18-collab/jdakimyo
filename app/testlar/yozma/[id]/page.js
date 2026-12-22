@@ -6,6 +6,7 @@ import { useParams, useRouter } from "next/navigation"
 import toast from "react-hot-toast"
 import { useFon } from "@/components/FonTanlagich"
 import Ikon from "@/components/Ikon"
+import BoyitilganMatn from "@/components/BoyitilganMatn"
 
 export default function YopiqQuizYechishPage() {
   const params = useParams()
@@ -261,7 +262,7 @@ export default function YopiqQuizYechishPage() {
                   </div>
 
                   <h3 className="text-sm sm:text-base font-semibold text-[var(--v3-matn)] leading-relaxed">
-                    {q.questionText}
+                    <BoyitilganMatn matn={q.questionText} />
                   </h3>
 
                   <textarea

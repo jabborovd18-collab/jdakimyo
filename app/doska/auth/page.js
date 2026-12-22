@@ -17,6 +17,7 @@ import Ikon from '@/components/Ikon'
 import AuthQobiq, { AuthYuklanmoqda } from '@/components/AuthQobiq'
 import { xavfsizQaytishManzili } from '@/lib/auth-tekshiruv'
 import { ustozPaneliOchiqmi } from '@/lib/roles'
+import { chiqishVaKeshTozala } from '@/lib/profil-kesh'
 
 /** Holatni so'rash oralig'i (ms) */
 const SOROV_MS = 2000
@@ -142,7 +143,7 @@ function DoskaAuthEkran() {
         fetch(`/api/doska?token=${encodeURIComponent(aktivToken)}`, { method: 'DELETE' }).catch(() => {})
       }
       tokenniSaqlash(null)
-      signOut({ callbackUrl: '/doska/auth' })
+      chiqishVaKeshTozala(signOut, { callbackUrl: '/doska/auth' })
     }
   }, [doskaRejimi, session?.user?.doskaTugaydi, hozir, token])
 
@@ -234,7 +235,7 @@ function DoskaAuthEkran() {
       }).catch(() => {})
     }
     tokenniSaqlash(null)
-    await signOut({ callbackUrl: '/doska/auth' })
+    await chiqishVaKeshTozala(signOut, { callbackUrl: '/doska/auth' })
   }
 
   if (status === 'loading') {
@@ -273,11 +274,11 @@ function DoskaAuthEkran() {
             <span>Smart Doska</span>
           </Link>
           <Link
-            href="/ustoz"
+            href="/fan/kimyo"
             className="v3-tugma justify-center py-3 text-sm font-semibold"
           >
-            <Ikon nom="ustoz" olcham={17} />
-            <span>Ustoz paneli</span>
+            <Ikon nom="kitob" olcham={17} />
+            <span>Dars materiallari</span>
           </Link>
         </div>
 
@@ -333,7 +334,7 @@ function DoskaAuthEkran() {
 
         <button
           type="button"
-          onClick={() => signOut({ callbackUrl: '/doska/auth' })}
+          onClick={() => chiqishVaKeshTozala(signOut, { callbackUrl: '/doska/auth' })}
           className="w-full min-h-[42px] px-4 py-2.5 rounded-xl border border-[var(--v3-chiziq)] bg-[var(--v3-fon-2)] hover:border-[var(--v3-urgu)] text-[var(--v3-xira)] hover:text-[var(--v3-matn)] text-xs font-semibold transition flex items-center justify-center gap-2"
         >
           <Ikon nom="chiqish" olcham={15} />

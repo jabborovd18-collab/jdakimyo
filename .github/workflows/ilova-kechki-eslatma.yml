@@ -16,8 +16,8 @@ jobs:
           APP_URL: ${{ secrets.APP_URL }}
         run: |
           if [ -z "$CRON_SECRET" ]; then
-            echo "CRON_SECRET GitHub Secrets ga qo'yilmagan — o'tkazildi."
-            exit 0
+            echo "XATO: CRON_SECRET GitHub Secrets ga qo'yilmagan!" >&2
+            exit 1
           fi
           TARGET_URL="${APP_URL:-https://www.jdakimyo.uz}"
           curl -fsSL -H "Authorization: Bearer $CRON_SECRET" "$TARGET_URL/api/cron/ilova-kechki"

@@ -105,9 +105,12 @@ export async function GET(request, { params }) {
     let myFollow = null
 
     if (viewerId && !isOwnProfile) {
-      const bloklagan = await prisma.userBlock.findUnique({
+      const bloklagan = await prisma.userBlock.findFirst({
         where: {
-          blockerId_blockedId: { blockerId: user.id, blockedId: viewerId },
+          OR: [
+            { blockerId: user.id, blockedId: viewerId },
+            { blockerId: viewerId, blockedId: user.id },
+          ],
         },
         select: { id: true },
       })
@@ -152,20 +155,20 @@ export async function GET(request, { params }) {
     const kim = { ozimniki: isOwnProfile, dost: isFriend }
     const koradi = (bolim) => korinadimi(maxfiylik, bolim, kim)
 
-    // Profil sahifasining o'zi yopiqmi — og'ir ro'yxatlarni so'ramasdan qaytaramiz
+    // Profil sahifasining o'zi yopiqmi — hech qanday shaxsiy ma'lumot (username, userId, avatar, rol) chiqarmaymiz
     if (!koradi('profil')) {
       return NextResponse.json({
         user: {
-          id: user.id,
-          userId: user.userId,
-          username: user.username,
-          fullName: user.fullName,
-          role: user.role,
-          isVerified: user.isVerified,
-          premiumUslub: user.premiumUslub,
-          avatar: user.avatar,
-          university: user.university,
+          id: null,
+          userId: null,
+          username: null,
+          fullName: 'Maxfiy profil',
+          isVerified: false,
+          premiumUslub: null,
+          avatar: null,
+          university: null,
         },
+        isPrivate: true,
         error: 'PROFILE_PRIVATE',
         message: 'Bu profil maxfiy',
       })
@@ -313,12 +316,12 @@ export async function GET(request, { params }) {
         stars: user.stars,
         currentStreak: user.currentStreak,
         longestStreak: user.longestStreak,
-        telegram: user.telegram,
-        instagram: user.instagram,
-        linkedin: user.linkedin,
-        github: user.github,
-        twitter: user.twitter,
-        website: user.website,
+        telegram: viewerId ? user.telegram : null,
+        instagram: viewerId ? user.instagram : null,
+        linkedin: viewerId ? user.linkedin : null,
+        github: viewerId ? user.github : null,
+        twitter: viewerId ? user.twitter : null,
+        website: viewerId ? user.website : null,
         googleScholar: user.googleScholar,
         orcid: user.orcid,
       },

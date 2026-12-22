@@ -114,11 +114,20 @@ function toliqSoxtaBaza({ imtihon = null } = {}) {
     },
     msJavob: {
       updateMany: async ({ where, data }) => {
-        const u = baza.urinishlar.find((x) => x.id === where.urinishId)
-        for (const j of u?.javoblar || []) {
-          if (j.savolKalit === where.savolKalit) Object.assign(j, data)
+        const idlar = Array.isArray(where?.urinishId?.in)
+          ? new Set(where.urinishId.in)
+          : new Set([where?.urinishId])
+        let count = 0
+        for (const u of baza.urinishlar) {
+          if (!idlar.has(u.id)) continue
+          for (const j of u.javoblar || []) {
+            if (j.savolKalit === where.savolKalit) {
+              Object.assign(j, data)
+              count += 1
+            }
+          }
         }
-        return { count: 1 }
+        return { count }
       },
     },
     quizResult: {

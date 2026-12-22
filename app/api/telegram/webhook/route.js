@@ -45,9 +45,16 @@ import {
   shaxsiyAiXabariniBajar,
   guruhAiXabariniBajar,
 } from '@/lib/telegram-ai-handler'
-import { ilovaTelegramTasdiqla } from '@/lib/ilova-kurs-auth'
+import {
+  ilovaTelegramBekorQil,
+  ilovaTelegramTaklifYubor,
+  ilovaTelegramTasdiqla,
+} from '@/lib/ilova-kurs-auth'
+import { ilovaFaqatBepulBosqichmi } from '@/lib/ilova-bepul'
 import { tolovniQarorQil } from '@/lib/ilova-tolov'
 import { isAdminRole } from '@/lib/roles'
+import { tezlikOshdimiDb } from '@/lib/tezlik-cheklov'
+import { profilLogYoz } from '@/lib/profil-log'
 
 const SAYT = 'https://www.jdakimyo.uz'
 
@@ -309,6 +316,53 @@ async function saytTugmasi(cb) {
   const qiymat = String(cb.data || '')
   const chat = cb.message?.chat
 
+  // ── JDA Kimyo Ilova Telegram kirishini 2-bosqichda tasdiqlash / rad etish (K-2 CSRF himoyasi) ──
+  if (qiymat.startsWith('sayt:ilova_kirish:')) {
+    if (chat?.type && chat.type !== 'private') {
+      return tugmaJavobi(cb.id, 'Faqat shaxsiy chatda ishlaydi', true)
+    }
+    const qismlar = qiymat.split(':')
+    const qaror = qismlar[2]
+    const kirishToken = qismlar.slice(3).join(':')
+    const tgId = String(cb.from?.id || chat?.id || '')
+    if (!tgId || !kirishToken) {
+      return tugmaJavobi(cb.id, 'Noto‘g‘ri so‘rov', true)
+    }
+    if (qaror === 'no') {
+      await ilovaTelegramBekorQil({ chatId: tgId, token: kirishToken })
+      await tugmaJavobi(cb.id, 'Kirish bekor qilindi')
+      if (chat?.id && cb.message?.message_id) {
+        await xabarniTahrirla(
+          String(chat.id),
+          cb.message.message_id,
+          '❌ <b>Kirish so‘rovi bekor qilindi.</b>\n\nAgar bu siz bo‘lmasangiz, hisobingiz xavfsiz.',
+          [],
+        ).catch(() => {})
+      }
+      return { ok: true }
+    }
+    if (qaror === 'ok') {
+      await tugmaJavobi(cb.id, 'Tasdiqlanmoqda...')
+      if (chat?.id && cb.message?.message_id) {
+        await xabarniTahrirla(
+          String(chat.id),
+          cb.message.message_id,
+          '✅ <b>Kirish so‘rovi tasdiqlandi.</b>',
+          [],
+        ).catch(() => {})
+      }
+      const ism = [cb.from?.first_name, cb.from?.last_name].filter(Boolean).join(' ') || null
+      await ilovaTelegramTasdiqla({
+        chatId: tgId,
+        token: kirishToken,
+        username: cb.from?.username || null,
+        ism,
+      })
+      return { ok: true }
+    }
+    return tugmaJavobi(cb.id, 'Noma’lum amal', true)
+  }
+
   // ── To'lov chekini 1-klik tasdiqlash / rad etish (Superadmin) ──
   if (qiymat.startsWith('sayt:tolov:')) {
     const [, , amal, tolovId] = qiymat.split(':')
@@ -316,14 +370,17 @@ async function saytTugmasi(cb) {
     const ulangan = tgId
       ? await prisma.telegramUlanish.findUnique({
           where: { chatId: tgId },
-          select: { user: { select: { id: true, role: true } } },
+          select: { user: { select: { id: true, role: true, isBanned: true } } },
         })
       : null
-    if (!ulangan?.user || !isAdminRole(ulangan.user.role)) {
-      return tugmaJavobi(cb.id, 'Bu tugma faqat admin uchun.', true)
+    if (!ulangan?.user || ulangan.user.isBanned || !isAdminRole(ulangan.user.role)) {
+      return tugmaJavobi(cb.id, 'Bu tugma faqat faol admin uchun.', true)
     }
 
     const qaror = amal === 'rad' ? 'rad' : 'tasdiqlash'
+    if (qaror === 'tasdiqlash' && ilovaFaqatBepulBosqichmi()) {
+      return tugmaJavobi(cb.id, '1-bosqichda pullik kurs tasdiqlash vaqtincha yopiq.', true)
+    }
     const natija = await tolovniQarorQil({
       tolovId,
       adminUserId: ulangan.user.id,
@@ -464,7 +521,7 @@ const BOT_KOD_DAQIQA = 10
 const ALIFBO = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
 
 function kodYarat() {
-  return tasodifiyKod(ALIFBO, 6)
+  return tasodifiyKod(ALIFBO, 8)
 }
 
 /**
@@ -478,6 +535,15 @@ function kodYarat() {
  * narsa termaydi, kod esa boshqa qurilmada ochgan odam uchun.
  */
 async function kodBer({ chatId, username }) {
+  const tez = await tezlikOshdimiDb(
+    `tg-webhook-kod:${chatId}`,
+    [{ soni: 5, oynaMs: 5 * 60_000, xabar: '⏳ Juda ko‘p kod so‘raldi. Birozdan keyin qayta urinib ko‘ring.' }],
+    prisma
+  )
+  if (tez) {
+    return telegramYubor(chatId, tez, { klaviatura: true })
+  }
+
   const ulangan = await prisma.telegramUlanish.findUnique({
     where: { chatId },
     select: { id: true },
@@ -494,25 +560,35 @@ async function kodBer({ chatId, username }) {
     )
   }
 
-  const kod = kodYarat()
   const amalQiladi = new Date(Date.now() + BOT_KOD_DAQIQA * 60 * 1000)
 
-  // Har so'rovda eski kod almashtiriladi: bir vaqtda ikkita amal
-  // qiluvchi kod qolsa, birinchisini ko'rib qolgan odam keyin ham
-  // ishlatib qolardi.
-  await prisma.telegramBotKod.upsert({
-    where: { chatId },
-    create: { chatId, kod, username, amalQiladi },
-    update: { kod, username, amalQiladi, urinish: 0 },
-  })
+  // Har so'rovda eski kod almashtiriladi; tasodifiy P2002 to'qnashuvida qayta yaratamiz.
+  let kod = null
+  for (let urinish = 0; urinish < 5; urinish += 1) {
+    const nomzod = kodYarat()
+    try {
+      await prisma.telegramBotKod.upsert({
+        where: { chatId },
+        create: { chatId, kod: nomzod, username, amalQiladi },
+        update: { kod: nomzod, username, amalQiladi, urinish: 0 },
+      })
+      kod = nomzod
+      break
+    } catch (err) {
+      if (err?.code === 'P2002' && urinish < 4) continue
+      throw err
+    }
+  }
+  if (!kod) {
+    return telegramYubor(chatId, '⚠️ Kod yaratib bo‘lmadi. Birozdan keyin qayta urinib ko‘ring.', { klaviatura: true })
+  }
 
   return telegramYubor(
     chatId,
     `<b>Ulanish kodi</b>\n\n<code>${kod}</code>\n\n` +
-      `Kodni saytdagi <b>Sozlamalar → Telegram</b> bo'limiga kiriting.\n` +
-      `Kod ${BOT_KOD_DAQIQA} daqiqa amal qiladi.\n\n` +
-      'Yoki pastdagi tugmani bosing — kod o\'zi kiritiladi.',
-    { havola: { matn: 'Ulash', url: `${SAYT}/profil/telegram?kod=${kod}&qaytish=ilova` } }
+      `Kodni JDA Kimyo ilovasidagi <b>Profil → Telegramni ulash</b> bo‘limiga kiriting.\n` +
+      `Kod ${BOT_KOD_DAQIQA} daqiqa amal qiladi. Uni begonalarga bermang.`,
+    { klaviatura: true }
   )
 }
 
@@ -607,7 +683,9 @@ async function buyruqniBajar({ chatId, matn, username, ism }) {
   const start = matn.match(/^\/start(?:@\w+)?\s+(\S+)$/)
   if (start) {
     if (start[1].startsWith('ilova_')) {
-      return ilovaTelegramTasdiqla({
+      // K-2: /start ilova_<token> darhol tasdiqlamaydi — avval qurilma ko'rsatilib,
+      // foydalanuvchidan inline tugma orqali aniq tasdiq olinadi.
+      return ilovaTelegramTaklifYubor({
         chatId,
         token: start[1].slice('ilova_'.length),
         username,
@@ -683,57 +761,138 @@ function ilova({ chatId }) {
 
 /** Kod bo'yicha sayt hisobiga bog'lash */
 async function bogla({ chatId, kod, username }) {
+  const tozaKod = String(kod || '').trim().toUpperCase()
+  if (!/^[A-Z0-9]{6,10}$/.test(tozaKod)) {
+    return telegramYubor(
+      chatId,
+      'Kod noto‘g‘ri.\n\nJDA Kimyo ilovasiga qaytib yangi kod oling.',
+      { klaviatura: true }
+    )
+  }
+
+  const tez = await tezlikOshdimiDb(
+    `tg-webhook-bogla:${chatId}`,
+    [{ soni: 8, oynaMs: 5 * 60_000, xabar: '⏳ Juda ko‘p urinish. 5 daqiqadan keyin qayta urinib ko‘ring.' }],
+    prisma
+  )
+  if (tez) {
+    return telegramYubor(chatId, tez, { klaviatura: true })
+  }
+
   const yozuv = await prisma.telegramKod.findUnique({
-    where: { kod: kod.toUpperCase() },
-    include: { user: { select: { id: true, fullName: true, username: true } } },
+    where: { kod: tozaKod },
+    include: {
+      user: { select: { id: true, fullName: true, username: true, isBanned: true, emailVerified: true } },
+    },
   })
 
   if (!yozuv || yozuv.amalQiladi < new Date()) {
     return telegramYubor(
       chatId,
-      'Kod noto\'g\'ri yoki muddati tugagan.\n\nSaytdagi Telegram bo\'limidan yangi kod oling.',
-      { havola: { matn: 'Telegramni ulash', url: `${SAYT}/profil/telegram?qaytish=ilova` } }
+      'Kod noto‘g‘ri yoki muddati tugagan.\n\nJDA Kimyo ilovasiga qaytib yangi kod oling.',
+      { klaviatura: true }
     )
   }
 
-  // Bu Telegram allaqachon boshqa hisobga ulanganmi.
-  // `chatId` unique bo'lgani uchun buni oldindan ushlamasak,
-  // yozuv yaratishda tushunarsiz baza xatosi chiqardi.
-  const mavjud = await prisma.telegramUlanish.findUnique({ where: { chatId } })
-  if (mavjud && mavjud.userId !== yozuv.userId) {
+  if (!yozuv.user || yozuv.user.isBanned) {
+    return telegramYubor(chatId, '⛔ Ushbu hisob bloklangan. Telegram bog‘lash rad etildi.', { klaviatura: true })
+  }
+
+  if (!yozuv.user.emailVerified) {
     return telegramYubor(
       chatId,
-      'Bu Telegram hisobi allaqachon boshqa JDA KIMYO hisobiga ulangan.\n\n' +
-        'Avval /uzish buyrug\'i bilan uzing, keyin qaytadan ulang.'
+      '⚠️ Avval JDA Kimyo ilovasida email manzilingizni tasdiqlang, keyin Telegramni ulang.',
+      { klaviatura: true }
     )
   }
 
-  await prisma.$transaction([
-    prisma.telegramUlanish.upsert({
-      where: { userId: yozuv.userId },
-      create: { userId: yozuv.userId, chatId, username },
-      // Odam Telegramini almashtirgan bo'lishi mumkin
-      update: { chatId, username },
-    }),
-    // Kod bir martalik
-    prisma.telegramKod.delete({ where: { id: yozuv.id } }),
-  ])
+  let natija
+  try {
+    natija = await prisma.$transaction(async (tx) => {
+      // Barcha bandlik tekshiruvlari tranzaksiya ichida bajariladi (race condition va jim ustidan yozishga qarshi)
+      const chatBand = await tx.telegramUlanish.findUnique({ where: { chatId } })
+      if (chatBand && chatBand.userId !== yozuv.userId) {
+        return { ok: false, sabab: 'chat_band' }
+      }
+      const hisobBand = await tx.telegramUlanish.findUnique({ where: { userId: yozuv.userId } })
+      if (hisobBand && hisobBand.chatId !== chatId) {
+        return { ok: false, sabab: 'hisob_band' }
+      }
+
+      const ochirildi = await tx.telegramKod.deleteMany({ where: { id: yozuv.id } })
+      if (ochirildi.count !== 1) return { ok: false, sabab: 'ishlatilgan' }
+
+      if (hisobBand) {
+        await tx.telegramUlanish.update({
+          where: { userId: yozuv.userId },
+          data: { username, xabarlar: true },
+        })
+      } else {
+        await tx.telegramUlanish.create({
+          data: { userId: yozuv.userId, chatId, username },
+        })
+      }
+
+      // Shu chat uchun avval olingan /kod yozuvi keraksiz bo'lib qoldi
+      await tx.telegramBotKod?.deleteMany?.({ where: { chatId } })?.catch(() => {})
+      return { ok: true }
+    })
+  } catch (err) {
+    if (err?.code === 'P2002') {
+      return telegramYubor(
+        chatId,
+        '⚠️ Bu Telegram hisobi yoki profil allaqachon ulangan. Qayta tekshiring.',
+        { klaviatura: true }
+      )
+    }
+    throw err
+  }
+
+  if (!natija.ok) {
+    if (natija.sabab === 'chat_band') {
+      return telegramYubor(
+        chatId,
+        'Bu Telegram hisobi allaqachon boshqa JDA KIMYO hisobiga ulangan.\n\n' +
+          'Avval /uzish buyrug‘i bilan uzing, keyin qaytadan ulang.',
+        { klaviatura: true }
+      )
+    }
+    if (natija.sabab === 'hisob_band') {
+      return telegramYubor(
+        chatId,
+        '⚠️ Ushbu JDA KIMYO hisobiga allaqachon boshqa Telegram ulangan.\n\n' +
+          'Avval JDA Kimyo ilovasidagi Profil → Telegram bo‘limidan eski ulanishni uzing.',
+        { klaviatura: true }
+      )
+    }
+    return telegramYubor(chatId, 'Bu kod allaqachon ishlatilgan.', { klaviatura: true })
+  }
+
+  // Xavfsizlik logi va ichki bildirishnoma — ulanish izsiz qolmasin
+  profilLogYoz({
+    userId: yozuv.userId,
+    toifa: 'xavfsizlik',
+    amal: 'TELEGRAM_ULANDI',
+    sarlavha: 'Telegram bot ulandi',
+    tafsilot: username ? `@${username}` : null,
+    holat: 'muvaffaqiyat',
+  }).catch(() => {})
+
+  xabarYubor(yozuv.userId, {
+    turi: 'tizim',
+    icon: '✈️',
+    sarlavha: 'Telegram hisobingiz ulandi',
+    matn: username
+      ? `@${username} Telegram hisobi profilingizga ulandi. Agar bu siz bo‘lmasangiz, darhol ulanishni uzing.`
+      : 'Telegram hisobi profilingizga ulandi. Agar bu siz bo‘lmasangiz, darhol ulanishni uzing.',
+    havola: '/profil/telegram',
+  }).catch(() => {})
 
   const nom = yozuv.user.fullName || yozuv.user.username
-  await telegramYubor(
-    chatId,
-    `✅ <b>Telegram hisobingiz ulandi!</b>\n\nSalom, <b>${tgHimoyala(nom)}</b>! Endi bildirishnomalar va eslatmalar shu yerga ham keladi.\n\n` +
-      'Kurs ilovasining <b>Profil</b> bo‘limiga qaytish uchun quyidagi tugmani bosing:',
-    {
-      havolalar: [
-        { matn: '📱 Ilovaga qaytish (Profil)', url: `${SAYT}/ilova/kurs?tab=profil` },
-        { matn: '👤 Sayt kabineti', url: `${SAYT}/profil/telegram` },
-      ],
-    }
-  )
   return telegramYubor(
     chatId,
-    'Pastdagi bot tugmalaridan ham foydalanishingiz mumkin.',
+    `✅ <b>Telegram hisobingiz ulandi!</b>\n\nSalom, <b>${tgHimoyala(nom)}</b>! Endi bildirishnomalar va eslatmalar shu yerga ham keladi.\n\n` +
+      'Endi JDA Kimyo ilovasiga qayting.',
     { klaviatura: true }
   )
 }
@@ -932,7 +1091,33 @@ async function uzish({ chatId, matn }) {
     )
   }
 
-  await prisma.telegramUlanish.delete({ where: { chatId } })
+  const ochirildi = await prisma.telegramUlanish.deleteMany({ where: { chatId } })
+  if (ochirildi.count === 0) return ulanmagan(chatId)
+
+  // Qolib ketgan ulash kodlari va kutilayotgan Telegram kirish tokenlarini darhol bekor qilamiz
+  await Promise.all([
+    prisma.telegramKod?.deleteMany?.({ where: { userId: ulangan.userId } })?.catch(() => {}),
+    prisma.telegramBotKod?.deleteMany?.({ where: { chatId } })?.catch(() => {}),
+    prisma.ilovaKirishKod
+      ?.updateMany?.({
+        where: {
+          turi: 'telegram',
+          holat: { in: ['kutilmoqda', 'jarayonda', 'tasdiqlangan'] },
+          OR: [{ userId: ulangan.userId }, { chatId }],
+        },
+        data: { holat: 'bekor' },
+      })
+      ?.catch(() => {}),
+  ])
+
+  profilLogYoz({
+    userId: ulangan.userId,
+    toifa: 'xavfsizlik',
+    amal: 'TELEGRAM_UZILDI',
+    sarlavha: 'Telegram ulanishi uzildi',
+    tafsilot: 'Botdagi /uzish buyrug‘i orqali',
+    holat: 'ogohlantirish',
+  }).catch(() => {})
 
   // UZILISH IZSIZ QOLMASIN. Ulanish yo'qolganda odam buni faqat
   // keyinroq, xabar kelmay qo'yganda sezardi va sababi noma'lum

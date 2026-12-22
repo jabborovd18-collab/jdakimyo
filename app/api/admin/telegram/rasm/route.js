@@ -10,6 +10,7 @@
 import { NextResponse } from 'next/server'
 import { put } from '@vercel/blob'
 import { checkAdminAuth } from '@/lib/admin-auth'
+import { rasmSehrliBaytTuri } from '@/lib/xavfsiz'
 
 /** Telegram tashqi manzildan 5 MB gacha rasm oladi */
 const ENG_KATTA = 5 * 1024 * 1024
@@ -51,9 +52,20 @@ export async function POST(request) {
       )
     }
 
-    const blob = await put(`telegram-elon/${Date.now()}.${kengaytma}`, file, {
+    const buf = Buffer.from(await file.arrayBuffer())
+    const haqiqiyMime = rasmSehrliBaytTuri(buf)
+    const tasdiqlanganExt = haqiqiyMime ? TURLAR[haqiqiyMime] : null
+    if (!tasdiqlanganExt) {
+      return NextResponse.json(
+        { error: 'Fayl tarkibi haqiqiy JPG, PNG yoki WEBP rasm emas' },
+        { status: 400 }
+      )
+    }
+
+    const blob = await put(`telegram-elon/${Date.now()}.${tasdiqlanganExt}`, buf, {
       access: 'public',
       addRandomSuffix: true,
+      contentType: haqiqiyMime,
     })
 
     return NextResponse.json({

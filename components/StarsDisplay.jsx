@@ -1,7 +1,7 @@
 // components/StarsDisplay.jsx
 "use client"
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import Link from 'next/link'
 import Ikon from './Ikon'
 import TasdiqBelgisi from './TasdiqBelgisi'
@@ -17,26 +17,32 @@ export default function StarsDisplay() {
   const [leaderboard, setLeaderboard] = useState([])
   const [myRank, setMyRank] = useState(null)
   const [isLoading, setIsLoading] = useState(true)
+  const reqIdRef = useRef(0)
 
-  const fetchLeaderboard = useCallback(async (tanlanganTur) => {
+  const fetchLeaderboard = useCallback(async (tanlanganTur, signal) => {
+    const reqId = ++reqIdRef.current
     setIsLoading(true)
     try {
-      const response = await fetch(`/api/leaderboard?tur=${encodeURIComponent(tanlanganTur)}`)
-      const data = await response.json()
+      const response = await fetch(`/api/leaderboard?tur=${encodeURIComponent(tanlanganTur)}`, { signal })
+      const data = await response.json().catch(() => ({}))
+      if (reqId !== reqIdRef.current) return
 
       if (response.ok) {
         setLeaderboard(data.leaders || [])
         setMyRank(data.myRank || null)
       }
     } catch (error) {
+      if (error?.name === 'AbortError' || reqId !== reqIdRef.current) return
       console.error('[Leaderboard] Error:', error)
     } finally {
-      setIsLoading(false)
+      if (reqId === reqIdRef.current) setIsLoading(false)
     }
   }, [])
 
   useEffect(() => {
-    fetchLeaderboard(tur)
+    const controller = new AbortController()
+    fetchLeaderboard(tur, controller.signal)
+    return () => controller.abort()
   }, [tur, fetchLeaderboard])
 
   const joriyTur = TURLAR.find((t) => t.id === tur) || TURLAR[0]
@@ -120,21 +126,21 @@ export default function StarsDisplay() {
         ) : leaderboard.length > 0 ? (
           <div className="space-y-2">
             {leaderboard.map((user, index) => {
-              const ozimmi = myRank && user.id === myRank.id
+              const ozimmi = Boolean(myRank && user.id === myRank.id)
               const qiymat = user[joriyTur.maydon] || 0
+              const havolaKod = user.profilOchiq ? user.userId : (ozimmi ? myRank?.userId : null)
+              const kartSinf = `flex items-center gap-3 p-3 rounded-xl border transition-all ${
+                havolaKod ? 'hover:border-[var(--v3-chiziq-2)]' : ''
+              } ${
+                ozimmi
+                  ? 'bg-[var(--v3-yuza-2)] border-[var(--v3-urgu)] shadow-sm'
+                  : index === 0
+                  ? 'bg-[var(--v3-yuza-2)]/70 border-[var(--v3-urgu)]/50'
+                  : 'bg-[var(--v3-fon-2)] border-[var(--v3-chiziq)]'
+              }`
 
-              return (
-                <Link
-                  key={user.id}
-                  href={`/profil/${user.userId || user.id}`}
-                  className={`flex items-center gap-3 p-3 rounded-xl border transition-all hover:border-[var(--v3-chiziq-2)] ${
-                    ozimmi
-                      ? 'bg-[var(--v3-yuza-2)] border-[var(--v3-urgu)] shadow-sm'
-                      : index === 0
-                      ? 'bg-[var(--v3-yuza-2)]/70 border-[var(--v3-urgu)]/50'
-                      : 'bg-[var(--v3-fon-2)] border-[var(--v3-chiziq)]'
-                  }`}
-                >
+              const ichki = (
+                <>
                   {/* Rank */}
                   <div
                     className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-mono font-bold shrink-0 ${
@@ -152,7 +158,9 @@ export default function StarsDisplay() {
 
                   {/* Avatar */}
                   <div className="w-9 h-9 rounded-full bg-[var(--v3-yuza)] border border-[var(--v3-chiziq)] flex items-center justify-center text-xs font-bold text-[var(--v3-urgu)] shrink-0 overflow-hidden">
-                    {user.avatar ? (
+                    {user.maxfiy ? (
+                      <Ikon nom="qulf" olcham={15} />
+                    ) : user.avatar ? (
                       <img src={user.avatar} alt="" className="w-full h-full object-cover" />
                     ) : (
                       (user.fullName?.[0] || user.username?.[0] || 'U').toUpperCase()
@@ -162,15 +170,18 @@ export default function StarsDisplay() {
                   {/* User Info */}
                   <div className="min-w-0 flex-1">
                     <div className="font-bold text-xs text-[var(--v3-matn)] truncate flex items-center gap-1.5">
-                      <span className="truncate">{user.fullName || user.username}</span>
-                      <TasdiqBelgisi tasdiqlangan={user.isVerified} olcham="kichik" />
+                      <span className="truncate">{user.fullName || user.username || 'O‘quvchi'}</span>
+                      {!user.maxfiy && <TasdiqBelgisi tasdiqlangan={user.isVerified} olcham="kichik" />}
                       {ozimmi && (
                         <span className="v3-tag v3-tag-ochiq text-[10px] !py-0 !px-1.5">Siz</span>
                       )}
                     </div>
                     <div className="text-[10px] text-[var(--v3-xira)] font-mono truncate">
-                      @{user.username}
-                      {user.university ? ` · ${user.university}` : ''}
+                      {user.maxfiy
+                        ? 'Reyting maxfiyligi yoqilgan'
+                        : user.username
+                          ? `@${user.username}${user.university ? ` · ${user.university}` : ''}`
+                          : user.university || 'Profil qulflangan'}
                     </div>
                   </div>
 
@@ -179,7 +190,21 @@ export default function StarsDisplay() {
                     <span>{qiymat}</span>
                     <Ikon nom={joriyTur.ikon} olcham={13} />
                   </div>
+                </>
+              )
+
+              return havolaKod ? (
+                <Link
+                  key={user.id}
+                  href={`/profil/${havolaKod}`}
+                  className={kartSinf}
+                >
+                  {ichki}
                 </Link>
+              ) : (
+                <div key={user.id} className={kartSinf}>
+                  {ichki}
+                </div>
               )
             })}
           </div>

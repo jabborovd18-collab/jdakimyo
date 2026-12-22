@@ -1,0 +1,1708 @@
+/* IlovaTestShishasi.module.css — JDA Kimyo Test katalogi va Natija oynasi uchun 3D Zumrad Liquid Glass tizimi */
+
+.qobiq {
+  --t-edge: rgba(164, 255, 236, 0.22);
+  --t-edge-strong: rgba(94, 255, 210, 0.44);
+  --t-edge-soft: rgba(164, 255, 236, 0.11);
+  --t-rim: rgba(238, 255, 252, 0.62);
+  --t-rim-soft: rgba(238, 255, 252, 0.24);
+  --t-shadow: rgba(0, 10, 18, 0.68);
+  --t-glow: rgba(16, 224, 168, 0.34);
+  --t-ink: #f4fcfb;
+  --t-muted: #99bac0;
+  --t-accent: #5ef7cc;
+  --t-surface: linear-gradient(150deg, rgba(17, 56, 62, 0.68), rgba(5, 19, 27, 0.88));
+  --t-card:
+    radial-gradient(ellipse 70% 45% at 96% 0%, rgba(46, 240, 192, 0.08), transparent 62%),
+    linear-gradient(154deg, rgba(16, 52, 58, 0.72), rgba(5, 19, 26, 0.88) 72%);
+  --t-card-done:
+    radial-gradient(ellipse 68% 60% at 0% 0%, rgba(16, 185, 129, 0.2), transparent 64%),
+    linear-gradient(154deg, rgba(12, 54, 50, 0.74), rgba(5, 19, 25, 0.88) 74%);
+  --t-card-retry:
+    radial-gradient(ellipse 68% 60% at 0% 0%, rgba(244, 63, 94, 0.22), transparent 64%),
+    linear-gradient(154deg, rgba(50, 18, 28, 0.76), rgba(18, 9, 15, 0.9) 74%);
+  --t-hero:
+    radial-gradient(ellipse 52% 76% at 88% 72%, rgba(0, 238, 174, 0.44), transparent 62%),
+    radial-gradient(ellipse 60% 72% at 78% -10%, rgba(8, 156, 138, 0.42), transparent 64%),
+    linear-gradient(128deg, rgba(5, 34, 42, 0.94) 18%, rgba(4, 64, 58, 0.88) 100%);
+  --t-hero-ink: #ffffff;
+  --t-hero-muted: rgba(214, 249, 241, 0.84);
+  --t-hero-bar-bg: rgba(255, 255, 255, 0.14);
+  --t-hero-sep: rgba(180, 255, 240, 0.14);
+  --t-track: rgba(3, 16, 23, 0.6);
+  --t-active-glass:
+    radial-gradient(ellipse 85% 42% at 50% 100%, rgba(82, 247, 200, 0.36), transparent),
+    radial-gradient(ellipse 100% 60% at 30% -18%, rgba(255, 255, 255, 0.28), transparent),
+    linear-gradient(168deg, rgba(56, 238, 188, 0.34), rgba(6, 146, 120, 0.36) 56%, rgba(8, 178, 152, 0.28));
+  --t-active-ink: #cefff1;
+  --t-cta-fill: linear-gradient(165deg, #c2fff1 0%, #3ef0bb 50%, #0ec58f 100%);
+  --t-cta-ink: #022620;
+  --t-cta-lip: rgba(0, 82, 62, 0.45);
+
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  color: var(--t-ink);
+}
+
+:global([data-tema="light"]) .qobiq {
+  --t-edge: rgba(13, 118, 108, 0.18);
+  --t-edge-strong: rgba(5, 150, 105, 0.38);
+  --t-edge-soft: rgba(13, 118, 108, 0.1);
+  --t-rim: rgba(255, 255, 255, 0.98);
+  --t-rim-soft: rgba(255, 255, 255, 0.9);
+  --t-shadow: rgba(12, 68, 78, 0.15);
+  --t-glow: rgba(5, 150, 105, 0.24);
+  --t-ink: #082126;
+  --t-muted: #496670;
+  --t-accent: #047857;
+  --t-surface: linear-gradient(148deg, rgba(255, 255, 255, 0.94), rgba(232, 250, 247, 0.82));
+  --t-card:
+    radial-gradient(ellipse 72% 48% at 96% 0%, rgba(16, 185, 129, 0.1), transparent 62%),
+    linear-gradient(154deg, rgba(255, 255, 255, 0.96), rgba(234, 250, 247, 0.84) 74%);
+  --t-card-done:
+    radial-gradient(ellipse 68% 60% at 0% 0%, rgba(16, 185, 129, 0.15), transparent 64%),
+    linear-gradient(154deg, rgba(255, 255, 255, 0.96), rgba(224, 249, 240, 0.86) 74%);
+  --t-card-retry:
+    radial-gradient(ellipse 68% 60% at 0% 0%, rgba(225, 29, 72, 0.12), transparent 64%),
+    linear-gradient(154deg, rgba(255, 255, 255, 0.96), rgba(255, 238, 242, 0.88) 74%);
+  --t-hero:
+    radial-gradient(ellipse 56% 78% at 90% 72%, rgba(16, 185, 129, 0.26), transparent 62%),
+    radial-gradient(ellipse 62% 70% at 12% -10%, rgba(56, 189, 248, 0.18), transparent 62%),
+    linear-gradient(135deg, rgba(255, 255, 255, 0.95) 0%, rgba(224, 250, 243, 0.88) 100%);
+  --t-hero-ink: #072625;
+  --t-hero-muted: #395c62;
+  --t-hero-bar-bg: rgba(5, 150, 105, 0.14);
+  --t-hero-sep: rgba(13, 118, 108, 0.12);
+  --t-track: rgba(13, 118, 108, 0.07);
+  --t-active-glass:
+    radial-gradient(ellipse 85% 42% at 50% 100%, rgba(16, 185, 129, 0.22), transparent),
+    linear-gradient(168deg, #e0fff5, rgba(110, 231, 183, 0.62) 65%, rgba(52, 211, 153, 0.36));
+  --t-active-ink: #034e3e;
+  --t-cta-fill: linear-gradient(168deg, #10b981 0%, #059669 54%, #047857 100%);
+  --t-cta-ink: #ffffff;
+  --t-cta-lip: rgba(2, 68, 50, 0.34);
+}
+
+/* ═══ 0. TEST BOSH OYNASI (HUB — 3D ZUMRAD GLASS + GENERATSION 3D RASMLAR) ═══ */
+.hubBosh {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 2px 2px 0;
+}
+
+.hubSarlavha {
+  font-size: clamp(1.5rem, 6.2vw, 1.9rem);
+  font-weight: 800;
+  letter-spacing: -0.045em;
+  line-height: 1.05;
+  color: var(--t-ink);
+}
+
+.hubPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 14px;
+  border: 1px solid var(--t-edge);
+  background: var(--t-surface);
+  color: var(--t-accent);
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  box-shadow: inset 0 1px 0 var(--t-rim-soft);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+/* Tezkor davom ettirish / Takrorlash chizig‘i */
+.hubTezkor {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 20px;
+  border: 1px solid var(--t-edge-strong);
+  background: var(--t-card-done);
+  color: var(--t-ink);
+  text-align: left;
+  cursor: pointer;
+  box-shadow: inset 0 1px 1px var(--t-rim-soft), 0 10px 24px -14px var(--t-shadow);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  transition: transform 140ms ease, border-color 150ms ease;
+}
+
+.hubTezkor:active {
+  transform: scale(0.985);
+}
+
+.hubTezkorQizil {
+  border-color: rgba(244, 63, 94, 0.44);
+  background: var(--t-card-retry);
+}
+
+.hubTezkorMatn {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.hubTezkorMatn strong {
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hubTezkorMatn small {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--t-muted);
+}
+
+/* Asosiy katta flagship 3D Zumrad Glass karta (Sinf testlari / keyinchalik Abituriyent, Kurs) */
+.hubFlagship {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  width: 100%;
+  min-height: 176px;
+  padding: 18px 18px 16px;
+  border-radius: 26px;
+  border: 1px solid var(--t-edge-strong);
+  text-align: left;
+  color: var(--t-hero-ink);
+  background: var(--t-hero);
+  box-shadow:
+    inset 0 1.5px 1px var(--t-rim),
+    inset 0 -4px 14px rgba(0, 32, 34, 0.2),
+    0 18px 36px -16px var(--t-shadow);
+  backdrop-filter: blur(24px) saturate(170%);
+  -webkit-backdrop-filter: blur(24px) saturate(170%);
+  cursor: pointer;
+  transition: transform 150ms ease, border-color 160ms ease;
+}
+
+.hubFlagship::before {
+  content: "";
+  position: absolute;
+  inset: 1px 14% auto;
+  height: 1.5px;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.85) 30%, rgba(128, 255, 224, 0.96) 50%, rgba(255, 255, 255, 0.85) 70%, transparent);
+  pointer-events: none;
+}
+
+@media (hover: hover) {
+  .hubFlagship:hover,
+  .sinfKarta:hover {
+    transform: translateY(-2px);
+  }
+}
+
+.hubFlagship:active,
+.sinfKarta:active {
+  transform: scale(0.985);
+}
+
+.hubFlagshipArt {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  bottom: 8px;
+  width: 44%;
+  max-width: 175px;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.hubFlagshipArt::after {
+  content: "";
+  position: absolute;
+  inset: 68% 8% 4% 8%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, rgba(103, 255, 212, 0.72), rgba(16, 185, 129, 0.22) 48%, transparent 74%);
+}
+
+.hubFlagshipArt img {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  max-height: 146px;
+  object-fit: contain;
+  filter: drop-shadow(0 12px 18px rgba(0, 26, 22, 0.36));
+}
+
+.hubFlagshipMatn {
+  position: relative;
+  z-index: 1;
+  width: 60%;
+  max-width: 280px;
+  display: grid;
+  gap: 5px;
+}
+
+.hubEyebrow {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--t-accent);
+}
+
+.hubFlagshipMatn h2 {
+  font-size: clamp(1.38rem, 5.5vw, 1.85rem);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1.06;
+  color: var(--t-hero-ink);
+}
+
+.hubFlagshipMatn p {
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.38;
+  color: var(--t-hero-muted);
+}
+
+.hubFlagshipPast {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 62%;
+  max-width: 290px;
+}
+
+.hubFlagshipCta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 15px;
+  border-radius: 14px;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--t-cta-ink);
+  background: var(--t-cta-fill);
+  border: 1px solid rgba(255, 255, 255, 0.44);
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.78),
+    inset 0 -2.5px 0 var(--t-cta-lip),
+    0 8px 18px -6px var(--t-glow);
+}
+
+.hubBolimNomi {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 2px 0;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  color: var(--t-muted);
+}
+
+/* 2x2 Generatsion 3D Rasmli Sinf Bento Kartalari */
+.sinfBento {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 11px;
+}
+
+@media (min-width: 768px) {
+  .sinfBento {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 13px;
+  }
+  .hubFlagship {
+    min-height: 198px;
+    padding: 24px 28px;
+  }
+  .hubFlagshipArt {
+    right: 26px;
+    max-width: 210px;
+  }
+  .hubFlagshipArt img {
+    max-height: 168px;
+  }
+}
+
+.sinfKarta {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  text-align: left;
+  gap: 8px;
+  padding: 12px 13px 13px;
+  border-radius: 23px;
+  border: 1px solid color-mix(in srgb, var(--rang, #34f0c0) 36%, var(--t-edge));
+  background:
+    radial-gradient(ellipse 80% 56% at 50% 10%, color-mix(in srgb, var(--rang, #34f0c0) 24%, transparent), transparent 72%),
+    var(--t-card);
+  color: var(--t-ink);
+  box-shadow:
+    inset 0 1.5px 1px var(--t-rim-soft),
+    inset 0 -3px 10px color-mix(in srgb, var(--rang, #34f0c0) 10%, transparent),
+    0 14px 28px -16px var(--t-shadow);
+  backdrop-filter: blur(20px) saturate(165%);
+  -webkit-backdrop-filter: blur(20px) saturate(165%);
+  cursor: pointer;
+  transition: transform 150ms ease, border-color 160ms ease;
+}
+
+.sinfKarta::before {
+  content: "";
+  position: absolute;
+  inset: 1px 16% auto;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--t-rim) 50%, transparent);
+  opacity: 0.72;
+  pointer-events: none;
+}
+
+.sinfKartaStrelka {
+  position: absolute;
+  top: 11px;
+  right: 11px;
+  color: var(--rang, var(--t-accent));
+  opacity: 0.85;
+  transform: rotate(-38deg);
+}
+
+:global([data-tema="light"]) .sinfKartaStrelka {
+  color: var(--t-accent);
+}
+
+.sinfKartaRasm {
+  position: relative;
+  height: clamp(86px, 22vw, 106px);
+  width: 100%;
+  flex-shrink: 0;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 2px;
+}
+
+.sinfKartaRasm img {
+  display: block;
+  height: 100%;
+  width: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 8px 12px rgba(0, 18, 22, 0.24));
+}
+
+.sinfKartaMatn {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 2px;
+}
+
+.sinfKartaMatn strong {
+  font-size: 16.5px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+  color: var(--t-ink);
+}
+
+.sinfKartaMatn small {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--t-muted);
+  line-height: 1.32;
+}
+
+.sinfKartaPast {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 2px;
+  font-size: 11px;
+  font-weight: 750;
+  color: var(--t-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.sinfKartaChiziq {
+  flex: 1;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--t-edge-soft);
+  overflow: hidden;
+}
+
+.sinfKartaChiziq i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--rang, var(--t-accent));
+}
+
+/* Ishchi oynadagi Orqaga (Bosh oynaga qaytish) tugmasi */
+.ishchiBoshChap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.hubOrqagaBtn {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: 14px;
+  border: 1px solid var(--t-edge);
+  background: var(--t-surface);
+  color: var(--t-ink);
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 var(--t-rim-soft), 0 8px 18px -12px var(--t-shadow);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  transition: transform 120ms ease;
+}
+
+.hubOrqagaBtn:active {
+  transform: scale(0.95);
+}
+
+/* ═══ 1. Yuqori Bo‘lim Tanlagichi ═══ */
+.turBar {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 4px;
+  padding: 4px;
+  border-radius: 20px;
+  border: 1px solid var(--t-edge);
+  background: var(--t-surface);
+  box-shadow: inset 0 1px 1px var(--t-rim-soft), 0 10px 24px -14px var(--t-shadow);
+  backdrop-filter: blur(22px) saturate(165%);
+  -webkit-backdrop-filter: blur(22px) saturate(165%);
+}
+
+.turBtn {
+  min-height: 42px;
+  padding: 0 10px;
+  border-radius: 16px;
+  font-size: 13.5px;
+  font-weight: 750;
+  letter-spacing: -0.015em;
+  color: var(--t-muted);
+  cursor: pointer;
+  transition: transform 130ms ease, color 160ms ease, background 180ms ease;
+}
+
+.turBtn:active {
+  transform: scale(0.975);
+}
+
+.turBtnFaol {
+  color: var(--t-active-ink);
+  background: var(--t-active-glass);
+  box-shadow:
+    inset 0 1px 1px var(--t-rim),
+    inset 0 0 0 1px rgba(94, 255, 210, 0.34),
+    0 4px 12px -4px var(--t-shadow);
+}
+
+/* ═══ 2. Ixcham Qutisiz Sarlavha + Progress + Savollar Soni ═══ */
+.boshSatr {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 2px 2px 0;
+}
+
+.boshUst {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.boshSarlavha {
+  font-size: clamp(1.38rem, 5.5vw, 1.72rem);
+  font-weight: 800;
+  letter-spacing: -0.038em;
+  line-height: 1.08;
+  color: var(--t-ink);
+}
+
+.boshMeta {
+  margin-top: 3px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--t-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.boshMeta strong {
+  color: var(--t-accent);
+  font-weight: 800;
+}
+
+.boshQizil {
+  color: #fb7185;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+:global([data-tema="light"]) .boshQizil {
+  color: #be123c;
+}
+
+.boshChiziq {
+  height: 4px;
+  width: 100%;
+  border-radius: 999px;
+  background: var(--t-edge-soft);
+  overflow: hidden;
+}
+
+.boshChiziq i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #10b981, #34f0c0, #52ffe4);
+  box-shadow: 0 0 10px rgba(52, 240, 192, 0.55);
+  transition: width 300ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sinfBar {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 4px;
+  padding: 4px;
+  border-radius: 18px;
+  border: 1px solid var(--t-edge);
+  background: var(--t-surface);
+  box-shadow: inset 0 1px 1px var(--t-rim-soft), 0 10px 22px -14px var(--t-shadow);
+  backdrop-filter: blur(20px) saturate(165%);
+  -webkit-backdrop-filter: blur(20px) saturate(165%);
+}
+
+.sinfBtn {
+  min-height: 38px;
+  padding: 0 4px;
+  border-radius: 14px;
+  font-size: 12px;
+  font-weight: 750;
+  color: var(--t-muted);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform 120ms ease, background 150ms ease, color 150ms ease;
+}
+
+.sinfBtn:active {
+  transform: scale(0.96);
+}
+
+.sinfBtnFaol {
+  color: var(--t-active-ink);
+  background: var(--t-active-glass);
+  box-shadow: inset 0 1px 0 var(--t-rim), inset 0 0 0 1px rgba(94, 255, 210, 0.32);
+}
+
+.sonGuruh {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 14px;
+  border: 1px solid var(--t-edge);
+  background: var(--t-surface);
+  box-shadow: inset 0 1px 0 var(--t-rim-soft);
+  flex-shrink: 0;
+}
+
+.sonPill {
+  min-height: 32px;
+  padding: 0 9px;
+  border-radius: 11px;
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--t-muted);
+  cursor: pointer;
+  transition: background 150ms ease, color 150ms ease;
+}
+
+.sonPillFaol {
+  background: var(--t-active-glass);
+  color: var(--t-active-ink);
+  box-shadow: inset 0 1px 0 var(--t-rim-soft);
+}
+
+.kursSelect {
+  min-height: 44px;
+  width: 100%;
+  padding: 0 14px;
+  border-radius: 16px;
+  border: 1px solid var(--t-edge);
+  background: var(--t-surface);
+  color: var(--t-ink);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.qulfPanel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px 18px;
+  border-radius: 24px;
+  border: 1px solid var(--t-edge);
+  background: var(--t-card);
+  box-shadow: inset 0 1px 0 var(--t-rim-soft), 0 14px 30px -16px var(--t-shadow);
+}
+
+/* ═══ 3. Keng, Nafas Oladigan Holat Filtrlari ═══ */
+.filtrSatr {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 0 4px;
+  border-bottom: 1px solid var(--t-edge-soft);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.filtrSatr::-webkit-scrollbar {
+  display: none;
+}
+
+.filtrTab {
+  min-height: 40px;
+  padding: 0 2px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--t-muted);
+  white-space: nowrap;
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  transition: color 150ms ease, border-color 150ms ease;
+}
+
+.filtrTabFaol {
+  color: var(--t-accent);
+  border-bottom-color: var(--t-accent);
+  font-weight: 800;
+}
+
+/* ═══ 4. To‘liq Kenglikdagi Keng Nafasli 3D Zumrad Test Kartalari ═══ */
+.testRoyxat {
+  display: grid;
+  align-items: start;
+  gap: 12px;
+}
+
+@media (min-width: 860px) {
+  .testRoyxat {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+}
+
+.testKarta {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  border-radius: 24px;
+  border: 1px solid var(--t-edge);
+  background: var(--t-card);
+  box-shadow:
+    inset 0 1.5px 1px var(--t-rim-soft),
+    inset 0 -3px 8px rgba(0, 22, 28, 0.2),
+    0 14px 30px -16px var(--t-shadow);
+  backdrop-filter: blur(22px) saturate(165%);
+  -webkit-backdrop-filter: blur(22px) saturate(165%);
+  transition: transform 150ms ease, border-color 160ms ease, box-shadow 180ms ease;
+}
+
+.testKarta::before {
+  content: "";
+  position: absolute;
+  inset: 1px 14% auto;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--t-rim) 50%, transparent);
+  opacity: 0.72;
+  pointer-events: none;
+}
+
+@media (hover: hover) {
+  .testKarta:hover {
+    transform: translateY(-2px);
+    border-color: var(--t-edge-strong);
+  }
+}
+
+.testKarta[data-holat="tayyor"] {
+  background: var(--t-card-done);
+  border-color: rgba(52, 211, 153, 0.36);
+}
+
+.testKarta[data-holat="qizil"] {
+  background: var(--t-card-retry);
+  border-color: rgba(244, 63, 94, 0.46);
+}
+
+.testKarta[data-holat="yopiq"] {
+  opacity: 0.84;
+  border-color: var(--t-edge-soft);
+}
+
+.testKarta button {
+  scroll-margin-bottom: calc(96px + env(safe-area-inset-bottom));
+}
+
+/* Karta ustki qismi: to‘liq kenglikda erkin sarlavha (siqilmaydi) */
+.kartaUst {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 15px 16px 12px;
+}
+
+.kartaIkon {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+  border-radius: 14px;
+  border: 1px solid rgba(94, 255, 210, 0.3);
+  background: radial-gradient(circle at 30% 20%, rgba(82, 247, 200, 0.24), rgba(6, 62, 58, 0.48));
+  color: #77f9d8;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.34);
+}
+
+.kartaIkonTayyor {
+  border-color: rgba(52, 211, 153, 0.46);
+  background: radial-gradient(circle at 30% 20%, rgba(52, 211, 153, 0.32), rgba(6, 78, 59, 0.5));
+  color: #6ee7b7;
+}
+
+.kartaIkonQizil {
+  border-color: rgba(251, 113, 133, 0.48);
+  background: radial-gradient(circle at 30% 20%, rgba(244, 63, 94, 0.28), rgba(136, 19, 55, 0.44));
+  color: #fda4af;
+}
+
+.kartaIkonYopiq {
+  border-color: var(--t-edge-soft);
+  background: var(--t-track);
+  color: var(--t-muted);
+}
+
+:global([data-tema="light"]) .kartaIkon {
+  background: radial-gradient(circle at 30% 20%, rgba(16, 185, 129, 0.2), rgba(214, 250, 238, 0.92));
+  color: #047857;
+}
+:global([data-tema="light"]) .kartaIkonTayyor {
+  background: radial-gradient(circle at 30% 20%, rgba(5, 150, 105, 0.24), rgba(209, 250, 229, 0.94));
+  color: #065f46;
+}
+:global([data-tema="light"]) .kartaIkonQizil {
+  background: radial-gradient(circle at 30% 20%, rgba(225, 29, 72, 0.16), rgba(255, 228, 230, 0.94));
+  color: #be123c;
+}
+
+.kartaBoshMatn {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+
+.kartaMetaSatr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.kartaMeta {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--t-accent);
+  overflow-wrap: anywhere;
+}
+
+.kartaNomi {
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.26;
+  letter-spacing: -0.02em;
+  color: var(--t-ink);
+  overflow-wrap: anywhere;
+}
+
+.holatChip {
+  flex-shrink: 0;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.holatChipTayyor {
+  background: rgba(16, 185, 129, 0.2);
+  color: var(--t-accent);
+}
+
+.holatChipQizil {
+  background: rgba(244, 63, 94, 0.24);
+  color: #fda4af;
+}
+
+:global([data-tema="light"]) .holatChipQizil {
+  background: rgba(225, 29, 72, 0.12);
+  color: #be123c;
+}
+
+/* Karta pastki amallar satri: chapda meta/natija, o‘ngda Tahlil + Boshlash */
+.kartaAmalSatr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px 12px 16px;
+  border-top: 1px solid var(--t-edge-soft);
+}
+
+.kartaInfo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--t-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.kartaInfo strong {
+  color: var(--t-ink);
+  font-weight: 800;
+}
+
+.xpBelgi {
+  color: var(--t-accent);
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.kartaTugmalar {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-shrink: 0;
+}
+
+.tahlilBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 13px;
+  border: 1px solid var(--t-edge);
+  background: var(--t-track);
+  color: var(--t-ink);
+  font-size: 12.5px;
+  font-weight: 750;
+  cursor: pointer;
+  transition: transform 120ms ease;
+}
+
+.tahlilBtn:active {
+  transform: scale(0.96);
+}
+
+.boshlashGem,
+.ikkinchiGem,
+.qizilGem,
+.oltinGem {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  flex-shrink: 0;
+  min-height: 40px;
+  padding: 0 15px;
+  border-radius: 13px;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  transition: transform 120ms ease, opacity 140ms ease;
+}
+
+.boshlashGem {
+  color: var(--t-cta-ink);
+  background: var(--t-cta-fill);
+  border: 1px solid rgba(255, 255, 255, 0.44);
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.78),
+    inset 0 -2.5px 0 var(--t-cta-lip),
+    0 8px 18px -6px var(--t-glow);
+}
+
+.ikkinchiGem {
+  color: var(--t-active-ink);
+  background: var(--t-active-glass);
+  border: 1px solid var(--t-edge-strong);
+  box-shadow: inset 0 1px 0 var(--t-rim-soft);
+}
+
+.qizilGem {
+  color: #ffffff;
+  background: linear-gradient(168deg, #fb7185, #e11d48 56%, #be123c);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.4), 0 8px 16px -8px rgba(225, 29, 72, 0.48);
+}
+
+.oltinGem {
+  color: #291600;
+  background: linear-gradient(168deg, #fde68a, #fbbf24 55%, #f59e0b);
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.7), 0 8px 16px -8px rgba(245, 158, 11, 0.42);
+}
+
+.boshlashGem:active,
+.ikkinchiGem:active,
+.qizilGem:active,
+.oltinGem:active {
+  transform: scale(0.96);
+}
+
+.boshlashGem:disabled,
+.ikkinchiGem:disabled,
+.qizilGem:disabled,
+.oltinGem:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.xatoBlok {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 14px 12px;
+  padding: 9px 11px;
+  border-radius: 13px;
+  border: 1px solid rgba(251, 191, 36, 0.4);
+  background: rgba(245, 158, 11, 0.14);
+  color: #ffe4a3;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+:global([data-tema="light"]) .xatoBlok {
+  color: #78350f;
+  background: rgba(254, 243, 199, 0.92);
+  border-color: #d97706;
+}
+
+.boshHolat {
+  padding: 32px 20px;
+  border-radius: 24px;
+  border: 1px solid var(--t-edge);
+  background: var(--t-card);
+  text-align: center;
+  font-size: 13px;
+  color: var(--t-muted);
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   5. NATIJA VA TAHLIL EKRANI — TO‘LIQ QAYTA ISHLANGAN 3D ZUMRAD GLASS
+   ═══════════════════════════════════════════════════════════════ */
+.natijaQobiq {
+  max-width: 46rem;
+  margin-inline: auto;
+  padding: 14px 16px max(64px, calc(32px + env(safe-area-inset-bottom)));
+  gap: 15px;
+}
+
+.natijaTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.orqagaPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 0 15px;
+  border-radius: 16px;
+  border: 1px solid var(--t-edge);
+  background: var(--t-surface);
+  color: var(--t-ink);
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 var(--t-rim-soft), 0 8px 18px -12px var(--t-shadow);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  transition: transform 120ms ease;
+}
+
+.orqagaPill:active {
+  transform: scale(0.97);
+}
+
+.orinBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(251, 191, 36, 0.36);
+  background: rgba(245, 158, 11, 0.14);
+  color: #fde68a;
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+:global([data-tema="light"]) .orinBadge {
+  background: rgba(245, 158, 11, 0.12);
+  color: #b45309;
+}
+
+/* Natija Hero Sahnasi — 3D generatsion kubok/qalqon/qum-soat bilan flagship oyna */
+.natijaSahna {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  padding: 20px 18px 18px;
+  border-radius: 28px;
+  border: 1px solid var(--t-edge-strong);
+  background: var(--t-card);
+  text-align: left;
+  box-shadow:
+    inset 0 1.5px 1px var(--t-rim),
+    inset 0 -5px 14px rgba(0, 24, 30, 0.22),
+    0 24px 48px -18px var(--t-shadow);
+  backdrop-filter: blur(26px) saturate(175%);
+  -webkit-backdrop-filter: blur(26px) saturate(175%);
+}
+
+.natijaSahna::before {
+  content: "";
+  position: absolute;
+  inset: 1px 14% auto;
+  height: 1.5px;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.85) 30%, rgba(167, 255, 235, 0.96) 50%, rgba(255, 255, 255, 0.85) 70%, transparent);
+  pointer-events: none;
+}
+
+.natijaSahna[data-daraja="alo"] {
+  --n-rang: #34f0c0;
+  --n-grad: linear-gradient(90deg, #10b981, #34f0c0, #88ffe4);
+  border-color: rgba(52, 240, 192, 0.48);
+  background:
+    radial-gradient(ellipse 60% 72% at 88% 36%, rgba(45, 240, 192, 0.32), transparent 64%),
+    radial-gradient(ellipse 55% 60% at 10% 0%, rgba(251, 191, 36, 0.12), transparent 60%),
+    var(--t-card);
+}
+
+.natijaSahna[data-daraja="orta"] {
+  --n-rang: #fbbf24;
+  --n-grad: linear-gradient(90deg, #f59e0b, #fbbf24, #34f0c0);
+  border-color: rgba(251, 191, 36, 0.42);
+  background:
+    radial-gradient(ellipse 62% 72% at 88% 36%, rgba(251, 191, 36, 0.28), transparent 64%),
+    radial-gradient(ellipse 52% 58% at 10% 0%, rgba(16, 185, 129, 0.14), transparent 62%),
+    var(--t-card);
+}
+
+.natijaSahna[data-daraja="past"] {
+  --n-rang: #fb7185;
+  --n-grad: linear-gradient(90deg, #e11d48, #fb7185, #5eead4);
+  border-color: rgba(251, 113, 133, 0.44);
+  background:
+    radial-gradient(ellipse 62% 72% at 88% 36%, rgba(244, 63, 94, 0.28), transparent 64%),
+    radial-gradient(ellipse 52% 58% at 10% 0%, rgba(45, 212, 191, 0.14), transparent 62%),
+    var(--t-card);
+}
+
+.natijaHeroTop {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 120px;
+  align-items: center;
+  gap: 10px;
+  min-height: 122px;
+}
+
+.natijaSarlavhaQuti {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.natijaTestNom {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.055em;
+  text-transform: uppercase;
+  line-height: 1.3;
+  color: var(--t-accent);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.natijaHukm {
+  font-size: clamp(1.22rem, 4.8vw, 1.48rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.12;
+  color: var(--t-ink);
+}
+
+.natijaBallSatr {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  margin-top: 6px;
+}
+
+.natijaFoizKatta {
+  font-size: clamp(2.35rem, 10vw, 3rem);
+  font-weight: 900;
+  line-height: 0.96;
+  letter-spacing: -0.05em;
+  color: var(--t-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.natijaBallKichik {
+  font-size: 13.5px;
+  font-weight: 750;
+  color: var(--t-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.natijaChiziq {
+  margin-top: 8px;
+  height: 6px;
+  width: 100%;
+  border-radius: 999px;
+  background: var(--t-edge-soft);
+  overflow: hidden;
+}
+
+.natijaChiziq i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--n-grad, linear-gradient(90deg, #10b981, #34f0c0));
+  box-shadow: 0 0 12px color-mix(in srgb, var(--n-rang, #34f0c0) 58%, transparent);
+  transition: width 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.natijaArt {
+  position: relative;
+  height: 126px;
+  width: 120px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  pointer-events: none;
+}
+
+.natijaArt::after {
+  content: "";
+  position: absolute;
+  inset: 76% 8% -2% 8%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, color-mix(in srgb, var(--n-rang, #34f0c0) 68%, transparent), transparent 72%);
+}
+
+.natijaArt img {
+  position: relative;
+  z-index: 1;
+  display: block;
+  height: 100%;
+  width: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 12px 18px rgba(0, 18, 22, 0.38));
+}
+
+/* 3 ustunli simmetrik shisha metrika chizig‘i */
+.metrikaGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: 100%;
+  border-radius: 18px;
+  border: 1px solid var(--t-edge-soft);
+  background: var(--t-track);
+  overflow: hidden;
+}
+
+.metrikaItem {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 11px 6px;
+}
+
+.metrikaItem + .metrikaItem {
+  border-left: 1px solid var(--t-edge-soft);
+}
+
+.metrikaSon {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 18px;
+  font-weight: 900;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.metrikaNom {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--t-muted);
+}
+
+.natijaAmallar {
+  display: flex;
+  width: 100%;
+  gap: 9px;
+}
+
+.ctaAsosiy {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex: 1;
+  min-height: 48px;
+  padding: 0 16px;
+  border-radius: 16px;
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--t-cta-ink);
+  background: var(--t-cta-fill);
+  border: 1px solid rgba(255, 255, 255, 0.42);
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.78),
+    inset 0 -3px 0 var(--t-cta-lip),
+    0 12px 24px -10px var(--t-glow);
+  cursor: pointer;
+  transition: transform 120ms ease;
+}
+
+.ctaAsosiy:active {
+  transform: translateY(1px) scale(0.985);
+}
+
+.ctaYordamchi {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 48px;
+  padding: 0 15px;
+  border-radius: 16px;
+  border: 1px solid var(--t-edge);
+  background: var(--t-track);
+  color: var(--t-ink);
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 120ms ease;
+}
+
+.ctaYordamchi:active {
+  transform: scale(0.97);
+}
+
+.ctaYordamchiToliq {
+  flex: 1;
+}
+
+.xpEslatma {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--t-muted);
+  text-align: center;
+  margin-top: -4px;
+}
+
+/* Yagona birlashtirilgan Tahlil boshqaruvi + Savollar xaritasi */
+.tahlilPanel {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  padding: 13px 14px;
+  border-radius: 22px;
+  border: 1px solid var(--t-edge);
+  background: var(--t-surface);
+  box-shadow: inset 0 1px 0 var(--t-rim-soft), 0 10px 22px -14px var(--t-shadow);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+
+.tahlilSarlavha {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.tahlilFiltrBar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  padding: 3px;
+  border-radius: 14px;
+  border: 1px solid var(--t-edge-soft);
+  background: var(--t-track);
+}
+
+.tahlilFiltrBtn {
+  min-height: 36px;
+  border-radius: 11px;
+  font-size: 12px;
+  font-weight: 750;
+  color: var(--t-muted);
+  cursor: pointer;
+  transition: background 150ms ease, color 150ms ease;
+}
+
+.tahlilFiltrFaol {
+  color: var(--t-active-ink);
+  background: var(--t-active-glass);
+  box-shadow: inset 0 1px 0 var(--t-rim-soft);
+}
+
+.xaritaQator {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 9px;
+  border-top: 1px solid var(--t-edge-soft);
+}
+
+.xaritaNuqta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 42px;
+  min-height: 34px;
+  padding: 0 9px;
+  border-radius: 11px;
+  border: 1px solid transparent;
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: transform 120ms ease;
+}
+
+.xaritaNuqta:active {
+  transform: scale(0.95);
+}
+
+.xaritaTogri {
+  border-color: rgba(52, 211, 153, 0.4);
+  background: rgba(16, 185, 129, 0.16);
+  color: #86efac;
+}
+
+.xaritaXato {
+  border-color: rgba(251, 113, 133, 0.48);
+  background: rgba(244, 63, 94, 0.2);
+  color: #fda4af;
+}
+
+:global([data-tema="light"]) .xaritaTogri {
+  background: rgba(5, 150, 105, 0.13);
+  color: #047857;
+}
+:global([data-tema="light"]) .xaritaXato {
+  background: rgba(225, 29, 72, 0.12);
+  color: #be123c;
+}
+
+.tahlilVariantXira {
+  opacity: 0.66;
+}
+
+/* Tahlil kartasi — chap yorqin chiziq bilan */
+.tahlilKarta {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 15px 15px 15px 18px;
+  border-radius: 22px;
+  border: 1px solid var(--t-edge);
+  background: var(--t-card);
+  box-shadow: inset 0 1px 0 var(--t-rim-soft), 0 12px 24px -16px var(--t-shadow);
+  scroll-margin-top: 16px;
+}
+
+.tahlilKarta::after {
+  content: "";
+  position: absolute;
+  inset: 14px auto 14px 0;
+  width: 4px;
+  border-radius: 0 4px 4px 0;
+  background: var(--t-accent);
+}
+
+.tahlilKartaTogri {
+  border-color: rgba(52, 211, 153, 0.36);
+}
+.tahlilKartaTogri::after {
+  background: linear-gradient(180deg, #34f0c0, #10b981);
+}
+
+.tahlilKartaXato {
+  border-color: rgba(244, 63, 94, 0.42);
+}
+.tahlilKartaXato::after {
+  background: linear-gradient(180deg, #fb7185, #e11d48);
+}
+
+.tahlilKartaBosh {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.savolRaqam {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--t-muted);
+}
+
+.holatBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 800;
+}
+
+.badgeTogri {
+  background: rgba(16, 185, 129, 0.18);
+  color: var(--t-accent);
+}
+
+.badgeXato {
+  background: rgba(244, 63, 94, 0.22);
+  color: #fda4af;
+}
+
+:global([data-tema="light"]) .badgeXato {
+  background: rgba(225, 29, 72, 0.12);
+  color: #be123c;
+}
+
+.saqlaIkonBtn {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  border: 1px solid var(--t-edge-soft);
+  background: var(--t-track);
+  color: var(--t-muted);
+  cursor: pointer;
+}
+
+.saqlaIkonFaol {
+  border-color: rgba(251, 191, 36, 0.48);
+  background: rgba(245, 158, 11, 0.16);
+  color: #fbbf24;
+}
+
+.tahlilSavolMatn {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.48;
+  color: var(--t-ink);
+  overflow-wrap: anywhere;
+}
+
+.tahlilVariant {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 15px;
+  border: 1px solid var(--t-edge-soft);
+  background: var(--t-track);
+  font-size: 13.5px;
+  line-height: 1.44;
+  color: var(--t-ink);
+}
+
+.tahlilVariantTogri {
+  border-color: rgba(52, 211, 153, 0.52);
+  background: rgba(16, 185, 129, 0.16);
+}
+
+.tahlilVariantXato {
+  border-color: rgba(251, 113, 133, 0.52);
+  background: rgba(244, 63, 94, 0.16);
+}
+
+.variantHarf {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  border: 1px solid var(--t-edge-soft);
+  background: var(--t-surface);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.tahlilVariantTogri .variantHarf {
+  border-color: transparent;
+  background: #10b981;
+  color: #022620;
+}
+
+:global([data-tema="light"]) .tahlilVariantTogri .variantHarf {
+  background: #059669;
+  color: #ffffff;
+}
+
+.tahlilVariantXato .variantHarf {
+  border-color: transparent;
+  background: #f43f5e;
+  color: #ffffff;
+}
+
+.variantTag {
+  margin-left: auto;
+  flex-shrink: 0;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.izohQuti {
+  display: flex;
+  gap: 9px;
+  padding: 11px 13px;
+  border-radius: 15px;
+  border: 1px solid rgba(56, 226, 216, 0.28);
+  border-left: 3px solid var(--t-accent);
+  background: rgba(16, 185, 129, 0.1);
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--t-ink);
+}
+
+.izohQuti strong {
+  color: var(--t-accent);
+}
+
+.kalitYopiqKarta {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 22px 18px;
+  border-radius: 24px;
+  border: 1px solid rgba(251, 191, 36, 0.36);
+  background:
+    radial-gradient(ellipse 65% 50% at 50% 0%, rgba(251, 191, 36, 0.16), transparent 65%),
+    var(--t-card);
+  text-align: center;
+}
+
+.qadamNuqtalar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.qadamNuqta {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(251, 191, 36, 0.45);
+  background: transparent;
+}
+
+.qadamNuqtaFaol {
+  background: #fbbf24;
+  border-color: #fde68a;
+  box-shadow: 0 0 10px rgba(251, 191, 36, 0.55);
+}
+
+@media (max-width: 359px) {
+  .sinfBtn { font-size: 11px; }
+  .kartaUst { padding: 13px 13px 10px; }
+  .kartaAmalSatr { padding: 9px 12px 11px; }
+  .boshlashGem, .ikkinchiGem, .qizilGem, .oltinGem { padding: 0 12px; font-size: 12px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hubTezkor, .hubFlagship, .sinfKarta, .hubOrqagaBtn, .turBtn, .sinfBtn, .filtrTab, .testKarta, .boshlashGem, .ikkinchiGem, .qizilGem, .oltinGem, .boshChiziq i, .natijaChiziq i {
+    transition: none;
+  }
+}

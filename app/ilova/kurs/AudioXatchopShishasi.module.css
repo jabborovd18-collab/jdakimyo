@@ -1,0 +1,503 @@
+/* AudioXatchopShishasi.module.css — Belgilangan nuqtalar (Bookmarks) uchun 3D Emerald Liquid Glass dizayni */
+
+.qobiq {
+  --x-card:
+    radial-gradient(ellipse 85% 65% at 50% -14%, rgba(52, 240, 192, 0.18), transparent 64%),
+    radial-gradient(ellipse 60% 45% at 88% 105%, rgba(16, 185, 129, 0.13), transparent 62%),
+    linear-gradient(126deg, rgba(255, 255, 255, 0.08) 4%, transparent 28% 72%, rgba(255, 255, 255, 0.04) 90%, transparent),
+    linear-gradient(178deg, rgba(16, 62, 66, 0.62), rgba(5, 24, 30, 0.84));
+  --x-surface: linear-gradient(180deg, rgba(214, 255, 248, 0.08), rgba(6, 30, 36, 0.56));
+  --x-edge: rgba(190, 255, 244, 0.24);
+  --x-edge-soft: rgba(190, 255, 244, 0.13);
+  --x-rim: rgba(240, 255, 252, 0.68);
+  --x-shadow: rgba(0, 14, 18, 0.66);
+  --x-pill: rgba(208, 255, 248, 0.09);
+  --x-divider: rgba(190, 255, 244, 0.1);
+  --x-accent: #52f7c8;
+  --x-input-bg: rgba(3, 20, 25, 0.55);
+
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 780px;
+  margin: 0 auto;
+}
+
+:global([data-tema="light"]) .qobiq {
+  --x-card:
+    radial-gradient(ellipse 85% 65% at 50% -14%, rgba(16, 185, 129, 0.15), transparent 62%),
+    radial-gradient(ellipse 60% 45% at 88% 105%, rgba(20, 184, 166, 0.11), transparent 62%),
+    linear-gradient(135deg, rgba(255, 255, 255, 0.92), rgba(235, 252, 248, 0.78));
+  --x-surface: linear-gradient(180deg, rgba(255, 255, 255, 0.84), rgba(235, 250, 247, 0.64));
+  --x-edge: rgba(15, 118, 110, 0.2);
+  --x-edge-soft: rgba(15, 118, 110, 0.12);
+  --x-rim: rgba(255, 255, 255, 0.96);
+  --x-shadow: rgba(8, 56, 58, 0.14);
+  --x-pill: rgba(15, 118, 110, 0.08);
+  --x-divider: rgba(15, 118, 110, 0.11);
+  --x-accent: #059669;
+  --x-input-bg: rgba(255, 255, 255, 0.82);
+}
+
+.ixchamQobiq {
+  max-width: none;
+  margin: 0;
+  gap: 8px;
+}
+
+/* ═══ Bo‘sh holat: 3D Liquid Glass Sahna ═══ */
+.boshSahna {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: 30px;
+  border: 1px solid var(--x-edge);
+  background: var(--x-card);
+  padding: 36px 22px 30px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  box-shadow:
+    inset 0 1.5px 1px var(--x-rim),
+    inset 0 -5px 14px rgba(0, 22, 28, 0.22),
+    0 24px 48px -16px var(--x-shadow);
+  backdrop-filter: blur(24px) saturate(170%);
+  -webkit-backdrop-filter: blur(24px) saturate(170%);
+}
+
+.boshSahna::before {
+  content: "";
+  position: absolute;
+  inset: 1px 12% auto;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.86) 32%,
+    rgba(167, 255, 235, 0.96) 50%,
+    rgba(255, 255, 255, 0.86) 68%,
+    transparent
+  );
+  pointer-events: none;
+}
+
+.boshNishon {
+  width: 78px;
+  height: 78px;
+  border-radius: 26px;
+  display: grid;
+  place-items: center;
+  margin-bottom: 18px;
+  border: 1px solid var(--x-edge);
+  background:
+    radial-gradient(ellipse 85% 65% at 50% 0%, rgba(56, 244, 194, 0.26), transparent 68%),
+    linear-gradient(165deg, rgba(214, 255, 248, 0.14), rgba(6, 36, 40, 0.56));
+  box-shadow:
+    inset 0 1.5px 1px var(--x-rim),
+    inset 0 -3px 8px rgba(0, 24, 30, 0.3),
+    0 16px 32px -10px rgba(16, 224, 168, 0.34);
+}
+
+:global([data-tema="light"]) .boshNishon {
+  background:
+    radial-gradient(ellipse 85% 65% at 50% 0%, rgba(52, 232, 181, 0.24), transparent 68%),
+    linear-gradient(165deg, rgba(255, 255, 255, 0.95), rgba(220, 250, 242, 0.78));
+}
+
+.boshSahna h3 {
+  font-size: 1.15rem;
+  font-weight: 850;
+  letter-spacing: -0.025em;
+  color: var(--ilova-text);
+}
+
+.boshSahna p {
+  margin-top: 7px;
+  max-width: 31ch;
+  font-size: 0.86rem;
+  line-height: 1.5;
+  color: var(--ilova-muted);
+}
+
+.boshTugma {
+  margin-top: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 0 22px;
+  border-radius: 999px;
+  border: 1px solid #d4fff5;
+  color: #022a22;
+  font-size: 0.88rem;
+  font-weight: 800;
+  cursor: pointer;
+  background:
+    radial-gradient(ellipse 88% 55% at 32% 16%, rgba(255, 255, 255, 0.78), transparent 55%),
+    linear-gradient(156deg, #b8fff1, #34e8b5 52%, #0eb58a);
+  box-shadow:
+    inset 0 1.5px 2px rgba(255, 255, 255, 0.92),
+    inset 0 -3px 6px rgba(0, 96, 74, 0.42),
+    0 12px 26px -8px rgba(16, 224, 168, 0.5);
+  transition: transform 140ms ease, filter 150ms ease;
+}
+
+.boshTugma:hover {
+  filter: brightness(1.04);
+  transform: translateY(-1px);
+}
+
+.boshTugma:active {
+  transform: scale(0.96);
+}
+
+/* ═══ Bob bo‘yicha guruhlangan 3D Shisha Karta ═══ */
+.guruhKarta {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: 26px;
+  border: 1px solid var(--x-edge);
+  background: var(--x-card);
+  box-shadow:
+    inset 0 1.5px 1px var(--x-rim),
+    inset 0 -4px 10px rgba(0, 22, 28, 0.2),
+    0 18px 36px -14px var(--x-shadow);
+  backdrop-filter: blur(22px) saturate(165%);
+  -webkit-backdrop-filter: blur(22px) saturate(165%);
+}
+
+.guruhKarta::before {
+  content: "";
+  position: absolute;
+  inset: 1px 12% auto;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.78) 35%,
+    rgba(167, 255, 235, 0.9) 50%,
+    rgba(255, 255, 255, 0.78) 65%,
+    transparent
+  );
+  pointer-events: none;
+}
+
+.guruhBoshi {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px 12px;
+  border-bottom: 1px solid var(--x-divider);
+}
+
+.guruhMuqova {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  overflow: hidden;
+  flex: none;
+  border: 1px solid var(--x-edge);
+  background: linear-gradient(148deg, #2d8a70, #052a2b);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.55),
+    0 8px 16px -6px rgba(0, 18, 22, 0.55);
+}
+
+.guruhMuqova img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.guruhSarlavha {
+  min-width: 0;
+  flex: 1;
+}
+
+.guruhSarlavha h3 {
+  font-size: 0.92rem;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  color: var(--ilova-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.guruhSarlavha span {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--ilova-muted);
+}
+
+/* ═══ Har bir belgilangan nuqta qatori ═══ */
+.royxat {
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ixchamRoyxat {
+  padding: 0;
+  gap: 8px;
+}
+
+.qator {
+  position: relative;
+  border-radius: 18px;
+  padding: 10px 10px;
+  transition: background 150ms ease;
+}
+
+.qator:hover {
+  background: var(--x-pill);
+}
+
+.qator + .qator::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 14px;
+  right: 14px;
+  height: 1px;
+  background: var(--x-divider);
+}
+
+.ixchamQator {
+  border: 1px solid var(--x-edge-soft);
+  background: var(--x-surface);
+  box-shadow: inset 0 1px 1px var(--x-rim);
+  padding: 10px 12px;
+}
+
+.ixchamQator + .ixchamQator::before {
+  display: none;
+}
+
+.qatorIch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.otishBtn {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* 3D Zumrad Shisha Vaqt Tugmasi */
+.vaqtPill {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(130, 255, 224, 0.42);
+  color: #8dfff0;
+  font-size: 0.8rem;
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+  background:
+    radial-gradient(ellipse 88% 58% at 30% 15%, rgba(255, 255, 255, 0.24), transparent 58%),
+    linear-gradient(155deg, rgba(36, 214, 168, 0.28), rgba(8, 74, 66, 0.56));
+  box-shadow:
+    inset 0 1px 1px rgba(235, 255, 252, 0.62),
+    0 6px 14px -6px rgba(0, 20, 24, 0.55);
+  transition: transform 130ms ease, filter 140ms ease;
+}
+
+:global([data-tema="light"]) .vaqtPill {
+  border-color: rgba(16, 185, 129, 0.36);
+  color: #047857;
+  background:
+    radial-gradient(ellipse 88% 58% at 30% 15%, rgba(255, 255, 255, 0.85), transparent 58%),
+    linear-gradient(155deg, rgba(209, 250, 229, 0.92), rgba(167, 243, 208, 0.65));
+}
+
+.otishBtn:hover .vaqtPill {
+  filter: brightness(1.08);
+  transform: translateY(-0.5px);
+}
+
+.otishBtn:active .vaqtPill {
+  transform: scale(0.95);
+}
+
+.matnBlok {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.eslatma {
+  font-size: 0.88rem;
+  font-weight: 680;
+  line-height: 1.35;
+  color: var(--ilova-text);
+  word-break: break-word;
+}
+
+.eslatmaBosh {
+  color: var(--ilova-muted);
+  font-weight: 600;
+}
+
+/* Nuqtaning bob ichidagi joylashuv chizig‘i */
+.nuqtaYol {
+  position: relative;
+  height: 3px;
+  width: min(100%, 150px);
+  border-radius: 99px;
+  background: var(--x-divider);
+}
+
+.nuqtaYol i {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, rgba(16, 185, 129, 0.35), var(--x-accent));
+}
+
+.nuqtaYol b {
+  position: absolute;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: #a7ffeb;
+  box-shadow: 0 0 8px rgba(72, 255, 208, 0.9);
+}
+
+:global([data-tema="light"]) .nuqtaYol b {
+  background: #059669;
+  box-shadow: 0 0 6px rgba(5, 150, 105, 0.55);
+}
+
+/* Ghost shisha harakat tugmalari */
+.amallar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+
+.ikonBtn {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--ilova-muted);
+  cursor: pointer;
+  transition: background 140ms ease, color 140ms ease, transform 120ms ease;
+}
+
+.ikonBtn:hover {
+  background: var(--x-pill);
+  color: var(--ilova-text);
+}
+
+.ikonBtn:active {
+  transform: scale(0.92);
+}
+
+.ikonOchir:hover {
+  color: #fb7185;
+  background: rgba(244, 63, 94, 0.14);
+}
+
+/* Tahrirlash 3D shisha qatori */
+.tahrirSatr {
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tahrirInput {
+  flex: 1;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 14px;
+  border: 1px solid var(--x-edge);
+  background: var(--x-input-bg);
+  color: var(--ilova-text);
+  font-size: 0.84rem;
+  box-shadow: inset 0 1px 2px rgba(0, 16, 20, 0.28);
+  outline: none;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.tahrirInput::placeholder {
+  color: var(--ilova-muted);
+}
+
+.tahrirInput:focus {
+  border-color: var(--x-accent);
+  box-shadow: 0 0 0 2px rgba(52, 240, 192, 0.18);
+}
+
+.saqlaBtn {
+  flex: none;
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 14px;
+  border: 1px solid #d4fff5;
+  color: #022a22;
+  font-size: 0.8rem;
+  font-weight: 800;
+  cursor: pointer;
+  background:
+    radial-gradient(ellipse 88% 55% at 32% 16%, rgba(255, 255, 255, 0.72), transparent 55%),
+    linear-gradient(156deg, #b8fff1, #34e8b5 52%, #0eb58a);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.9),
+    0 6px 14px -6px rgba(16, 224, 168, 0.5);
+  transition: transform 120ms ease;
+}
+
+.saqlaBtn:active {
+  transform: scale(0.95);
+}
+
+.saqlaBtn:disabled {
+  opacity: 0.55;
+}
+
+/* Yuklanish skeleti */
+@keyframes shimmer {
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 0.85; }
+}
+
+.skelet {
+  height: 112px;
+  border-radius: 26px;
+  border: 1px solid var(--x-edge-soft);
+  background: var(--x-surface);
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skelet {
+    animation: none;
+  }
+}

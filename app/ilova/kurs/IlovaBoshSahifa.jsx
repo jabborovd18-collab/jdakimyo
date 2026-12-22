@@ -1,5 +1,8 @@
 'use client'
 
+import { ArenaKarta } from './IlovaArena'
+import Image from 'next/image'
+import oyna from './IlovaBepul.module.css'
 import uslub from './IlovaBoshSahifa.module.css'
 import Ikon from '@/components/Ikon'
 import KimyoIkon from '@/components/ilova/KimyoIkonlar'
@@ -8,6 +11,8 @@ import IlovaKursDaraxtBolimi from './IlovaKursDaraxtBolimi'
 import { davomiylikFormat } from './useIlovaKursHolat'
 
 export default function IlovaBoshSahifa({
+  onYangila,
+  sinxron,
   holat,
   tema = 'dark',
   maqsadKurs = 'kimyo-0-dan',
@@ -24,11 +29,26 @@ export default function IlovaBoshSahifa({
   onTolovOch,
   onQollanmaOch,
   onTestOch,
+  faolAudioId = null,
+  onAudioDavom,
   onMasalaOch,
-  onHolatYangilandi,
   onIchkiBolimOzgardi,
   registerBackInterceptor,
 }) {
+  if (!holat.obunaliRuxsat && !faolKursId) {
+    return (
+      <BepulMarkaz
+        holat={holat}
+        tanla={onTabTanla}
+        och={setFaolKursId}
+        testOch={onTestOch}
+        faolAudioId={faolAudioId}
+        audioDavom={onAudioDavom}
+        onYangila={onYangila}
+        sinxron={sinxron}
+      />
+    )
+  }
   const qizilSoni = holat.kursProfilStat?.qizilTestlarSoni || 0
   const qaytaSoni = holat.kursProfilStat?.qaytaYechishSoni || 0
   const pushMumkin =
@@ -48,11 +68,8 @@ export default function IlovaBoshSahifa({
   const kimyo0 = (holat.kursDaraxti || []).find((k) => k.slug === 'kimyo-0-dan') || (holat.kursDaraxti || [])[0]
   const organika = (holat.kursDaraxti || []).find((k) => k.slug === 'organik-kimyo-0-dan')
   const maqsadTugun = maqsadKurs === 'organik-kimyo-0-dan' && organika ? organika : kimyo0
-  const birinchiChorak = kimyo0?.bolalar?.find((k) => k.slug === 'kimyo-0-dan-1-chorak')
   const testMaqsad = maqsadKurs === 'testlar'
-  const sinov = !testMaqsad && maqsadTugun === kimyo0 && birinchiChorak && holat.sinovHuquqi
-  const taklif = sinov?.mumkin || sinov?.sabab === 'tg_ulanmagan'
-  let holatYorliq = taklif ? 'BEPUL SINOV' : 'TANLANGAN YO‘NALISH'
+  let holatYorliq = 'TANLANGAN YO‘NALISH'
   let heroSarlavha = testMaqsad ? 'Test va Duel' : maqsadTugun?.nomi || 'Kurslar'
   let heroIzoh = testMaqsad ? 'Mavzuni tanlang va bilimingizni sinang.' : 'Chorakni tanlang va darslar bilan tanishing.'
   let ctaMatn = testMaqsad ? 'Testlarga o‘tish' : 'Kursni ko‘rish'
@@ -60,11 +77,6 @@ export default function IlovaBoshSahifa({
     if (testMaqsad) return onTabTanla('testlar')
     if (maqsadTugun?.bolalar?.length) setFaolKursId(maqsadTugun.id)
     else document.getElementById('jda-kurs-bolimi')?.scrollIntoView()
-  }
-  if (taklif) {
-    heroIzoh = `1-chorakning dastlabki ${sinov.sinovDarsSoni} ta darsini ${sinov.sinovKun} kun bepul sinab ko‘ring.`
-    ctaMatn = 'Sinov shartlarini ko‘rish'
-    ctaBosish = () => onTolovOch?.(birinchiChorak)
   }
   let videoProgressFoiz = null
 
@@ -181,8 +193,8 @@ export default function IlovaBoshSahifa({
 
   return (
     <div className={ichkiKursOchiq ? undefined : uslub.sahifa}>
-      {!ichkiKursOchiq && (
-        <div className={uslub.markaz}>
+      {holat.obunaliRuxsat && !ichkiKursOchiq && (
+        <div data-jda-markaz="" className={uslub.markaz}>
           <div className={uslub.salom}>
             <div>
               <p>Xush kelibsiz,</p>
@@ -190,7 +202,7 @@ export default function IlovaBoshSahifa({
             </div>
             <div className={uslub.daraja}>
               <Atom3D olcham={28} />
-              <span>{holat.user?.level || 1}-daraja<small>{holat.user?.totalPoints || 0} XP</small></span>
+              <span>{holat.user?.daraja || 1}-daraja<small>{holat.user?.totalPoints || 0} XP</small></span>
             </div>
           </div>
           <section className={uslub.panel} aria-labelledby="jda-bosh-dars">
@@ -200,7 +212,7 @@ export default function IlovaBoshSahifa({
                 <h2 id="jda-bosh-dars">{heroSarlavha}</h2>
                 <p className={uslub.izoh}>{heroIzoh}</p>
               </div>
-              <img src="/ilova/kurs/rasmlar/hero-kolba.png" alt="" width="230" height="344" className={uslub.kolba} />
+              <img src="/ilova/kurs/rasmlar/hero-kolba.webp" alt="" width="230" height="344" className={uslub.kolba} />
             </div>
             <div className={uslub.amallar}>
               <button type="button" onClick={ctaBosish} className={uslub.boshlash}>
@@ -217,6 +229,7 @@ export default function IlovaBoshSahifa({
               <div><span style={{ width: `${videoProgressFoiz ?? asosiyFoiz}%` }} /></div>
             </div>}
           </section>
+          <ArenaKarta och={onTabTanla} />
           <div className={uslub.tezkor}>
             {tezkorAmallar.map((t) => (
               <button type="button" key={t.id} onClick={t.bosish}>
@@ -269,22 +282,166 @@ export default function IlovaBoshSahifa({
           tema={tema}
           darsZanjirlari={holat.darsZanjirlari || {}}
           qollanmalar={holat.qollanmalar || []}
-          audiolar={holat.audiolar || []}
           testlar={holat.testlar || []}
           masalaToplamlar={holat.masalaToplamlar || []}
-          sinovHuquqi={holat.sinovHuquqi || null}
+          sinovHuquqi={null}
           onTolovOch={onTolovOch}
           onVideoOch={onVideoOch}
           onQollanmaOch={onQollanmaOch}
           onTestOch={onTestOch}
           onMasalaOch={onMasalaOch}
-          onHolatYangilandi={onHolatYangilandi}
           onIchkiBolimOzgardi={onIchkiBolimOzgardi}
           registerBackInterceptor={registerBackInterceptor}
         />
       </div>
 
-      {!ichkiKursOchiq && raqobatBloki}
+      {holat.obunaliRuxsat && !ichkiKursOchiq && raqobatBloki}
+    </div>
+  )
+}
+
+function BepulMarkaz({ holat, tanla, och, testOch, faolAudioId, audioDavom, onYangila, sinxron }) {
+  const daraxt = holat.kursDaraxti || []
+  const audio = daraxt.find(k => k.turkumTuri === 'audio')
+  const kurslar = daraxt.filter(k => k.turkumTuri === 'nazariy' && k.bolalar?.length)
+  const boblar = (holat.audiolar || []).filter(a => a.kursId === audio?.id && a.qulflangan === false)
+  const oxirgiAudio = boblar.reduce((eng, a) => {
+    if (faolAudioId && a.id === faolAudioId) return eng
+    const t = a.tinglash
+    if (!t || t.tinglandi || !(Number(t.oxirgiSoniya) >= 5)) return eng
+    const vaqt = t.oxirgiTinglanganAt ? new Date(t.oxirgiTinglanganAt).getTime() : 1
+    if (!eng || vaqt > eng.vaqt) return { audio: a, vaqt }
+    return eng
+  }, null)?.audio || null
+  const guruhlar = ['sinf', 'abituriyent'].map(tur => {
+    const testlar = (holat.testlar || []).filter(t => t.testTuri === tur)
+    return { tur, jami: testlar.length, son: testlar.filter(t => t.birinchiUrinish).length }
+  })
+  const davom = holat.testlar?.find(t =>
+    ['sinf', 'abituriyent'].includes(t.testTuri) && t.jarayondaUrinish &&
+    t.haqiqiyHolat?.ochiq && !t.darsQulflangan && !t.videoQulflangan && !t.pdfQulflangan
+  )
+  const audioOchiq = audio && (audio.ochiq || boblar.length > 0)
+  const mavjud = guruhlar.filter(g => g.jami > 0)
+  const testBor = mavjud.length > 0
+  function bolim(id) {
+    och(id)
+    window.scrollTo({ top: 0, behavior: 'instant' })
+  }
+
+  return (
+    <div data-jda-markaz="" className={oyna.markaz}>
+      <section className={oyna.sinov + ' jda-oq-qolsin'}>
+        <div className={oyna.sahna} aria-hidden="true">
+          <Image unoptimized src="/ilova/kurs/rasmlar/molekula-emerald.webp" width={160} height={150} alt="" />
+          <Image unoptimized src="/ilova/kurs/rasmlar/hero-kolba.webp" width={172} height={257} alt="" />
+        </div>
+        <div className={oyna.matn}>
+          <span className={oyna.yorliq}><Atom3D olcham={20} /> {davom ? 'Tugallanmagan test' : testBor ? 'Bepul testlar' : 'JDA Kimyo'}</span>
+          <h1>{davom ? davom.nomi : testBor ? <>Bilimingizni<br />sinang</> : audioOchiq ? 'Tinglab o‘rganing' : 'Xush kelibsiz!'}</h1>
+          {davom ? <>
+            <button className={oyna.asosiy} onClick={() => testOch(davom.id)}>Davom ettirish <Ikon nom="play" olcham={17} /></button>
+            <button onClick={() => tanla('testlar', davom.testTuri)}>Barcha testlar <Ikon nom="ong" olcham={17} /></button>
+          </> : testBor ? mavjud.map(({tur}, i) => (
+            <button key={tur} className={i === 0 ? oyna.asosiy : undefined} onClick={() => tanla('testlar', tur)}>
+              {tur === 'sinf' ? 'Sinf testlari' : 'Abituriyent testlari'} <Ikon nom="ong" olcham={17} />
+            </button>
+          )) : audioOchiq ? (
+            <>
+              <p className={oyna.izoh}>Audio darsliklarni tinglang</p>
+              <button className={oyna.asosiy} onClick={() => tanla('audio')}>Audiokitoblar <Ikon nom="ong" olcham={17} /></button>
+            </>
+          ) : <>
+            <p className={oyna.izoh} role="status">{sinxron === 'xato' ? 'Ro‘yxatni olish uchun internetni tekshiring.' : sinxron === 'kutish' ? 'Bo‘limlar yuklanmoqda…' : 'Yangi testlar va audioboblar shu yerda paydo bo‘ladi.'}</p>
+            <button className={oyna.asosiy} disabled={sinxron === 'kutish'} onClick={onYangila}>Yangilash <Ikon nom="ong" olcham={17} /></button>
+          </>}
+        </div>
+      </section>
+      <div className={oyna.juft}>
+        <button className={oyna.duel} disabled={!testBor} onClick={() => tanla('duel')}>
+          <span className={oyna.rasm} aria-hidden="true"><DuelQilich3D olcham={56} /></span>
+          <strong>Duel {testBor && <Ikon nom="ong" olcham={16} />}</strong>
+          <small>{testBor ? 'Do‘st bilan bellashing' : 'Ochiq test yo‘q'}</small>
+        </button>
+        {!testBor && audioOchiq ? (
+          <button className={oyna.audio} disabled>
+            <span className={oyna.rasm} aria-hidden="true"><Atom3D olcham={48} /></span>
+            <strong>Testlar</strong>
+            <small>Hali e’lon qilinmagan</small>
+          </button>
+        ) : <button className={oyna.audio} disabled={!audioOchiq} onClick={() => tanla('audio')}>
+          <span className={oyna.rasm} aria-hidden="true">
+            <span className={oyna.tolqin}>{[9,20,12,28,15,35,19,8,20,10,18,32,14,24,12,30,18,10].map((h,i) => <i key={i} style={{height:h}} />)}</span>
+            <KimyoIkon nom="audio" olcham={46} />
+          </span>
+          <strong>Audiokitoblar {audioOchiq && <Ikon nom="ong" olcham={16} />}</strong>
+          <small>{audioOchiq ? 'Kimyo audio darsliklari' : 'Tez kunda'}</small>
+        </button>}
+      </div>
+      {oxirgiAudio && (
+        <button
+          type="button"
+          onClick={() => (audioDavom ? audioDavom(oxirgiAudio.id) : tanla('audio'))}
+          className={oyna.audioDavom}
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <span className={oyna.audioDavomGem} aria-hidden="true">
+              <Ikon nom="play" olcham={16} />
+            </span>
+            <div className="min-w-0">
+              <div className="text-[15px] font-extrabold tracking-tight text-[var(--ilova-text)] truncate">
+                {oxirgiAudio.nomi}
+              </div>
+              <div className="text-xs text-[var(--ilova-muted)] mt-0.5 tabular-nums">
+                Davom etish{oxirgiAudio.tinglash?.foiz >= 3 ? ` · ${oxirgiAudio.tinglash.foiz}%` : ''}
+              </div>
+            </div>
+          </div>
+          <Ikon nom="ong" olcham={17} />
+          {oxirgiAudio.tinglash?.foiz >= 3 && (
+            <span className={oyna.audioDavomChiziq} aria-hidden="true">
+              <i style={{ width: `${Math.min(100, oxirgiAudio.tinglash.foiz)}%` }} />
+            </span>
+          )}
+        </button>
+      )}
+      <ArenaKarta och={tanla} />
+      {!kurslar.length && guruhlar.some(g => g.jami > 0) && <section className={oyna.kurs}>
+        <header><h2>Mening natijalarim</h2><span>{holat.user?.totalPoints || 0} XP</span></header>
+        <p className="my-3 text-xs text-[var(--ilova-muted)]">Yechilgan testlar</p>
+        {guruhlar.filter(g => g.jami > 0).map(({tur, jami, son}) => (
+          <button key={tur} onClick={() => tanla('testlar', tur)}>
+            {tur === 'sinf' ? <Atom3D olcham={40} /> : <Kristall3D olcham={40} />}
+            <span><strong>{tur === 'sinf' ? 'Sinf' : 'Abituriyent'}</strong>
+              <small>{jami ? son + ' / ' + jami + ' ta test' : 'Hali test qo‘shilmagan'}</small>
+            </span>
+            {jami > 0 && <progress aria-label={tur} value={son} max={jami} className={oyna.foiz} />}
+            <Ikon nom="ong" olcham={17} />
+          </button>
+        ))}
+      </section>}
+      {kurslar.length > 0 && <section className={oyna.kurs}>
+        <header>
+          <h2>Kimyo kurslari</h2>
+          <span>1 chorak <b>50 000 so‘m</b></span>
+        </header>
+        <div className={oyna.tarkib}>
+          <span><KimyoIkon nom="video" olcham={16} /> Video darslar</span>
+          <span><Ikon nom="kitob" olcham={16} /> Qo‘llanmalar</span>
+          <span><KimyoIkon nom="test" olcham={16} /> Testlar</span>
+        </div>
+        {kurslar.map(k => {
+          const videoSoni = k.bolalar.reduce((jami, ch) => jami + (Number(ch.videoSoni) || 0), 0)
+          return (
+          <button key={k.id} onClick={() => bolim(k.id)}>
+            <Image unoptimized src={'/ilova/kurs/rasmlar/' + (k.slug?.includes('organik') ? 'organika-benzol' : 'molekula-emerald') + '.webp'} width={54} height={50} alt="" />
+            <span><strong>{k.nomi}</strong><small>{k.bolalar.length} ta chorak{videoSoni > 0 && ' · ' + videoSoni + ' ta video'}</small></span>
+            {!k.ochiq && !k.bolalar.some(ch => ch.ochiq) && <span aria-label="Qulflangan" role="img"><Ikon nom="qulf" olcham={16} /></span>}
+            <Ikon nom="ong" olcham={17} />
+          </button>
+          )
+        })}
+      </section>}
     </div>
   )
 }

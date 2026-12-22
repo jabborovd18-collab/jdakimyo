@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import { useFon } from '@/components/FonTanlagich'
+import BoyitilganMatn from '@/components/BoyitilganMatn'
 import { sana, sanaVaqt } from '@/lib/sana'
 import { KURS_SAVOL_SONI } from '@/lib/kimyo-kurs-test'
 
@@ -104,9 +105,9 @@ export default function KursTest() {
               {natija.xatolar.length === 0 && <p>Barcha javoblar to‘g‘ri.</p>}
               {natija.xatolar.map(x => (
                 <article key={x.tartib} className="space-y-1 rounded-xl border border-[var(--v3-chiziq)] p-3">
-                  <h4 className="font-semibold">{x.tartib}. {x.savol}</h4>
-                  <p>Sizning javobingiz: {x.tanlangan}</p>
-                  <p>To‘g‘ri javob: <strong>{x.togri}</strong></p>
+                  <h4 className="font-semibold flex gap-1.5"><span>{x.tartib}.</span><BoyitilganMatn matn={x.savol} /></h4>
+                  <div className="flex flex-wrap items-baseline gap-1"><span>Sizning javobingiz:</span><BoyitilganMatn matn={x.tanlangan} /></div>
+                  <div className="flex flex-wrap items-baseline gap-1"><span>To‘g‘ri javob:</span><strong><BoyitilganMatn matn={x.togri} /></strong></div>
                 </article>
               ))}
             </div>
@@ -118,14 +119,19 @@ export default function KursTest() {
               <span className="v3-xira">Belgilangan {javobBerilgan} / {jami}</span>
             </div>
             <progress aria-label="Belgilangan savollar" max={jami} value={javobBerilgan} className="w-full accent-[var(--v3-urgu)]" />
-            <h2 ref={savolSarlavhasi} tabIndex={-1} className="text-xl font-bold focus:outline-none">{savol.matn}</h2>
+            <h2 ref={savolSarlavhasi} tabIndex={-1} className="text-xl font-bold focus:outline-none">
+              <BoyitilganMatn matn={savol.matn} />
+            </h2>
             <fieldset aria-label="Javob variantlari" disabled={band} className="space-y-2">
               {savol.variantlar.map((variant, j) => (
                 <label key={j} className="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border border-[var(--v3-chiziq)] p-3 has-[:checked]:border-[var(--v3-urgu)] has-[:checked]:bg-[var(--v3-yuza-2)]">
                   <input type="radio" name={`savol-${indeks}`} checked={javoblar[indeks] === j}
                     className="h-5 w-5 shrink-0 accent-[var(--v3-urgu)]"
                     onChange={() => setJavoblar(old => old.map((v, k) => k === indeks ? j : v))} />
-                  <span><strong>{'ABCD'[j]}.</strong> {variant}</span>
+                  <span className="flex items-baseline gap-1.5 min-w-0 flex-1">
+                    <strong className="shrink-0">{'ABCD'[j]}.</strong>
+                    <BoyitilganMatn matn={variant} />
+                  </span>
                 </label>
               ))}
             </fieldset>

@@ -55,7 +55,7 @@ export default function robots() {
           '/doska/auth',
           '/doska/skaner',
           // Kurs PWA ilovasi (faqat yopiq foydalanuvchilar uchun)
-          '/ilova/',
+          '/ilova',
         ],
       },
     ],

@@ -261,10 +261,19 @@ export async function POST(request, { params }) {
       throw sorovXatosi(error.message)
     }
 
+    const serverElapsed =
+      Number.isFinite(token.issuedAt) && token.issuedAt > 0
+        ? Math.max(0, Math.floor((Date.now() - token.issuedAt) / 1000))
+        : null
+    if (quiz.timeLimit && quiz.timeLimit > 0 && serverElapsed !== null && serverElapsed > quiz.timeLimit * 60 + 30) {
+      throw sorovXatosi('Quiz uchun ajratilgan vaqt tugagan', 400)
+    }
+
     const timeRaw = Number(body.timeSpent)
-    const timeSpent = Number.isFinite(timeRaw) && timeRaw >= 0
+    const clientTime = Number.isFinite(timeRaw) && timeRaw >= 0
       ? Math.min(Math.floor(timeRaw), 24 * 60 * 60)
       : 0
+    const timeSpent = serverElapsed !== null ? Math.min(serverElapsed, 24 * 60 * 60) : clientTime
 
     let attempt
     let alreadySubmitted = false

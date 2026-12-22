@@ -13,6 +13,7 @@ import { prisma } from '@/lib/prisma'
 import { kodniTekshir, kodYuboroq } from '@/lib/email-tasdiq'
 import { pochtaSozlanganmi } from '@/lib/pochta'
 import { soravchiIp, chekloqniTekshir, urinishniQayd, kutishMatni } from '@/lib/ip-cheklov'
+import { tezlikOshdimiDb } from '@/lib/tezlik-cheklov'
 import { profilLogYoz } from '@/lib/profil-log'
 
 // GET — holat: tasdiqlanganmi, qaysi manzilga yuborilgan
@@ -55,6 +56,16 @@ export async function POST(request) {
     }
     if (session.user.doskaTugaydi) {
       return NextResponse.json({ error: 'Elektron doskada email tasdiqlanmaydi' }, { status: 403 })
+    }
+
+    const ip = soravchiIp(request)
+    const cheklov = await tezlikOshdimiDb(
+      `email-tasdiq-tekshir:${session.user.id}:${ip || 'unknown'}`,
+      [{ soni: 12, oynaMs: 60_000, xabar: "Juda ko'p urinish. Bir daqiqadan keyin qayta urinib ko'ring." }],
+      prisma
+    )
+    if (cheklov) {
+      return NextResponse.json({ error: cheklov }, { status: 429 })
     }
 
     const body = await request.json().catch(() => ({}))
