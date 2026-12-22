@@ -48,6 +48,143 @@ import { tozala as maxfiylikTozala } from '@/lib/maxfiylik'
 
 export const dynamic = 'force-dynamic'
 
+// Production issiq serverless nusxalarida global o'qish-only katalog va sozlama keshi (45-60s).
+// Test muhitida (mock prisma) kesh o'chiriladi, shuning uchun unit testlarga nol ta'sir.
+const SOZLAMA_KESH_MS = 60_000
+const KATALOG_KESH_MS = 45_000
+let _sozlamaKesh = { vaqt: 0, qiymat: null }
+let _katalogKesh = { vaqt: 0, qiymat: null }
+const keshRuxsatmi = () => process.env.NODE_ENV === 'production'
+
+async function sozlamaOl() {
+  if (keshRuxsatmi() && _sozlamaKesh.qiymat !== null && Date.now() - _sozlamaKesh.vaqt < SOZLAMA_KESH_MS) {
+    return _sozlamaKesh.qiymat
+  }
+  const qiymat = await prisma.ilovaSozlama.findUnique({ where: { id: 'asosiy' } })
+  if (keshRuxsatmi()) {
+    _sozlamaKesh = { vaqt: Date.now(), qiymat }
+  }
+  return qiymat
+}
+
+async function bepulKatalogOl() {
+  if (keshRuxsatmi() && _katalogKesh.qiymat && Date.now() - _katalogKesh.vaqt < KATALOG_KESH_MS) {
+    return _katalogKesh.qiymat
+  }
+  const [xomBepulTestlar, xomBepulAudiolar] = await Promise.all([
+    prisma.kursMavzuTest.findMany({
+      where: {
+        holat: 'faol',
+        testTuri: { in: ['sinf', 'abituriyent'] },
+        majburiyVideoId: null,
+      },
+      orderBy: [{ sinf: 'asc' }, { tartib: 'asc' }, { createdAt: 'desc' }],
+      select: {
+        id: true,
+        kursId: true,
+        darsRaqam: true,
+        slug: true,
+        nomi: true,
+        mavzuNomi: true,
+        tavsif: true,
+        testTuri: true,
+        sinf: true,
+        savollarSoni: true,
+        savolBankDanSoni: true,
+        vaqtDaqiqa: true,
+        holat: true,
+        boshlanishVaqti: true,
+        tugashVaqti: true,
+        aralashtir: true,
+        izohKorsat: true,
+        urinishXp: true,
+        tartib: true,
+        majburiyVideoId: true,
+        kurs: { select: { id: true, faol: true, ketmaKet: true, turkumTuri: true } },
+      },
+    }),
+    prisma.kursAudio.findMany({
+      where: { holat: 'faol', bepul: true, kurs: { faol: true } },
+      orderBy: [{ darsRaqam: 'asc' }, { tartib: 'asc' }, { createdAt: 'asc' }],
+      select: {
+        id: true,
+        kursId: true,
+        darsRaqam: true,
+        nomi: true,
+        tavsif: true,
+        muqovaUrl: true,
+        davomiylikSoniya: true,
+        pdfKalit: true,
+        pdfBetlar: true,
+        bepul: true,
+        holat: true,
+        tartib: true,
+        createdAt: true,
+        kurs: { select: { id: true, nomi: true, tartib: true, faol: true } },
+        ovozlar: {
+          orderBy: [{ standart: 'desc' }, { tartib: 'asc' }, { createdAt: 'asc' }],
+          select: {
+            id: true,
+            diktorSlug: true,
+            diktorNomi: true,
+            diktorTavsif: true,
+            davomiylikSoniya: true,
+            standart: true,
+            tartib: true,
+          },
+        },
+      },
+    }),
+  ])
+
+  const ochiqTestlar = bepulTestlarniTartibla(await bepulOchiqTestlarniAjrat(xomBepulTestlar, prisma))
+  const ochiqAudiolar = bepulAudiolarniTartibla(xomBepulAudiolar.filter(bepulAudioRuxsatlimi))
+  const bankliKursIds = [
+    ...new Set(ochiqTestlar.filter((t) => (t.savolBankDanSoni || 0) > 0).map((t) => t.kursId).filter(Boolean)),
+  ]
+
+  let [audioRootNode, bankSanoqlar] = await Promise.all([
+    bepulAudioRootNodeOl(prisma, { ochiq: ochiqAudiolar.length > 0 }),
+    bankliKursIds.length > 0
+      ? (async () => {
+          try {
+            if (typeof prisma.kursSavolBank?.groupBy === 'function') {
+              return await prisma.kursSavolBank.groupBy({
+                by: ['kursId', 'darsRaqam'],
+                where: { kursId: { in: bankliKursIds }, faol: true },
+                _count: { _all: true },
+              })
+            }
+          } catch (err) {
+            if (!String(err?.message || '').includes('aniqlanmagan')) throw err
+          }
+          try {
+            if (typeof prisma.kursSavolBank?.findMany === 'function') {
+              return await prisma.kursSavolBank.findMany({
+                where: { kursId: { in: bankliKursIds }, faol: true },
+                select: { kursId: true, darsRaqam: true },
+              })
+            }
+          } catch (err) {
+            if (!String(err?.message || '').includes('aniqlanmagan')) throw err
+          }
+          return []
+        })()
+      : Promise.resolve([]),
+  ])
+
+  if (!audioRootNode && ochiqAudiolar.length > 0) {
+    await yettiKategoriyaTaminla()
+    audioRootNode = await bepulAudioRootNodeOl(prisma, { ochiq: true })
+  }
+
+  const natija = { ochiqTestlar, ochiqAudiolar, audioRootNode, bankSanoqlar }
+  if (keshRuxsatmi()) {
+    _katalogKesh = { vaqt: Date.now(), qiymat: natija }
+  }
+  return natija
+}
+
 async function arenaProfilniXavfsizOl(userId) {
   try {
     const model = prisma.ilovaArenaProfil
@@ -64,7 +201,7 @@ export async function GET(request) {
   try {
     const [session, sozlamaDb] = await Promise.all([
       ilovaSessiyaOl(request),
-      prisma.ilovaSozlama.findUnique({ where: { id: 'asosiy' } }),
+      sozlamaOl(),
     ])
     const bepulBosqich = ilovaFaqatBepulBosqichmi()
     const tayanchSozlama = sozlamaDb || { id: 'asosiy', ...SUKUT_REKLAMA, tgAloqaUrl: null }
@@ -92,40 +229,56 @@ export async function GET(request) {
       )
     }
 
-    const user = await prisma.user.findUnique({
-      where: { id: userId },
-      select: {
-        id: true,
-        userId: true,
-        username: true,
-        fullName: true,
-        email: true,
-        avatar: true,
-        university: true,
-        bio: true,
-        role: true,
-        isBanned: true,
-        experience: true,
-        totalPoints: true,
-        stars: true,
-        level: true,
-        currentStreak: true,
-        longestStreak: true,
-        lastActive: true,
-        createdAt: true,
-        ilovaSinovBoshlandiAt: true,
-        notificationSettings: true,
-        privacySettings: true,
-        telegramUlanish: { select: { chatId: true, username: true, xabarlar: true } },
-        _count: {
-          select: {
-            certificates: true,
-            achievements: true,
-            ilovaPushObunalar: { where: { faol: true } },
+    // 1-to'lqin (parallel): user + arenaProfil (+ bepul bosqichda global katalog va e'lonlar bitta to'lqinda!)
+    const [user, arenaProfil, bepulElonlar, bepulKatalog] = await Promise.all([
+      prisma.user.findUnique({
+        where: { id: userId },
+        select: {
+          id: true,
+          userId: true,
+          username: true,
+          fullName: true,
+          email: true,
+          avatar: true,
+          university: true,
+          bio: true,
+          role: true,
+          isBanned: true,
+          experience: true,
+          totalPoints: true,
+          stars: true,
+          level: true,
+          currentStreak: true,
+          longestStreak: true,
+          lastActive: true,
+          createdAt: true,
+          ilovaSinovBoshlandiAt: true,
+          notificationSettings: true,
+          privacySettings: true,
+          telegramUlanish: { select: { chatId: true, username: true, xabarlar: true } },
+          _count: {
+            select: {
+              certificates: true,
+              achievements: true,
+              ilovaPushObunalar: { where: { faol: true } },
+            },
           },
         },
-      },
-    })
+      }),
+      arenaProfilniXavfsizOl(userId),
+      bepulBosqich
+        ? prisma.kursElon.findMany({
+            where: { faol: true, kursId: null },
+            orderBy: [{ pin: 'desc' }, { createdAt: 'desc' }],
+            take: 50,
+            include: {
+              tasdiqlar: { where: { userId }, select: { id: true, tanishdiAt: true } },
+              _count: { select: { tasdiqlar: true } },
+            },
+          })
+        : Promise.resolve(null),
+      bepulBosqich ? bepulKatalogOl() : Promise.resolve(null),
+    ])
 
     if (!user || user.isBanned) {
       return NextResponse.json(
@@ -140,97 +293,14 @@ export async function GET(request) {
       currentStreak: effectiveVisitStreak(user),
     }
 
-    const arenaProfil = await arenaProfilniXavfsizOl(user.id)
-
     if (bepulBosqich) {
       const adminmi = isAdminRole(user.role)
-      // Nega avval faqat ochiq katalog va global e'lonlar o'qiladi:
-      // 1000+ foydalanuvchida cold-start payti GET ichida DB yozuvi (yettiKategoriyaTaminla) qilmaslik
-      // va eski pullik urinish/audio/belgi qatorlarini bekorga tortmaslik uchun.
-      const [elonlar, xomBepulTestlar, xomBepulAudiolar] = await Promise.all([
-        prisma.kursElon.findMany({
-          where: { faol: true, kursId: null },
-          orderBy: [{ pin: 'desc' }, { createdAt: 'desc' }],
-          take: 50,
-          include: {
-            tasdiqlar: { where: { userId: user.id }, select: { id: true, tanishdiAt: true } },
-            _count: { select: { tasdiqlar: true } },
-          },
-        }),
-        prisma.kursMavzuTest.findMany({
-          where: {
-            holat: 'faol',
-            testTuri: { in: ['sinf', 'abituriyent'] },
-            majburiyVideoId: null,
-          },
-          orderBy: [{ sinf: 'asc' }, { tartib: 'asc' }, { createdAt: 'desc' }],
-          select: {
-            id: true,
-            kursId: true,
-            darsRaqam: true,
-            slug: true,
-            nomi: true,
-            mavzuNomi: true,
-            tavsif: true,
-            testTuri: true,
-            sinf: true,
-            savollarSoni: true,
-            savolBankDanSoni: true,
-            vaqtDaqiqa: true,
-            holat: true,
-            boshlanishVaqti: true,
-            tugashVaqti: true,
-            aralashtir: true,
-            izohKorsat: true,
-            urinishXp: true,
-            tartib: true,
-            majburiyVideoId: true,
-            kurs: { select: { id: true, faol: true, ketmaKet: true, turkumTuri: true } },
-          },
-        }),
-        prisma.kursAudio.findMany({
-          where: { holat: 'faol', bepul: true, kurs: { faol: true } },
-          orderBy: [{ darsRaqam: 'asc' }, { tartib: 'asc' }, { createdAt: 'asc' }],
-          select: {
-            id: true,
-            kursId: true,
-            darsRaqam: true,
-            nomi: true,
-            tavsif: true,
-            muqovaUrl: true,
-            davomiylikSoniya: true,
-            pdfKalit: true,
-            pdfBetlar: true,
-            bepul: true,
-            holat: true,
-            tartib: true,
-            createdAt: true,
-            kurs: { select: { id: true, nomi: true, tartib: true, faol: true } },
-            ovozlar: {
-              orderBy: [{ standart: 'desc' }, { tartib: 'asc' }, { createdAt: 'asc' }],
-              select: {
-                id: true,
-                diktorSlug: true,
-                diktorNomi: true,
-                diktorTavsif: true,
-                davomiylikSoniya: true,
-                standart: true,
-                tartib: true,
-              },
-            },
-          },
-        }),
-      ])
-
-      const ochiqTestlar = bepulTestlarniTartibla(await bepulOchiqTestlarniAjrat(xomBepulTestlar, prisma))
-      const ochiqAudiolar = bepulAudiolarniTartibla(xomBepulAudiolar.filter(bepulAudioRuxsatlimi))
+      const elonlar = bepulElonlar || []
+      const { ochiqTestlar, ochiqAudiolar, audioRootNode, bankSanoqlar } = bepulKatalog
       const ochiqTestIds = ochiqTestlar.map((t) => t.id)
       const ochiqAudioIds = ochiqAudiolar.map((a) => a.id)
-      const bankliKursIds = [
-        ...new Set(ochiqTestlar.filter((t) => (t.savolBankDanSoni || 0) > 0).map((t) => t.kursId).filter(Boolean)),
-      ]
 
-      let [foydalanuvchiUrinishlari, savolBelgilar, audioTinglashlar, audioRootNode, bankSanoqlar, audioXatchopGuruhlar] = await Promise.all([
+      const [foydalanuvchiUrinishlari, savolBelgilar, audioTinglashlar, audioXatchopGuruhlar] = await Promise.all([
         ochiqTestIds.length > 0
           ? prisma.kursMavzuUrinish.findMany({
               where: { userId: user.id, testId: { in: ochiqTestIds } },
@@ -265,33 +335,6 @@ export async function GET(request) {
               where: { userId: user.id, audioId: { in: ochiqAudioIds } },
             })
           : Promise.resolve([]),
-        bepulAudioRootNodeOl(prisma, { ochiq: ochiqAudiolar.length > 0 }),
-        bankliKursIds.length > 0
-          ? (async () => {
-              try {
-                if (typeof prisma.kursSavolBank?.groupBy === 'function') {
-                  return await prisma.kursSavolBank.groupBy({
-                    by: ['kursId', 'darsRaqam'],
-                    where: { kursId: { in: bankliKursIds }, faol: true },
-                    _count: { _all: true },
-                  })
-                }
-              } catch (err) {
-                if (!String(err?.message || '').includes('aniqlanmagan')) throw err
-              }
-              try {
-                if (typeof prisma.kursSavolBank?.findMany === 'function') {
-                  return await prisma.kursSavolBank.findMany({
-                    where: { kursId: { in: bankliKursIds }, faol: true },
-                    select: { kursId: true, darsRaqam: true },
-                  })
-                }
-              } catch (err) {
-                if (!String(err?.message || '').includes('aniqlanmagan')) throw err
-              }
-              return []
-            })()
-          : Promise.resolve([]),
         ochiqAudioIds.length > 0
           ? (async () => {
               try {
@@ -324,11 +367,6 @@ export async function GET(request) {
         }
       }
 
-      // Faqat bo'sh bazada audio ildiz tuguni hali yaratilmagan bo'lsagina zaxira seed ishlaydi
-      if (!audioRootNode && ochiqAudiolar.length > 0) {
-        await yettiKategoriyaTaminla()
-        audioRootNode = await bepulAudioRootNodeOl(prisma, { ochiq: true })
-      }
       const audioTinglashMap = new Map(audioTinglashlar.map((a) => [a.audioId, a]))
 
       const urinishMap = new Map()

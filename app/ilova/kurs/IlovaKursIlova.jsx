@@ -10,7 +10,6 @@ import KimyoIkon from '@/components/ilova/KimyoIkonlar'
 import IlovaKirishAnimatsiya from './IlovaKirishAnimatsiya'
 import IlovaSuvBelgisi from './IlovaSuvBelgisi'
 import arenaCss from './IlovaArena.module.css'
-import IlovaArena from './IlovaArena'
 import IlovaBoshSahifa from './IlovaBoshSahifa'
 import IlovaMoslashModal from './IlovaMoslashModal'
 import { IlovaElonlarModali, IlovaOrnatishModali } from './IlovaModallarQobiq'
@@ -23,6 +22,7 @@ function BolimYuklanmoqda() {
   return <div role="status" className="p-6 text-center text-sm text-[var(--ilova-muted)]">Yuklanmoqda…</div>
 }
 
+const IlovaArena = dynamic(() => import('./IlovaArena'), { ssr: false, loading: BolimYuklanmoqda })
 const IlovaTestEkrani = dynamic(() => import('./IlovaTestEkrani'), { ssr: false, loading: BolimYuklanmoqda })
 const IlovaReytingBolimi = dynamic(() => import('./IlovaReytingBolimi'), { ssr: false, loading: BolimYuklanmoqda })
 const IlovaProfilBolimi = dynamic(() => import('./IlovaProfilBolimi'), { ssr: false, loading: BolimYuklanmoqda })
@@ -263,18 +263,8 @@ function KursIchida() {
       data-tema={s.tema}
       data-effekt={effekt.yengil ? 'yengil' : 'toliq'}
     >
-      {/* Tirik shisha muhiti: skroll paytida kartochkalar ostidan nur berib turadigan 3D yorug'lik sferalari va lenta */}
-      {effekt.yengil ? (
-        <div aria-hidden="true" className="jda-yengil-fon jda-markaz-foni pointer-events-none fixed inset-0 z-0" />
-      ) : (
-      <div aria-hidden="true" className="jda-markaz-foni pointer-events-none fixed inset-0 overflow-hidden z-0">
-        <div className="absolute -top-24 -right-12 h-80 w-80 rounded-full bg-emerald-400/35 blur-[88px]" />
-        <div className="absolute top-[28%] -left-24 h-72 w-72 rounded-full bg-cyan-400/28 blur-[86px]" />
-        <div className="absolute top-[52%] -right-20 h-64 w-64 rounded-full bg-teal-400/24 blur-[88px]" />
-        <div className="absolute -bottom-16 left-6 h-72 w-72 rounded-full bg-emerald-500/26 blur-[94px]" />
-        <div className="absolute top-[36%] left-[12%] h-44 w-[90%] -rotate-12 rounded-full bg-gradient-to-r from-emerald-400/20 via-cyan-400/18 to-teal-300/20 blur-[68px]" />
-      </div>
-      )}
+      {/* Yengil GPU-xavfsiz radial gradient fon (94px blur o‘rniga 60 FPS silliq kompozit) */}
+      <div aria-hidden="true" className="jda-yengil-fon jda-markaz-foni pointer-events-none fixed inset-0 z-0" />
       <TarmoqXabariNazorati />
       {s.kirishKorinmoqda && !s.ornatishModal && (
         <IlovaKirishAnimatsiya ovozBilan={ovozBilan} onTugadi={kirishTugadi} />

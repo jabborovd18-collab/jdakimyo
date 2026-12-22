@@ -1,6 +1,6 @@
 'use client'
 
-import { ArenaKarta } from './IlovaArena'
+import { ArenaKarta } from './ArenaKarta'
 import Image from 'next/image'
 import oyna from './IlovaBepul.module.css'
 import uslub from './IlovaBoshSahifa.module.css'

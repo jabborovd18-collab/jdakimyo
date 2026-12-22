@@ -24,11 +24,11 @@ export default function IlovaKirishAnimatsiya({ onTugadi, ovozBilan = false }) {
 
   useEffect(() => {
     if (rejim === 'kutish') {
-      const kutish = setTimeout(() => setRejim('zaxira'), 1400)
+      const kutish = setTimeout(() => setRejim('zaxira'), 900)
       return () => clearTimeout(kutish)
     }
     // Video oqimi uzilsa ham o‘quvchi kirish ekranida qolib ketmasin.
-    const muddat = { sokin: 1250, zaxira: 4550, video: 10000 }
+    const muddat = { sokin: 1000, zaxira: 2600, video: 6000 }
     const taymer = setTimeout(() => setChiqish(true), muddat[rejim])
     return () => clearTimeout(taymer)
   }, [rejim])

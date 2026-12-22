@@ -192,11 +192,10 @@ export function useIlovaKursHolat() {
     return false
   }, [])
 
-  // Hisob almashganida avvalgi profil ko‘rinmasligi uchun kesh faqat oflayn ochiladi.
+  // Tezkor Stale-While-Revalidate: keshdagi holat 0ms da ochiladi, orqa fonda yukla() yangilaydi.
+  // Chiqishda (signOut) barcha jda_ilova_* keshlari tozalanadi.
   useEffect(() => {
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-      keshdanHolatTikla()
-    }
+    keshdanHolatTikla()
   }, [keshdanHolatTikla])
 
   const yukla = useCallback(async () => {
@@ -297,7 +296,7 @@ export function useIlovaKursHolat() {
       if (aktivTest || aktivMashq || aktivMasalaToplamId || aktivVideolar || tab === 'duel') return
       const tez = yashirildi && (tab === 'profil' || tolovKurs)
       yashirildi = false
-      if (tez || Date.now() - oxirgiSyncMsRef.current >= 15000) yukla()
+      if (tez || Date.now() - oxirgiSyncMsRef.current >= 60000) yukla()
     }
     window.addEventListener('offline', onOffline)
     window.addEventListener('online', onOnline)

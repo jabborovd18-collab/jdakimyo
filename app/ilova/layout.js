@@ -96,54 +96,47 @@ export default function IlovaLayout({ children }) {
           transition: background 240ms ease, color 200ms ease;
         }
         .jda-glass {
-          background: linear-gradient(148deg, rgba(28, 72, 68, 0.34) 0%, rgba(12, 26, 36, 0.40) 56%, rgba(7, 16, 26, 0.48) 100%);
+          background: linear-gradient(148deg, rgba(22, 62, 60, 0.72) 0%, rgba(10, 26, 36, 0.80) 56%, rgba(6, 16, 26, 0.86) 100%);
           border: 1px solid rgba(167, 243, 208, 0.24);
           box-shadow:
-            inset 0 1.5px 0 0 rgba(255, 255, 255, 0.28),
-            inset 1px 0 0 0 rgba(255, 255, 255, 0.12),
-            inset 0 -1.5px 0 0 rgba(0, 0, 0, 0.42),
-            0 18px 40px -16px rgba(0, 0, 0, 0.84),
-            0 0 28px -14px rgba(16, 185, 129, 0.34);
-          backdrop-filter: blur(26px) saturate(185%);
-          -webkit-backdrop-filter: blur(26px) saturate(185%);
+            inset 0 1px 0 0 rgba(255, 255, 255, 0.26),
+            inset 0 -1px 0 0 rgba(0, 0, 0, 0.36),
+            0 12px 26px -14px rgba(0, 0, 0, 0.78);
+          backdrop-filter: blur(10px) saturate(135%);
+          -webkit-backdrop-filter: blur(10px) saturate(135%);
         }
         .jda-ilova-qobiq[data-tema="light"] .jda-glass {
-          background: linear-gradient(148deg, rgba(255, 255, 255, 0.72) 0%, rgba(235, 248, 255, 0.56) 100%);
-          border: 1px solid rgba(255, 255, 255, 0.92);
+          background: linear-gradient(148deg, rgba(255, 255, 255, 0.88) 0%, rgba(235, 248, 255, 0.80) 100%);
+          border: 1px solid rgba(255, 255, 255, 0.94);
           box-shadow:
-            inset 0 1.5px 0 0 rgba(255, 255, 255, 0.98),
-            inset 0 -1px 0 0 rgba(15, 23, 42, 0.06),
-            0 16px 34px -16px rgba(14, 52, 74, 0.18);
+            inset 0 1px 0 0 rgba(255, 255, 255, 0.98),
+            0 10px 24px -14px rgba(14, 52, 74, 0.16);
         }
         .jda-shisha-hero {
           position: relative;
           overflow: hidden;
           background:
-            radial-gradient(260px 180px at 18% 12%, rgba(16, 185, 129, 0.42), transparent 66%),
-            radial-gradient(240px 180px at 88% 85%, rgba(6, 182, 212, 0.28), transparent 66%),
-            linear-gradient(142deg, rgba(16, 62, 52, 0.62) 0%, rgba(10, 28, 36, 0.64) 54%, rgba(6, 16, 26, 0.74) 100%);
-          border: 1px solid rgba(167, 243, 208, 0.36);
+            radial-gradient(260px 180px at 18% 12%, rgba(16, 185, 129, 0.38), transparent 66%),
+            radial-gradient(240px 180px at 88% 85%, rgba(6, 182, 212, 0.24), transparent 66%),
+            linear-gradient(142deg, rgba(14, 54, 48, 0.82) 0%, rgba(10, 28, 36, 0.86) 54%, rgba(6, 16, 26, 0.90) 100%);
+          border: 1px solid rgba(167, 243, 208, 0.34);
           box-shadow:
-            inset 0 1.5px 0 0 rgba(255, 255, 255, 0.34),
-            inset 1px 0 0 0 rgba(255, 255, 255, 0.14),
-            inset 0 -2px 0 0 rgba(0, 0, 0, 0.46),
-            0 24px 52px -18px rgba(0, 0, 0, 0.88),
-            0 0 44px -14px rgba(16, 185, 129, 0.48);
-          backdrop-filter: blur(28px) saturate(185%);
-          -webkit-backdrop-filter: blur(28px) saturate(185%);
+            inset 0 1px 0 0 rgba(255, 255, 255, 0.32),
+            0 16px 34px -16px rgba(0, 0, 0, 0.82);
+          backdrop-filter: blur(12px) saturate(140%);
+          -webkit-backdrop-filter: blur(12px) saturate(140%);
         }
         .jda-plita {
-          background: linear-gradient(158deg, rgba(255, 255, 255, 0.14) 0%, rgba(16, 185, 129, 0.05) 55%, rgba(0, 0, 0, 0.20) 100%);
+          background: linear-gradient(158deg, rgba(24, 58, 60, 0.62) 0%, rgba(12, 30, 36, 0.72) 55%, rgba(6, 16, 24, 0.78) 100%);
           border: 1px solid rgba(255, 255, 255, 0.18);
           box-shadow:
-            inset 0 1.5px 0 0 rgba(255, 255, 255, 0.25),
-            inset 0 -1.5px 0 0 rgba(0, 0, 0, 0.38),
-            0 10px 22px -12px rgba(0, 0, 0, 0.72);
-          backdrop-filter: blur(16px) saturate(155%);
-          -webkit-backdrop-filter: blur(16px) saturate(155%);
+            inset 0 1px 0 0 rgba(255, 255, 255, 0.22),
+            0 8px 18px -12px rgba(0, 0, 0, 0.65);
+          backdrop-filter: blur(8px);
+          -webkit-backdrop-filter: blur(8px);
         }
         .jda-ilova-qobiq[data-tema="light"] .jda-plita {
-          background: linear-gradient(160deg, rgba(255, 255, 255, 0.86) 0%, rgba(235, 245, 252, 0.68) 100%);
+          background: linear-gradient(160deg, rgba(255, 255, 255, 0.92) 0%, rgba(235, 245, 252, 0.82) 100%);
           border: 1px solid rgba(15, 23, 42, 0.08);
           box-shadow:
             inset 0 1px 0 0 rgba(255, 255, 255, 0.96),
@@ -152,8 +145,8 @@ export default function IlovaLayout({ children }) {
         .jda-glass-yumshoq {
           background: var(--ilova-surface-2);
           border: 1px solid var(--ilova-border);
-          backdrop-filter: blur(14px);
-          -webkit-backdrop-filter: blur(14px);
+          backdrop-filter: blur(8px);
+          -webkit-backdrop-filter: blur(8px);
         }
         /* Light Frost moslashuv — ichki komponentlar ham o'qishli qolishi uchun */
         .jda-ilova-qobiq[data-tema="light"] [class~="text-white"]:not(.jda-oq-qolsin):not(.jda-oq-qolsin *) {
@@ -475,9 +468,26 @@ export default function IlovaLayout({ children }) {
           --ilova-header-bg: rgba(241, 252, 252, 0.97);
           --ilova-nav-bg: rgba(249, 253, 255, 0.98);
         }
-        [data-effekt="yengil"] :is(header.sticky, nav.fixed, .jda-glass, .jda-plita, .jda-glass-yumshoq, .jda-shisha-hero) {
-          -webkit-backdrop-filter: none;
-          backdrop-filter: none;
+        /* Mobil sensorli qurilmalarda (iPhone + Android) 60 FPS skroll uchun barcha backdrop-filter ni o‘chiramiz */
+        @media (pointer: coarse) {
+          .jda-ilova-fon {
+            --ilova-header-bg: rgba(5, 20, 23, 0.95);
+            --ilova-nav-bg: rgba(7, 25, 29, 0.96);
+          }
+          .jda-ilova-fon[data-tema="light"] {
+            --ilova-header-bg: rgba(241, 252, 252, 0.96);
+            --ilova-nav-bg: rgba(249, 253, 255, 0.97);
+          }
+          .jda-ilova-qobiq,
+          .jda-ilova-qobiq * {
+            -webkit-backdrop-filter: none !important;
+            backdrop-filter: none !important;
+          }
+        }
+        [data-effekt="yengil"],
+        [data-effekt="yengil"] * {
+          -webkit-backdrop-filter: none !important;
+          backdrop-filter: none !important;
         }
         [data-effekt="yengil"] :is(.jda-glass, .jda-plita, .jda-shisha-hero) {
           box-shadow: inset 0 1px 0 #ffffff3d, 0 5px 12px -8px #02161977;
@@ -557,7 +567,7 @@ export default function IlovaLayout({ children }) {
           border-radius:49%;
           border-bottom:1px solid var(--qirra);
           background:linear-gradient(175deg,transparent 58%,var(--soya) 82%,var(--nur) 99%,var(--qirra));
-          box-shadow:inset 0 -5px 10px var(--nur),0 3px 0 var(--soya),0 12px 23px var(--nur),0 37px 0 -1px var(--soya),0 38px 0 -1px var(--qirra),0 68px 70px var(--soya);
+          box-shadow:inset 0 -4px 8px var(--nur),0 10px 24px var(--soya);
         }
         .jda-ilova-fon:has([data-jda-markaz]) > .jda-markaz-foni::after {
           top:53%;left:4%;width:155%;height:70%;transform:rotate(150deg);

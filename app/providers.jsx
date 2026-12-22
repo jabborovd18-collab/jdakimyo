@@ -8,7 +8,7 @@ import InterfeysQollovchi from '@/components/InterfeysQollovchi'
 
 export function Providers({ children }) {
   return (
-    <SessionProvider>
+    <SessionProvider refetchOnWindowFocus={false} refetchWhenOffline={false}>
       {/* Kunlik seriyani hisoblash uchun — SessionProvider ichida bo'lishi shart */}
       <ActivityPing />
       {/* Shrift, urg'u rangi, animatsiya va kontrastni <html> ga qo'yadi */}
