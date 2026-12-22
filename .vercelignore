@@ -5,10 +5,13 @@
 !.env.example
 
 # Mahalliy QA natijalari deploy paketining bir qismi emas.
-output/
-.olcham/
-test/
-docs/
-scripts/
-tools/
-.github/
+# DIQQAT: Ildizga bog'langan (`/`) yo'llar shart — aks holda `test/`
+# qoidasi `app/api/ilova/kurs/test/` va `app/api/admin/ilova-kurs/test/`
+# kabi ichki API marshrutlarini ham Vercel deploydan olib tashlaydi!
+/output/
+/.olcham/
+/test/
+/docs/
+/scripts/
+/tools/
+/.github/
