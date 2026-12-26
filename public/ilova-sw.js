@@ -4,6 +4,7 @@
 // /api/* va jonli HTML sahifalar hech qachon keshlanmaydi.
 const STATIC_CACHE = 'jda-ilova-static-v4'
 const RUNTIME_CACHE = 'jda-ilova-runtime-v4'
+const SHELL_CACHE = 'jda-ilova-shell-v4'
 const STATIC_ASSETS = [
   '/ilova/kurs/icon-192.png',
   '/ilova/kurs/icon-512.png',
@@ -46,7 +47,13 @@ self.addEventListener('activate', (event) => {
       .then((keys) =>
         Promise.all(
           keys
-            .filter((k) => k !== STATIC_CACHE && k !== RUNTIME_CACHE && !k.startsWith('jda-audio-offline-'))
+            .filter(
+              (k) =>
+                k !== STATIC_CACHE &&
+                k !== RUNTIME_CACHE &&
+                k !== SHELL_CACHE &&
+                !k.startsWith('jda-audio-offline-'),
+            )
             .map((k) => caches.delete(k)),
         ),
       )
@@ -88,16 +95,37 @@ self.addEventListener('fetch', (event) => {
       return
     }
 
-    // HTML navigatsiya jonli olinadi, oflayn paytda qulay fallback sahifa beriladi
+    // HTML navigatsiya: /ilova uchun Network-First + SHELL_CACHE fallback (QR va API bundan mustasno)
     if (req.mode === 'navigate') {
+      const shellRuxsat = ilovaYolimi(url.pathname) && !ilovaQrYolimi(url.pathname)
       event.respondWith(
-        fetch(req).catch(
-          () =>
-            new Response(OFFLINE_HTML, {
+        fetch(req)
+          .then((res) => {
+            if (shellRuxsat && res && res.status === 200 && (res.headers.get('content-type') || '').includes('text/html')) {
+              const shellKey = url.pathname
+              const cloned = res.clone()
+              event.waitUntil(
+                caches
+                  .open(SHELL_CACHE)
+                  .then((c) => c.put(shellKey, cloned))
+                  .catch(() => {}),
+              )
+            }
+            return res
+          })
+          .catch(async () => {
+            if (shellRuxsat) {
+              const cache = await caches.open(SHELL_CACHE).catch(() => null)
+              const cached =
+                (cache && (await cache.match(url.pathname))) ||
+                (cache && (await cache.match('/ilova')))
+              if (cached) return cached
+            }
+            return new Response(OFFLINE_HTML, {
               status: 503,
               headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' },
-            }),
-        ),
+            })
+          }),
       )
       return
     }
@@ -122,22 +150,23 @@ self.addEventListener('fetch', (event) => {
     }
 
     if (statikAssetmi(url.pathname)) {
+      const normKey = url.pathname
       event.respondWith(
         caches
           .open(STATIC_CACHE)
           .then(async (cache) => {
-            const cached = await cache.match(req, { ignoreSearch: true })
+            const cached = await cache.match(normKey)
             if (cached) {
               event.waitUntil(
                 fetch(req)
-                  .then((res) => (res && res.status === 200 ? cache.put(req, res.clone()) : undefined))
+                  .then((res) => (res && res.status === 200 ? cache.put(normKey, res.clone()) : undefined))
                   .catch(() => {}),
               )
               return cached
             }
             const res = await fetch(req)
             if (res && res.status === 200) {
-              event.waitUntil(cache.put(req, res.clone()).catch(() => {}))
+              event.waitUntil(cache.put(normKey, res.clone()).catch(() => {}))
             }
             return res
           })

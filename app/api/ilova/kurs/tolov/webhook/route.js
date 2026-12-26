@@ -344,7 +344,17 @@ async function paymeBoshqar({ authHeader, body, paymeKey }) {
 }
 
 async function clickBoshqar({ body, clickKey }) {
+  const kutilganServiceId = String(process.env.CLICK_SERVICE_ID || '').trim()
+  if (!kutilganServiceId) {
+    return NextResponse.json({ error: -8, error_note: 'Click service_id not configured' })
+  }
+  if (String(body.service_id ?? '').trim() !== kutilganServiceId) {
+    return NextResponse.json({ error: -5, error_note: 'Invalid service_id' })
+  }
   const action = Number(body.action)
+  if (action !== 0 && action !== 1) {
+    return NextResponse.json({ error: -3, error_note: 'Action not found' })
+  }
   const preparePart = action === 1 ? String(body.merchant_prepare_id ?? '') : ''
   const signRaw = `${body.click_trans_id}${body.service_id}${clickKey}${body.merchant_trans_id}${preparePart}${body.amount}${body.action}${body.sign_time}`
   const kutilgan = createHash('md5').update(signRaw).digest('hex')
@@ -362,18 +372,39 @@ async function clickBoshqar({ body, clickKey }) {
     return NextResponse.json({ error: -2, error_note: 'Incorrect parameter amount' })
   }
 
+  if (tolov.tashqiTranzaksiyaId && !String(tolov.tashqiTranzaksiyaId).startsWith('click:')) {
+    return NextResponse.json({ error: -9, error_note: 'Transaction belongs to another provider' })
+  }
+
   if (tolov.holat === 'bekor' || tolov.holat === 'rad_etildi') {
     return NextResponse.json({ error: -9, error_note: 'Transaction cancelled' })
   }
 
   const clickPrepareNum = Number.isInteger(Number(tolov.clickPrepareId)) ? Number(tolov.clickPrepareId) : tolov.id
+  const reqPrep = String(body.merchant_prepare_id ?? '').trim()
+  const prepMos =
+    tolov.clickPrepareId != null
+      ? reqPrep === String(tolov.clickPrepareId)
+      : reqPrep === tolov.id
   const errCode = Number(body.error || 0)
   if (errCode < 0) {
+    if (action === 0) {
+      return NextResponse.json({
+        click_trans_id: body.click_trans_id,
+        merchant_trans_id: body.merchant_trans_id,
+        merchant_prepare_id: clickPrepareNum,
+        error: -9,
+        error_note: 'Transaction cancelled',
+      })
+    }
+    if (!prepMos) {
+      return NextResponse.json({ error: -6, error_note: 'Transaction does not exist' })
+    }
     await tolovniBekorQil({ tolovId: tolov.id, izoh: `Click bekor #${body.click_trans_id} (${errCode})` })
     return NextResponse.json({
       click_trans_id: body.click_trans_id,
       merchant_trans_id: body.merchant_trans_id,
-      ...(action === 1 ? { merchant_confirm_id: clickPrepareNum } : { merchant_prepare_id: clickPrepareNum }),
+      merchant_confirm_id: clickPrepareNum,
       error: -9,
       error_note: 'Transaction cancelled',
     })
@@ -393,11 +424,6 @@ async function clickBoshqar({ body, clickKey }) {
   }
 
   if (action === 1) {
-    const reqPrep = String(body.merchant_prepare_id ?? '').trim()
-    const prepMos =
-      tolov.clickPrepareId != null
-        ? reqPrep === String(tolov.clickPrepareId)
-        : reqPrep === tolov.id
     if (!prepMos) {
       return NextResponse.json({ error: -6, error_note: 'Transaction does not exist' })
     }

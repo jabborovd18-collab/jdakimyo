@@ -7,6 +7,7 @@ import { prisma } from '@/lib/prisma'
 import { checkAdminAuth } from '@/lib/admin-auth'
 import { r2ImzolanganHavola, r2KonfigOl, r2ObyektniOchir } from '@/lib/ilova-video'
 import { adminCsrfTekshir } from '@/lib/xavfsiz'
+import { ilovaKatalogKeshTozala } from '@/lib/ilova-holat-kesh'
 
 export const dynamic = 'force-dynamic'
 
@@ -137,6 +138,7 @@ export async function POST(request) {
           tartib: darsRaqam,
         },
       })
+      ilovaKatalogKeshTozala()
       return NextResponse.json({ success: true, qollanma: yaratilgan })
     }
 
@@ -151,6 +153,7 @@ export async function POST(request) {
       })
       if (!eski) return NextResponse.json({ error: 'Qo‘llanma topilmadi' }, { status: 404 })
       await prisma.kursQollanma.delete({ where: { id } })
+      ilovaKatalogKeshTozala()
       if (eski.r2Kalit) {
         await r2ObyektniOchir(eski.r2Kalit).catch(() => {})
       } else if (eski.faylUrl && !eski.faylUrl.startsWith('r2://')) {
@@ -170,11 +173,15 @@ export async function POST(request) {
         where: { id: String(body.id) },
         data: { holat: yangi },
       })
+      ilovaKatalogKeshTozala()
       return NextResponse.json({ success: true, qollanma: q })
     }
 
     return NextResponse.json({ error: 'Noma’lum amal' }, { status: 400 })
   } catch (e) {
+    if (e?.code === 'P2025') {
+      return NextResponse.json({ error: 'Qo‘llanma topilmadi' }, { status: 404 })
+    }
     console.error('[admin qollanma POST]', e)
     return NextResponse.json({ error: 'Qo‘llanmani saqlashda xatolik' }, { status: 500 })
   }

@@ -46,7 +46,8 @@ export async function GET(request) {
             MAX(t."oxirgiTinglanganAt") AS "oxirgiAt"
           FROM "KursAudioTinglash" t
           INNER JOIN "User" u ON u."id" = t."userId"
-          WHERE t."olinganXp" > 0
+          WHERE t."xpBerildi" = true
+            AND t."olinganXp" > 0
             AND u."isBanned" = false
             AND u."role" NOT IN ('admin', 'superadmin', 'moderator')
           GROUP BY t."userId"
@@ -138,6 +139,7 @@ export async function GET(request) {
       const guruhlar = await prisma.kursAudioTinglash.groupBy({
         by: ['userId'],
         where: {
+          xpBerildi: true,
           olinganXp: { gt: 0 },
           user: { isBanned: false, role: { notIn: ADMIN_ROLLAR } },
         },

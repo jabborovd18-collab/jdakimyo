@@ -5,6 +5,7 @@ import { del, put } from '@vercel/blob'
 import { prisma } from '@/lib/prisma'
 import { checkAdminAuth } from '@/lib/admin-auth'
 import { r2AudioKalitYasa, r2ImzolanganHavola, r2KonfigOl, r2ObyektniOchir } from '@/lib/ilova-video'
+import { ilovaKatalogKeshTozala } from '@/lib/ilova-holat-kesh'
 import { adminCsrfTekshir, audioSehrliBaytTuri, xavfsizTashqiHttpsTekshir } from '@/lib/xavfsiz'
 
 function darsRaqamXavfsiz(raw) {
@@ -180,6 +181,7 @@ export async function POST(request) {
           tartib: darsRaqam,
         },
       })
+      ilovaKatalogKeshTozala()
       return NextResponse.json({ success: true, audio: audioSeriyalashtir(audio) })
     }
 
@@ -264,12 +266,14 @@ export async function POST(request) {
           tartib: darsRaqam,
         },
       })
+      ilovaKatalogKeshTozala()
       return NextResponse.json({ success: true, audio: audioSeriyalashtir(audio) })
     }
 
     if (amal === 'holat' && body.id) {
       const holat = ['faol', 'qoralama', 'yopiq'].includes(body.holat) ? body.holat : 'faol'
       await prisma.kursAudio.update({ where: { id: String(body.id) }, data: { holat } })
+      ilovaKatalogKeshTozala()
       return NextResponse.json({ success: true })
     }
 
@@ -277,6 +281,7 @@ export async function POST(request) {
       const id = String(body.id).trim()
       const bepul = body.bepul === true
       const audio = await prisma.kursAudio.update({ where: { id }, data: { bepul } })
+      ilovaKatalogKeshTozala()
       await prisma.auditLog
         .create({
           data: {
@@ -314,6 +319,7 @@ export async function POST(request) {
           ...(body.bepul !== undefined ? { bepul: body.bepul === true } : {}),
         },
       })
+      ilovaKatalogKeshTozala()
       return NextResponse.json({ success: true, audio: audioSeriyalashtir(audio) })
     }
 
@@ -350,42 +356,46 @@ export async function POST(request) {
       const eskiOvoz = await prisma.kursAudioOvoz.findUnique({
         where: { audioId_diktorSlug: { audioId, diktorSlug } },
       })
-      if (standart) {
-        await prisma.kursAudioOvoz.updateMany({ where: { audioId, standart: true }, data: { standart: false } })
-      }
-      const ovoz = await prisma.kursAudioOvoz.upsert({
-        where: { audioId_diktorSlug: { audioId, diktorSlug } },
-        create: {
-          audioId,
-          diktorSlug,
-          diktorNomi,
-          diktorTavsif,
-          manbaTuri,
-          r2Kalit,
-          audioUrl,
-          davomiylikSoniya,
-          hajmBayt,
-          standart,
-          tartib,
-        },
-        update: {
-          diktorNomi,
-          diktorTavsif,
-          manbaTuri,
-          r2Kalit,
-          audioUrl,
-          davomiylikSoniya,
-          hajmBayt,
-          standart,
-          tartib,
-        },
-      })
-      if (standart) {
-        await prisma.kursAudio.update({
-          where: { id: audioId },
-          data: { manbaTuri, r2Kalit, audioUrl, davomiylikSoniya, hajmBayt },
+      const ovoz = await prisma.$transaction(async (tx) => {
+        if (standart) {
+          await tx.kursAudioOvoz.updateMany({ where: { audioId, standart: true }, data: { standart: false } })
+        }
+        const saqlangan = await tx.kursAudioOvoz.upsert({
+          where: { audioId_diktorSlug: { audioId, diktorSlug } },
+          create: {
+            audioId,
+            diktorSlug,
+            diktorNomi,
+            diktorTavsif,
+            manbaTuri,
+            r2Kalit,
+            audioUrl,
+            davomiylikSoniya,
+            hajmBayt,
+            standart,
+            tartib,
+          },
+          update: {
+            diktorNomi,
+            diktorTavsif,
+            manbaTuri,
+            r2Kalit,
+            audioUrl,
+            davomiylikSoniya,
+            hajmBayt,
+            standart,
+            tartib,
+          },
         })
-      }
+        if (standart) {
+          await tx.kursAudio.update({
+            where: { id: audioId },
+            data: { manbaTuri, r2Kalit, audioUrl, davomiylikSoniya, hajmBayt },
+          })
+        }
+        return saqlangan
+      })
+      ilovaKatalogKeshTozala()
       if (eskiOvoz?.manbaTuri === 'r2' && eskiOvoz.r2Kalit && eskiOvoz.r2Kalit !== r2Kalit) {
         const [aCount, oCount] = await Promise.all([
           prisma.kursAudio.count({ where: { r2Kalit: eskiOvoz.r2Kalit } }),
@@ -431,6 +441,7 @@ export async function POST(request) {
         where: { id: audioId },
         data: { pdfKalit, pdfBetlar },
       })
+      ilovaKatalogKeshTozala()
       if (eski.pdfKalit && eski.pdfKalit !== pdfKalit) {
         await r2ObyektniOchir(eski.pdfKalit).catch(() => {})
       }
@@ -442,6 +453,7 @@ export async function POST(request) {
       const eski = await prisma.kursAudio.findUnique({ where: { id: audioId }, select: { id: true, pdfKalit: true } })
       if (!eski) return NextResponse.json({ error: 'Audio bob topilmadi' }, { status: 404 })
       await prisma.kursAudio.update({ where: { id: audioId }, data: { pdfKalit: null, pdfBetlar: 0 } })
+      ilovaKatalogKeshTozala()
       if (eski.pdfKalit) await r2ObyektniOchir(eski.pdfKalit).catch(() => {})
       return NextResponse.json({ success: true })
     }
@@ -449,30 +461,36 @@ export async function POST(request) {
     if (amal === 'ovoz_ochir' && body.ovozId) {
       const eskiOvoz = await prisma.kursAudioOvoz.findUnique({ where: { id: String(body.ovozId) } })
       if (!eskiOvoz) return NextResponse.json({ error: 'Diktor ovozi topilmadi' }, { status: 404 })
-      await prisma.kursAudioOvoz.delete({ where: { id: eskiOvoz.id } })
-
-      // Agar asosiy (standart) diktor o‘chirilsa, qolgan birinchi diktorni asosiyga ko‘tarib KursAudio bilan sinxronlaymiz
-      if (eskiOvoz.standart) {
-        const keyingiAsosiy = await prisma.kursAudioOvoz.findFirst({
-          where: { audioId: eskiOvoz.audioId },
-          orderBy: [{ tartib: 'asc' }, { createdAt: 'asc' }],
+      try {
+        await prisma.$transaction(async (tx) => {
+          await tx.kursAudioOvoz.delete({ where: { id: eskiOvoz.id } })
+          if (eskiOvoz.standart) {
+            const keyingiAsosiy = await tx.kursAudioOvoz.findFirst({
+              where: { audioId: eskiOvoz.audioId },
+              orderBy: [{ tartib: 'asc' }, { createdAt: 'asc' }],
+            })
+            if (keyingiAsosiy) {
+              await tx.kursAudioOvoz.update({ where: { id: keyingiAsosiy.id }, data: { standart: true } })
+              await tx.kursAudio.update({
+                where: { id: eskiOvoz.audioId },
+                data: {
+                  manbaTuri: keyingiAsosiy.manbaTuri,
+                  r2Kalit: keyingiAsosiy.r2Kalit,
+                  audioUrl: keyingiAsosiy.audioUrl,
+                  davomiylikSoniya: keyingiAsosiy.davomiylikSoniya,
+                  hajmBayt: keyingiAsosiy.hajmBayt,
+                },
+              })
+            }
+          }
         })
-        if (keyingiAsosiy) {
-          await Promise.all([
-            prisma.kursAudioOvoz.update({ where: { id: keyingiAsosiy.id }, data: { standart: true } }),
-            prisma.kursAudio.update({
-              where: { id: eskiOvoz.audioId },
-              data: {
-                manbaTuri: keyingiAsosiy.manbaTuri,
-                r2Kalit: keyingiAsosiy.r2Kalit,
-                audioUrl: keyingiAsosiy.audioUrl,
-                davomiylikSoniya: keyingiAsosiy.davomiylikSoniya,
-                hajmBayt: keyingiAsosiy.hajmBayt,
-              },
-            }),
-          ])
+      } catch (err) {
+        if (err?.code === 'P2025') {
+          return NextResponse.json({ error: 'Diktor ovozi allaqachon o‘chirilgan' }, { status: 404 })
         }
+        throw err
       }
+      ilovaKatalogKeshTozala()
 
       if (eskiOvoz.manbaTuri === 'r2' && eskiOvoz.r2Kalit) {
         const [aCount, oCount] = await Promise.all([
@@ -502,6 +520,7 @@ export async function POST(request) {
         if (o.manbaTuri === 'blob' && o.audioUrl) blobUrllar.add(o.audioUrl)
       }
       await prisma.kursAudio.delete({ where: { id: eski.id } })
+      ilovaKatalogKeshTozala()
       for (const kalit of r2Kalitlar) {
         const [aCount, oCount] = await Promise.all([
           prisma.kursAudio.count({ where: { r2Kalit: kalit } }),

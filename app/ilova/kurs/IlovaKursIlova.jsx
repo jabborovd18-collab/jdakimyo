@@ -17,6 +17,7 @@ import { AudioKitobJoy, AudioMarkaz } from './IlovaAudioMarkaz'
 import { useIlovaKursHolat } from './useIlovaKursHolat'
 import { ilovaFetch } from '@/lib/ilova-fetch'
 import { ilovaYoldanBolimOl } from '@/lib/ilova-marshrut'
+import { aniqIchkiWebViewmi, qurilmaVaBrauzerAniqla } from '@/lib/ilova-brauzer-muhit'
 
 function BolimYuklanmoqda() {
   return <div role="status" className="p-6 text-center text-sm text-[var(--ilova-muted)]">Yuklanmoqda…</div>
@@ -58,37 +59,140 @@ export default function IlovaKursIlova() {
   const [rejim, setRejim] = useState(null)
   const [taklif, setTaklif] = useState(null)
   const [tayyor, setTayyor] = useState(false)
+  const [ornatilmoqda, setOrnatilmoqda] = useState(false)
+  const [taklifKutilmoqda, setTaklifKutilmoqda] = useState(false)
   useEffect(() => {
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('/ilova-sw.js', { scope: '/ilova' }).catch(() => {})
     }
-    const ua = navigator.userAgent
-    const mobil = /Android|iPhone|iPad|iPod/i.test(ua) ||
-      (navigator.maxTouchPoints > 1 && navigator.platform === 'MacIntel')
-    const tgQaytish = ['profil', 'kirish'].includes(new URLSearchParams(window.location.search).get('tg') || '')
-    if (!mobil || navigator.standalone || window.matchMedia('(display-mode: standalone)').matches || tgQaytish) {
+    const ua = navigator.userAgent || ''
+    const kichikSensor =
+      !/Windows NT/i.test(ua) &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(pointer: coarse)').matches &&
+      window.matchMedia('(hover: none)').matches &&
+      Math.min(window.screen?.width || 9999, window.screen?.height || 9999) <= 1368
+    const mobil =
+      /Android|iPhone|iPad|iPod|Mobile|HarmonyOS/i.test(ua) ||
+      Boolean(navigator.userAgentData?.mobile) ||
+      (navigator.maxTouchPoints > 1 && navigator.platform === 'MacIntel') ||
+      kichikSensor
+    const rawStandalone =
+      Boolean(navigator.standalone) ||
+      window.matchMedia('(display-mode: standalone)').matches ||
+      window.matchMedia('(display-mode: fullscreen)').matches
+    const standalone = rawStandalone && !aniqIchkiWebViewmi()
+    // Telefonda sayt/brauzer orqali ilovaga kirish taqiqlangan:
+    // faqat o‘rnatilgan ilova (standalone) yoki kompyuter brauzeri ichkariga kiradi.
+    if (!mobil || standalone) {
       setRejim('ilova')
       return
     }
-    setRejim(/Telegram|Instagram|FBAN|FBAV|WebView|; wv/i.test(ua) ? 'ichki' : 'mobil')
-    const taklifOl = e => { e.preventDefault(); setTaklif(e) }
-    const tugadi = () => { setTayyor(true); setTaklif(null) }
+    const muhit = qurilmaVaBrauzerAniqla({ standalone })
+    setRejim(muhit.ichki ? 'ichki' : 'mobil')
+    let kutishTimer = null
+    if (window.__jdaBip) {
+      setTaklif(window.__jdaBip)
+    } else if (
+      !muhit.ichki &&
+      !muhit.ios &&
+      ['chrome', 'edge', 'samsung', 'opera'].includes(muhit.brauzer) &&
+      !window.__jdaInstalled
+    ) {
+      setTaklifKutilmoqda(true)
+      kutishTimer = setTimeout(() => setTaklifKutilmoqda(false), 1400)
+    }
+    if (window.__jdaInstalled) setTayyor(true)
+    const taklifOl = (e) => {
+      e.preventDefault()
+      window.__jdaBip = e
+      if (kutishTimer) {
+        clearTimeout(kutishTimer)
+        kutishTimer = null
+      }
+      setTaklifKutilmoqda(false)
+      setTaklif(e)
+    }
+    const ertaTaklif = () => {
+      if (window.__jdaBip) {
+        if (kutishTimer) {
+          clearTimeout(kutishTimer)
+          kutishTimer = null
+        }
+        setTaklifKutilmoqda(false)
+        setTaklif(window.__jdaBip)
+      }
+    }
+    const tugadi = () => {
+      window.__jdaBip = null
+      window.__jdaInstalled = true
+      if (kutishTimer) {
+        clearTimeout(kutishTimer)
+        kutishTimer = null
+      }
+      setTaklifKutilmoqda(false)
+      setOrnatilmoqda(false)
+      setTayyor(true)
+      setTaklif(null)
+    }
     window.addEventListener('beforeinstallprompt', taklifOl)
+    window.addEventListener('jda-bip', ertaTaklif)
     window.addEventListener('appinstalled', tugadi)
+    window.addEventListener('jda-installed', tugadi)
     return () => {
+      if (kutishTimer) clearTimeout(kutishTimer)
       window.removeEventListener('beforeinstallprompt', taklifOl)
+      window.removeEventListener('jda-bip', ertaTaklif)
       window.removeEventListener('appinstalled', tugadi)
+      window.removeEventListener('jda-installed', tugadi)
     }
   }, [])
-  if (!rejim) return null
+  useEffect(() => {
+    if (!ornatilmoqda || tayyor) return undefined
+    const timer = setTimeout(() => {
+      setOrnatilmoqda(false)
+      setTayyor(true)
+    }, 20000)
+    return () => clearTimeout(timer)
+  }, [ornatilmoqda, tayyor])
+  if (!rejim) {
+    return (
+      <main data-tema="dark" className="jda-ilova-qobiq jda-ilova-fon grid min-h-[100dvh] place-items-center py-6">
+        <div role="status" className="flex flex-col items-center gap-3 text-center">
+          <img
+            src="/ilova/kurs/icon-192.png?v=jda-original"
+            alt="JDA Kimyo"
+            width={56}
+            height={56}
+            className="h-14 w-14 rounded-2xl border border-emerald-200/25 shadow-lg"
+          />
+          <p className="text-sm font-semibold text-emerald-100/90">Yuklanmoqda…</p>
+        </div>
+      </main>
+    )
+  }
   if (rejim === 'ilova') return <KursIchida />
   return (
     <main data-tema="dark" className="jda-ilova-qobiq jda-ilova-fon grid min-h-[100dvh] place-items-center py-6">
-      <IlovaOrnatishModali sahifa tayyor={tayyor} ichki={rejim === 'ichki'}
+      <IlovaOrnatishModali
+        sahifa
+        tayyor={tayyor}
+        ornatilmoqda={ornatilmoqda}
+        taklifKutilmoqda={taklifKutilmoqda}
+        ichki={rejim === 'ichki'}
         onOrnatish={taklif ? async () => {
+          const hodisa = taklif
           setTaklif(null)
-          try { await taklif.prompt() } catch { /* Qo‘lda o‘rnatish qadamlari qoladi. */ }
-        } : null} />
+          window.__jdaBip = null
+          try {
+            await hodisa.prompt()
+            const tanlov = await hodisa.userChoice
+            if (tanlov?.outcome === 'accepted') setOrnatilmoqda(true)
+          } catch {
+            /* Qo‘lda o‘rnatish qadamlari qoladi. */
+          }
+        } : null}
+      />
     </main>
   )
 }
@@ -103,7 +207,7 @@ function KursIchida() {
   const audioTinglashPatch = useCallback(
     (audioId, yangiTinglash) => {
       if (!audioId || !yangiTinglash) return
-      s.setHolat((prev) => {
+      s.patchHolat((prev) => {
         if (!prev || !Array.isArray(prev.audiolar)) return prev
         let ozgardi = false
         const audiolar = prev.audiolar.map((a) => {
@@ -114,7 +218,7 @@ function KursIchida() {
         return ozgardi ? { ...prev, audiolar } : prev
       })
     },
-    [s.setHolat],
+    [s.patchHolat],
   )
   async function testBoshlash(testId, kartada = false, savolSoni = null) {
     if (FAQAT_BEPUL && !holat?.testlar?.some(t => t.id === testId)) return
@@ -261,6 +365,7 @@ function KursIchida() {
     <div
       className="jda-ilova-qobiq jda-ilova-fon relative min-h-[100dvh]"
       data-tema={s.tema}
+      data-markaz={s.tab === 'markaz' ? 'true' : 'false'}
       data-effekt={effekt.yengil ? 'yengil' : 'toliq'}
     >
       {/* Yengil GPU-xavfsiz radial gradient fon (94px blur o‘rniga 60 FPS silliq kompozit) */}
@@ -280,6 +385,8 @@ function KursIchida() {
 
       <AudioMarkaz
         holat={holat}
+        tema={s.tema}
+        registerBackInterceptor={s.registerBackInterceptor}
         onTolovOch={s.setTolovKurs}
         onYangila={s.yukla}
         onAudioOchish={s.aktivTest || s.aktivMashq ? null : () => tabniTanla('audio')}
@@ -305,7 +412,7 @@ function KursIchida() {
             type="button"
             onClick={() => s.setIchkiBrauzer(false)}
             aria-label="Ogohlantirishni yopish"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg font-bold"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg font-bold"
           >
             <Ikon nom="yopish" olcham={18} />
           </button>
@@ -418,7 +525,7 @@ function KursIchida() {
                           : 'text-zinc-400 hover:text-white font-semibold'
                       }`}
                     >
-                      {item.id === 'duel' ? <Ikon nom="oyin" olcham={18} /> : <KimyoIkon nom={item.ikon} olcham={16} duoton={aktiv} />}
+                      {item.id === 'duel' ? <Ikon nom="arena" olcham={16} /> : <KimyoIkon nom={item.ikon} olcham={16} duoton={aktiv} />}
                       <span>{item.label}</span>
                       {qizilNuqta && <span className="h-2 w-2 rounded-full bg-rose-500" />}
                     </button>
@@ -562,7 +669,7 @@ function KursIchida() {
                 arenaProfil={holat.arenaProfil}
                 onArenaProfilYangilandi={(yangi) => {
                   if (!yangi) return
-                  s.setHolat((prev) => (prev ? { ...prev, arenaProfil: yangi } : prev))
+                  s.patchHolat((prev) => (prev ? { ...prev, arenaProfil: yangi } : prev))
                 }}
               >
                 <IlovaDuelBolimi
@@ -653,7 +760,7 @@ function KursIchida() {
                 onYangila={s.yukla}
                 onMaxfiylikYangilandi={(yangi) => {
                   if (!yangi) return
-                  s.setHolat((prev) => (prev ? { ...prev, maxfiylik: yangi } : prev))
+                  s.patchHolat((prev) => (prev ? { ...prev, maxfiylik: yangi } : prev))
                   s.setReytingKesh?.(null)
                 }}
                 onTestTahlil={(testId, urinishId) => s.testniOch(testId, urinishId)}
@@ -784,7 +891,7 @@ function KursIchida() {
 
       </AudioMarkaz>
       {s.qrSkanerModal && (
-        <IlovaQrSkanerModal ochiq onYopish={() => s.setQrSkanerModal(false)} />
+        <IlovaQrSkanerModal ochiq tema={s.tema} onYopish={() => s.setQrSkanerModal(false)} />
       )}
     </div>
   )

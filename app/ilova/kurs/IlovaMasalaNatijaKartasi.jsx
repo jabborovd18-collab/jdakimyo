@@ -38,7 +38,7 @@ function Etiroz({ toplam, masala, topshiriq }) {
     <summary>Natijaga e’tiroz</summary>
     {!(holat.startsWith('Ustoz') || holat.startsWith('E’tiroz')) && <>
       <select aria-label="E’tiroz sababi" value={sabab} onChange={e=>setSabab(Number(e.target.value))}
-        className="w-full rounded-xl bg-[var(--ilova-bg)] p-3 text-sm">
+        className="w-full rounded-xl bg-[var(--ilova-bg)] p-3 text-base sm:text-sm">
         {['Yozuv noto‘g‘ri o‘qilgan','Hisobga qo‘shilmayman','Javob kalitini tekshiring','Boshqa sabab'].map((s,i)=><option key={s} value={i}>{s}</option>)}
       </select>
       <button className={shisha.mashq} type="button" disabled={band} onClick={yubor}>{band ? 'Yuborilmoqda…' : 'Ustozga yuborish'}</button>

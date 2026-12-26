@@ -290,9 +290,9 @@ export async function POST(request) {
       }
 
       const amaliyYurishlar = amallar.filter((a) => a && (a.t === 'm' || a.t === 'p')).length
-      if (amaliyYurishlar >= 8 && mavjud.oxirgiYurishAt) {
+      if (amaliyYurishlar >= 2 && mavjud.oxirgiYurishAt) {
         const otganMs = Math.max(0, hozir.getTime() - new Date(mavjud.oxirgiYurishAt).getTime())
-        const minKerakMs = amaliyYurishlar * MIN_YURISH_VAQT_MS
+        const minKerakMs = Math.max(0, amaliyYurishlar * MIN_YURISH_VAQT_MS - 350)
         if (otganMs < minKerakMs) {
           await tx.ilovaArena2048.update({
             where: { userId },

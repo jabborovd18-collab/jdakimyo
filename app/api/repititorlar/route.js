@@ -12,10 +12,18 @@ import { authOptions } from '../auth/[...nextauth]/route'
 import { prisma } from '@/lib/prisma'
 import {
   repititorlarniOl,
+  repititorSoniOl,
   repititorQosh,
   repititorOchir,
   repititorHolatYangila,
+  repititorJadvaliniTayyorla,
 } from '@/lib/repititor-baza'
+import { tezlikOshdimiDb } from '@/lib/tezlik-cheklov'
+import { adminCsrfTekshir } from '@/lib/xavfsiz'
+
+const REPITITOR_POST_TEZLIK = [
+  { soni: 5, oynaMs: 60 * 60 * 1000, xabar: 'Soatiga ko‘pi bilan 5 ta nuqta qo‘shish mumkin.' },
+]
 
 async function joriyFoydalanuvchiHolati(session) {
   if (!session?.user?.id) {
@@ -111,21 +119,15 @@ export async function POST(request) {
       )
     }
 
+    const cheklov = await tezlikOshdimiDb(`repititor_post:${foydalanuvchi.id}`, REPITITOR_POST_TEZLIK).catch(() => null)
+    if (cheklov) {
+      return NextResponse.json({ error: cheklov }, { status: 429 })
+    }
+
     const body = await request.json()
 
     // Oddiy foydalanuvchi ko'pi bilan 3 ta nuqta qo'sha oladi (superadminda cheklov yo'q)
-    if (!foydalanuvchi.superadmin) {
-      const barcha = await repititorlarniOl({ faqatFaol: false })
-      const meningSoni = barcha.filter((r) => r.userId === foydalanuvchi.id).length
-      if (meningSoni >= 3) {
-        return NextResponse.json(
-          { error: "Siz ko'pi bilan 3 ta o'quv markazi nuqtasini qo'sha olasiz" },
-          { status: 400 }
-        )
-      }
-    }
-
-    const yangi = await repititorQosh({
+    const repititorMalumot = {
       userId: foydalanuvchi.id,
       ism: body.ism || foydalanuvchi.ism,
       fan: body.fan,
@@ -142,6 +144,19 @@ export async function POST(request) {
       tavsif: body.tavsif,
       tasdiqlangan: foydalanuvchi.tasdiqlangan,
       holat: 'faol',
+    }
+    await repititorJadvaliniTayyorla()
+    const yangi = await prisma.$transaction(async (tx) => {
+      if (typeof tx?.$queryRaw === 'function') {
+        await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${foydalanuvchi.id} FOR UPDATE`
+      }
+      if (!foydalanuvchi.superadmin) {
+        const meningSoni = await repititorSoniOl(foydalanuvchi.id, tx)
+        if (meningSoni >= 3) {
+          throw Object.assign(new Error("Siz ko'pi bilan 3 ta o'quv markazi nuqtasini qo'sha olasiz"), { status: 400 })
+        }
+      }
+      return repititorQosh(repititorMalumot, tx)
     })
 
     return NextResponse.json({
@@ -158,6 +173,9 @@ export async function POST(request) {
 
 export async function PUT(request) {
   try {
+    if (!adminCsrfTekshir(request)) {
+      return NextResponse.json({ error: 'Noto‘g‘ri Origin sarlavhasi' }, { status: 403 })
+    }
     const session = await getServerSession(authOptions)
     const foydalanuvchi = await joriyFoydalanuvchiHolati(session)
 

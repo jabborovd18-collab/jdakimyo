@@ -5,6 +5,7 @@ import { register } from 'node:module'
 import { describe, test, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
 
+process.env.NEXTAUTH_SECRET = process.env.NEXTAUTH_SECRET || 'jda-test-secret-0123456789abcdef'
 register('./helpers/ilova-loader-hooks.mjs', import.meta.url)
 
 const { mockState, resetMocks } = await import('./helpers/mocks/state.mjs')

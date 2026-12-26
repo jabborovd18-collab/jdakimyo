@@ -5,6 +5,8 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 
+process.env.NEXTAUTH_SECRET = process.env.NEXTAUTH_SECRET || 'jda-test-secret-0123456789abcdef'
+
 import { sirliTokenYarat, sirliTokenTekshir } from '../lib/ilova-sirli-element.js'
 import { prismaUlanishManzili } from '../lib/prisma-manzil.js'
 import { kimyoMatnniLatexga } from '../lib/kimyo-matn-format.js'

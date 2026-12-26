@@ -26,9 +26,10 @@ import AdminSavolShikoyatlariBolimi from './AdminSavolShikoyatlariBolimi'
 
 const Tahlil = dynamic(() => import('./Tahlil'), { loading: () => <AdminLoading /> })
 const AzolarMarkazi = dynamic(() => import('./AzolarMarkazi'), { loading: () => <AdminLoading /> })
+const AdminMobilFoydalanuvchilar = dynamic(() => import('./AdminMobilFoydalanuvchilar'), { loading: () => <AdminLoading /> })
 
 const BARCHA_TAB_IDLAR = [
-  'azolar', 'tahlil',
+  'azolar', 'tahlil', 'mobil',
   'kurslar',
   'testlar',
   'shikoyatlar',
@@ -212,7 +213,7 @@ export default function IlovaKursBoshqaruvi() {
   const tabGuruhlar = useMemo(() => {
     const tarkib = [
       { id: 'kurslar', label: 'Kurslar', ikon: 'kitob', count: kurslar.length },
-      ...(adminHuquq.foydalanuvchilar ? [{ id: 'azolar', label: 'O‘quvchilar', ikon: 'odamlar' }, { id: 'tahlil', label: 'Tahlil', ikon: 'hisob' }] : []),
+      ...(adminHuquq.foydalanuvchilar ? [{ id: 'azolar', label: 'O‘quvchilar', ikon: 'odamlar' }, { id: 'tahlil', label: 'Tahlil', ikon: 'hisob' }, { id: 'mobil', label: 'Mobil ilova', ikon: 'ilova' }] : []),
       { id: 'testlar', label: 'Testlar', ikon: 'quiz', count: testlar.length },
       {
         id: 'shikoyatlar',
@@ -313,6 +314,7 @@ export default function IlovaKursBoshqaruvi() {
       {tab === 'azolar' && adminHuquq.foydalanuvchilar && (
         <AzolarMarkazi kurslar={kurslar} kurs={azoKurs} setKurs={setAzoKurs} yangila={yukla} />
       )}
+      {tab === 'mobil' && adminHuquq.foydalanuvchilar && <AdminMobilFoydalanuvchilar />}
       {tab === 'kurslar' && (
         <AdminKurslarBolimi
           kurslar={kurslar}

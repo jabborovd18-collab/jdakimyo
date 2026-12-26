@@ -4,6 +4,7 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { checkAdminAuth } from '@/lib/admin-auth'
+import { ilovaKatalogKeshTozala, ilovaSozlamaKeshTozala } from '@/lib/ilova-holat-kesh'
 import {
   SUKUT_REKLAMA,
   savollarniNormallashtir,
@@ -558,6 +559,7 @@ export async function POST(request) {
           },
         })
         .catch(() => {})
+      ilovaSozlamaKeshTozala()
       return NextResponse.json({ success: true, sozlama })
     }
 
@@ -586,19 +588,37 @@ export async function POST(request) {
       if (tana.id) {
         const eskiKurs = await prisma.kurs.findUnique({
           where: { id: String(tana.id) },
-          select: { id: true, narxSom: true, obunaKun: true },
+          select: { id: true, narxSom: true, obunaKun: true, otaId: true, turkumTuri: true },
         })
         if (!eskiKurs) {
           return NextResponse.json({ error: 'Kurs topilmadi' }, { status: 404 })
         }
+        const yangiOtaId = otaId && otaId !== String(tana.id) ? otaId : null
         const moliyaOzgardi =
           (tana.narxSom !== undefined && narxSom !== eskiKurs.narxSom) ||
           (tana.obunaKun !== undefined && obunaKun !== eskiKurs.obunaKun)
-        if (moliyaOzgardi && !huquq.pul) {
+        const tuzilmaOzgardi =
+          (tana.otaId !== undefined && yangiOtaId !== (eskiKurs.otaId || null)) ||
+          (tana.turkumTuri !== undefined && turkumTuri !== (eskiKurs.turkumTuri || 'nazariy'))
+        if ((moliyaOzgardi || (tuzilmaOzgardi && (eskiKurs.narxSom > 0 || narxSom > 0))) && !huquq.pul) {
           return NextResponse.json(
-            { error: 'Kurs narxi va obuna muddatini faqat moliya huquqli admin o‘zgartira oladi.' },
+            { error: 'Pullik kurs narxi, obuna muddati yoki tuzilmasini faqat moliya huquqli admin o‘zgartira oladi.' },
             { status: 403 },
           )
+        }
+        // Ko'p tugunli ota-bola siklini (A -> B -> A) oldini olish
+        if (yangiOtaId) {
+          const korilgan = new Set([String(tana.id)])
+          let tekId = yangiOtaId
+          for (let q = 0; q < 20 && tekId; q += 1) {
+            if (korilgan.has(tekId)) {
+              return NextResponse.json({ error: 'Kurs daraxtida siklik bog‘lanish yaratib bo‘lmaydi.' }, { status: 400 })
+            }
+            korilgan.add(tekId)
+            const ota = await prisma.kurs.findUnique({ where: { id: tekId }, select: { otaId: true } })
+            if (!ota) break
+            tekId = ota.otaId || null
+          }
         }
         const kurs = await prisma.kurs.update({
           where: { id: String(tana.id) },
@@ -609,7 +629,7 @@ export async function POST(request) {
             reklamaMatn,
             tgAloqa,
             rang,
-            otaId: otaId && otaId !== String(tana.id) ? otaId : null,
+            otaId: yangiOtaId,
             turkumTuri,
             ketmaKet,
             otishFoiz,
@@ -619,6 +639,7 @@ export async function POST(request) {
             tartib,
           },
         })
+        ilovaKatalogKeshTozala()
         return NextResponse.json({ success: true, kurs })
       }
 
@@ -653,6 +674,7 @@ export async function POST(request) {
           tartib,
         },
       })
+      ilovaKatalogKeshTozala()
       return NextResponse.json({ success: true, kurs })
     }
 
@@ -676,6 +698,7 @@ export async function POST(request) {
         }
         throw delErr
       }
+      ilovaKatalogKeshTozala()
       await prisma.auditLog
         .create({
           data: {
@@ -999,7 +1022,8 @@ export async function POST(request) {
             tartib,
           },
         })
-        return NextResponse.json({ success: true, test })
+        ilovaKatalogKeshTozala()
+      return NextResponse.json({ success: true, test })
       }
 
       let slug = slugYasa(`${mavzuNomi}-${nomi}`, 'test')
@@ -1029,6 +1053,7 @@ export async function POST(request) {
           tartib,
         },
       })
+      ilovaKatalogKeshTozala()
       return NextResponse.json({ success: true, test })
     }
 
@@ -1048,6 +1073,7 @@ export async function POST(request) {
         where: { id },
         data: { holat },
       })
+      ilovaKatalogKeshTozala()
       return NextResponse.json({ success: true, test })
     }
 
@@ -1081,6 +1107,7 @@ export async function POST(request) {
           },
         })
         .catch(() => {})
+      ilovaKatalogKeshTozala()
       return NextResponse.json({ success: true, yangilandiSoni: res.count, holat })
     }
 
@@ -1095,6 +1122,7 @@ export async function POST(request) {
         )
       }
       await prisma.kursMavzuTest.delete({ where: { id } })
+      ilovaKatalogKeshTozala()
       await prisma.auditLog
         .create({
           data: {
@@ -1159,6 +1187,7 @@ export async function POST(request) {
 
     return NextResponse.json({ error: 'Noma’lum amal' }, { status: 400 })
   } catch (e) {
+    if (e.code === 'P2002') return NextResponse.json({ error: 'Bunday noyob qiymat (slug) allaqachon mavjud.' }, { status: 409 })
     if (e.code === 'P2025') return NextResponse.json({ error: 'Ma’lumot o‘zgardi. Ro‘yxatni yangilang.' }, { status: 409 })
     console.error('[admin ilova-kurs POST]', e)
     return NextResponse.json({ error: 'Server xatosi' }, { status: 500 })

@@ -102,9 +102,11 @@ export async function GET(request, { params }) {
 
     let dost = false
     if (!ozimniki) {
-      const [blok, dostlik] = await Promise.all([
-        prisma.userBlock
-          .findFirst({
+      let blok = null
+      let dostlik = null
+      try {
+        ;[blok, dostlik] = await Promise.all([
+          prisma.userBlock.findFirst({
             where: {
               OR: [
                 { blockerId: target.id, blockedId: viewer.id },
@@ -112,20 +114,26 @@ export async function GET(request, { params }) {
               ],
             },
             select: { id: true },
-          })
-          .catch(() => null),
-        prisma.friendship
-          .findFirst({
-            where: {
-              OR: [
-                { user1Id: viewer.id, user2Id: target.id },
-                { user1Id: target.id, user2Id: viewer.id },
-              ],
-            },
-            select: { id: true },
-          })
-          .catch(() => null),
-      ])
+          }),
+          prisma.friendship
+            .findFirst({
+              where: {
+                OR: [
+                  { user1Id: viewer.id, user2Id: target.id },
+                  { user1Id: target.id, user2Id: viewer.id },
+                ],
+              },
+              select: { id: true },
+            })
+            .catch(() => null),
+        ])
+      } catch (err) {
+        console.error('[ilova tashqi profil block check]', err?.code || err?.message)
+        return NextResponse.json(
+          { error: 'Profilni tekshirishda vaqtinchalik xatolik' },
+          { status: 503, headers: ILOVA_ROBOTS_SARLAVHA },
+        )
+      }
       if (blok) {
         return NextResponse.json(
           { error: 'Foydalanuvchi topilmadi' },

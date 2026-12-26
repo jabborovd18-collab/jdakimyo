@@ -312,6 +312,7 @@ export async function POST(request) {
 
       const saqlandi = await prisma.$transaction(async (tx) => {
         if (typeof tx?.$queryRaw === 'function') {
+          await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${chekHash}))`
           await tx.$queryRaw`SELECT "id" FROM "Tolov" WHERE "id" = ${tolov.id} FOR UPDATE`
         }
         const dublikatTx = await tx.tolov.findFirst({
@@ -343,10 +344,15 @@ export async function POST(request) {
           },
         })
         return { ok: true, tahlil }
+      }).catch((err) => {
+        if (err?.code === 'P2002') return { sabab: 'dublikat' }
+        throw err
       })
       if (!saqlandi?.ok) {
         if (yangiChekUrl.startsWith('r2://')) {
           await r2ObyektniOchir(yangiChekUrl.slice(5)).catch(() => {})
+        } else if (yangiChekUrl.startsWith('https://')) {
+          await del(yangiChekUrl).catch(() => {})
         }
         const status = saqlandi?.sabab === 'limit' ? 429 : 409
         const msg =
@@ -495,6 +501,9 @@ export async function POST(request) {
           })
         }
 
+        if (typeof db?.$queryRaw === 'function') {
+          await db.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${'tolov_summa:' + String(asosiySumma)}))`
+        }
         const yangiNoyob = await noyobSummaTop(asosiySumma, db)
         let yaratilgan = null
         for (let ur = 0; ur < 5 && !yaratilgan; ur += 1) {

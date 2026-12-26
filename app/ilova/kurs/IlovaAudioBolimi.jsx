@@ -112,6 +112,8 @@ export default function IlovaAudioBolimi({
   kurs,
   audiolar = [],
   sinovHuquqi = null,
+  tema = 'dark',
+  registerBackInterceptor = null,
   onTolovOch,
   onHolatYangilandi,
   onAudioOchish,
@@ -169,6 +171,24 @@ export default function IlovaAudioBolimi({
 
   const [diktorSheetOchiq, setDiktorSheetOchiq] = useState(false)
   const [pdfOchiq, setPdfOchiq] = useState(false)
+  const posBucket = Math.floor(joriySoniya / 10)
+  const joriySoniyaRef = useRef(joriySoniya)
+  joriySoniyaRef.current = joriySoniya
+
+  useEffect(() => {
+    if (!registerBackInterceptor || (!diktorSheetOchiq && !pdfOchiq)) return undefined
+    return registerBackInterceptor(() => {
+      if (pdfOchiq) {
+        setPdfOchiq(false)
+        return true
+      }
+      if (diktorSheetOchiq) {
+        setDiktorSheetOchiq(false)
+        return true
+      }
+      return false
+    })
+  }, [registerBackInterceptor, diktorSheetOchiq, pdfOchiq])
   const [xatoMatn, setXatoMatn] = useState('')
   const [muqovaXatoId, setMuqovaXatoId] = useState('')
   const [mahalliyTinglash, setMahalliyTinglash] = useState(() => keshdanTinglashOl(audiolar, kesh))
@@ -1139,11 +1159,11 @@ export default function IlovaAudioBolimi({
         media.setPositionState({
           duration: jamiSoniya,
           playbackRate: tezlik,
-          position: Math.max(0, Math.min(jamiSoniya, joriySoniya)),
+          position: Math.max(0, Math.min(jamiSoniya, joriySoniyaRef.current)),
         })
       }
     } catch {}
-  }, [faolBob, oynalmoqda, jamiSoniya, joriySoniya, tezlik])
+  }, [faolBob, oynalmoqda, jamiSoniya, posBucket, tezlik])
 
   useEffect(() => {
     if (audioRef.current) audioRef.current.playbackRate = tezlik
@@ -1510,6 +1530,8 @@ export default function IlovaAudioBolimi({
               <AudioReytingBolimi
                 yangilashKaliti={reytingYangilaKalit}
                 onKitoblargaOt={() => setIchkiTab('kitoblar')}
+                registerBackInterceptor={registerBackInterceptor}
+                tema={tema}
               />
             ) : ichkiTab === 'xatchop' ? (
               <AudioXatchopBolimi
@@ -1580,9 +1602,13 @@ export default function IlovaAudioBolimi({
                         onChange={(e) => {
                           setSurilayotganSoniya(Number(e.target.value))
                         }}
+                        onPointerDown={(e) => {
+                          try { e.currentTarget.setPointerCapture(e.pointerId) } catch {}
+                        }}
                         onPointerUp={(e) => scrubberYakunla(e.currentTarget.value)}
                         onPointerCancel={() => setSurilayotganSoniya(null)}
                         onTouchCancel={() => setSurilayotganSoniya(null)}
+                        onBlur={() => setSurilayotganSoniya(null)}
                         onKeyUp={(e) => scrubberYakunla(e.currentTarget.value)}
                         aria-label="Audio vaqt chizig‘i"
                         className={shisha.chiziq}
@@ -1736,7 +1762,7 @@ export default function IlovaAudioBolimi({
                           onChange={(e) => setYangiXatchopMatn(e.target.value)}
                           maxLength={180}
                           placeholder="Eslatma yozing (ixtiyoriy)..."
-                          className="flex-1 min-w-0 min-h-[36px] bg-transparent text-xs text-[var(--ilova-text)] placeholder:text-[var(--ilova-muted)] focus:outline-none"
+                          className="flex-1 min-w-0 min-h-[44px] bg-transparent text-[16px] sm:text-sm text-[var(--ilova-text)] placeholder:text-[var(--ilova-muted)] focus:outline-none"
                           onKeyDown={(e) => {
                             if (e.key === 'Enter' && yangiXatchopMatn.trim()) {
                               xatchopTahrirla(yangiXatchopEslatmaId, yangiXatchopMatn)
@@ -1751,7 +1777,7 @@ export default function IlovaAudioBolimi({
                               ? xatchopTahrirla(yangiXatchopEslatmaId, yangiXatchopMatn)
                               : setYangiXatchopEslatmaId('')
                           }
-                          className="shrink-0 min-h-[34px] rounded-xl border border-emerald-400/40 bg-emerald-500/20 px-3.5 text-xs font-extrabold text-[var(--ilova-accent)]"
+                          className="shrink-0 min-h-[44px] rounded-xl border border-emerald-400/40 bg-emerald-500/20 px-3.5 text-xs font-extrabold text-[var(--ilova-accent)]"
                         >
                           {yangiXatchopMatn.trim() ? 'Saqlash' : 'Tayyor'}
                         </button>
@@ -1770,6 +1796,7 @@ export default function IlovaAudioBolimi({
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'space-between',
+                            minHeight: 44,
                             padding: '11px 16px',
                             fontSize: '0.82rem',
                             fontWeight: 750,
@@ -1799,7 +1826,7 @@ export default function IlovaAudioBolimi({
                       <button
                         type="button"
                         onClick={ovozniYoq}
-                        className="w-full flex items-center justify-center gap-2 rounded-2xl border border-amber-400/45 bg-amber-500/15 px-3.5 py-2.5 text-xs font-bold text-amber-700 dark:text-amber-200"
+                        className="w-full flex items-center justify-center gap-2 rounded-2xl border border-amber-400/45 bg-amber-500/15 px-3.5 py-2.5 text-xs font-bold text-amber-200"
                       >
                         <Ikon nom="ovoz" olcham={15} />
                         <span>Ovoz o‘chiq — yoqish uchun bosing</span>
@@ -1856,7 +1883,7 @@ export default function IlovaAudioBolimi({
                       value={qidiruv}
                       onChange={(e) => setQidiruv(e.target.value)}
                       placeholder="Mavzu qidirish..."
-                      className="w-full min-h-[44px] bg-transparent pl-10 pr-4 text-sm text-[var(--ilova-text)] placeholder:text-[var(--ilova-muted)] focus:outline-none"
+                      className="w-full min-h-[44px] bg-transparent pl-10 pr-4 text-[16px] sm:text-sm text-[var(--ilova-text)] placeholder:text-[var(--ilova-muted)] focus:outline-none"
                     />
                   </div>
 
@@ -1987,6 +2014,7 @@ export default function IlovaAudioBolimi({
               ovozlar={tanlangan?.ovozlar || []}
               faolSlug={faolOvoz?.diktorSlug || ''}
               ovozManbalar={joriyOvozManbalar}
+              tema={tema}
               onTanla={diktorniTanla}
               onNamunaBoshlandi={() => {
                 if (audioRef.current && !audioRef.current.paused) {
@@ -1998,14 +2026,16 @@ export default function IlovaAudioBolimi({
             {/* O‘zimizning himoyalangan canvas PDF o‘quvchi (document.body ga portal, audio fonda chalingan holda!) */}
             {pdfOchiq && tanlangan?.pdfBor && typeof document !== 'undefined' &&
               createPortal(
-                <IlovaQollanmaPleyer
-                  qollanma={{ nomi: tanlangan.nomi, betlarSoni: tanlangan.pdfBetlar || 1 }}
-                  pdfStreamUrl={`/api/ilova/kurs/audio?audioId=${encodeURIComponent(tanlangan.id)}&pdf=1`}
-                  faqatKorish
-                  username={foydalanuvchiNomi}
-                  userId={foydalanuvchiId}
-                  onYopish={() => setPdfOchiq(false)}
-                />,
+                <div data-tema={tema} className="jda-ilova-qobiq">
+                  <IlovaQollanmaPleyer
+                    qollanma={{ nomi: tanlangan.nomi, betlarSoni: tanlangan.pdfBetlar || 1 }}
+                    pdfStreamUrl={`/api/ilova/kurs/audio?audioId=${encodeURIComponent(tanlangan.id)}&pdf=1`}
+                    faqatKorish
+                    username={foydalanuvchiNomi}
+                    userId={foydalanuvchiId}
+                    onYopish={() => setPdfOchiq(false)}
+                  />
+                </div>,
                 document.body,
               )}
           </div>,

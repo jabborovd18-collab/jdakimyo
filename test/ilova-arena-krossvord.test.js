@@ -5,6 +5,7 @@ import { register } from 'node:module'
 import { describe, test, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
 
+process.env.NEXTAUTH_SECRET = process.env.NEXTAUTH_SECRET || 'jda-test-secret-0123456789abcdef'
 register('./helpers/ilova-loader-hooks.mjs', import.meta.url)
 
 const { mockState, resetMocks } = await import('./helpers/mocks/state.mjs')
@@ -184,12 +185,24 @@ describe('/api/ilova/kurs/arena-krossvord server verifikatsiyasi va bulut sinxro
     )
     assert.equal(badHint.status, 400)
 
-    // To'g'ri javob -> 200 + 1 LP
+    // cwToken yo'q -> 400
+    const noTokRes = await cwRoute.POST(
+      reqJson('http://localhost/api/ilova/kurs/arena-krossvord', {
+        k: 0,
+        javoblar: et0.sozlar,
+        hints: 0,
+      }),
+    )
+    assert.equal(noTokRes.status, 400)
+
+    // To'g'ri javob + valid cwToken -> 200 + 1 LP
+    const validTok = cwLib.krossvordTokenYarat({ userId: 'u1', k: 0, boshlanganAt: Date.now() - 15_000 })
     const okRes = await cwRoute.POST(
       reqJson('http://localhost/api/ilova/kurs/arena-krossvord', {
         k: 0,
         javoblar: et0.sozlar,
         hints: 1,
+        cwToken: validTok,
       }),
     )
     assert.equal(okRes.status, 200)
@@ -198,11 +211,13 @@ describe('/api/ilova/kurs/arena-krossvord server verifikatsiyasi va bulut sinxro
     assert.equal(okData.arenaProfil.jamiLp, 1)
 
     // Qayta yuborish -> dublikat, 0 LP
+    const dupTok = cwLib.krossvordTokenYarat({ userId: 'u1', k: 0, boshlanganAt: Date.now() - 15_000 })
     const dupRes = await cwRoute.POST(
       reqJson('http://localhost/api/ilova/kurs/arena-krossvord', {
         k: 0,
         javoblar: et0.sozlar,
         hints: 0,
+        cwToken: dupTok,
       }),
     )
     assert.equal(dupRes.status, 200)
@@ -221,14 +236,16 @@ describe('/api/ilova/kurs/arena-krossvord server verifikatsiyasi va bulut sinxro
   test('1 daqiqada 6 tadan ko‘p yangi krossvord topshirish 429 bilan cheklanadi', async () => {
     for (let k = 0; k < 6; k++) {
       const et = cwLib.krossvordEtalonOl(k)
+      const tok = cwLib.krossvordTokenYarat({ userId: 'u1', k, boshlanganAt: Date.now() - 15_000 })
       const r = await cwRoute.POST(
-        reqJson('http://localhost/api/ilova/kurs/arena-krossvord', { k, javoblar: et.sozlar, hints: 0 }),
+        reqJson('http://localhost/api/ilova/kurs/arena-krossvord', { k, javoblar: et.sozlar, hints: 0, cwToken: tok }),
       )
       assert.equal(r.status, 200)
     }
     const et6 = cwLib.krossvordEtalonOl(6)
+    const tok6 = cwLib.krossvordTokenYarat({ userId: 'u1', k: 6, boshlanganAt: Date.now() - 15_000 })
     const r7 = await cwRoute.POST(
-      reqJson('http://localhost/api/ilova/kurs/arena-krossvord', { k: 6, javoblar: et6.sozlar, hints: 0 }),
+      reqJson('http://localhost/api/ilova/kurs/arena-krossvord', { k: 6, javoblar: et6.sozlar, hints: 0, cwToken: tok6 }),
     )
     assert.equal(r7.status, 429)
   })

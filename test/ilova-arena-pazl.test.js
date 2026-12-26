@@ -5,6 +5,7 @@ import { register } from 'node:module'
 import { describe, test, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
 
+process.env.NEXTAUTH_SECRET = process.env.NEXTAUTH_SECRET || 'jda-test-secret-0123456789abcdef'
 register('./helpers/ilova-loader-hooks.mjs', import.meta.url)
 
 const { mockState, resetMocks } = await import('./helpers/mocks/state.mjs')
@@ -92,25 +93,29 @@ describe('lib/ilova-pazl HMAC token, yordam limiti va minimal vaqt', () => {
     const tok = pazlLib.pazlTokenYarat({ userId: 'u1', rasm: 7, olcham: 5, boshlanganAt: t0 })
 
     // Boshqa foydalanuvchi rad etiladi
-    assert.equal(pazlLib.pazlYakunTekshir({ token: tok, userId: 'u2', yordamSoni: 0, hozir: t0 + 25_000 }).ok, false)
+    assert.equal(pazlLib.pazlYakunTekshir({ token: tok, userId: 'u2', yordamSoni: 0, yurishlar: 25, hozir: t0 + 25_000 }).ok, false)
 
     // Soxta o'zgartirilgan token rad etiladi
-    assert.equal(pazlLib.pazlYakunTekshir({ token: tok + 'x', userId: 'u1', yordamSoni: 0, hozir: t0 + 25_000 }).ok, false)
+    assert.equal(pazlLib.pazlYakunTekshir({ token: tok + 'x', userId: 'u1', yordamSoni: 0, yurishlar: 25, hozir: t0 + 25_000 }).ok, false)
 
     // 5x5 uchun < 15s (masalan 4s) rad etiladi
-    assert.equal(pazlLib.pazlYakunTekshir({ token: tok, userId: 'u1', yordamSoni: 0, hozir: t0 + 4_000 }).ok, false)
+    assert.equal(pazlLib.pazlYakunTekshir({ token: tok, userId: 'u1', yordamSoni: 0, yurishlar: 25, hozir: t0 + 4_000 }).ok, false)
 
     // 5x5 uchun yordamSoni > 3 (masalan 4) rad etiladi
-    assert.equal(pazlLib.pazlYakunTekshir({ token: tok, userId: 'u1', yordamSoni: 4, hozir: t0 + 25_000 }).ok, false)
+    assert.equal(pazlLib.pazlYakunTekshir({ token: tok, userId: 'u1', yordamSoni: 4, yurishlar: 25, hozir: t0 + 25_000 }).ok, false)
 
-    // To'g'ri vaqt (>=15s, <=300s+10s) va yordam (<=3) o'tadi
-    const ok = pazlLib.pazlYakunTekshir({ token: tok, userId: 'u1', yordamSoni: 3, hozir: t0 + 20_000 })
+    // yurishlar yo'q yoki kam bo'lsa rad etiladi
+    assert.equal(pazlLib.pazlYakunTekshir({ token: tok, userId: 'u1', yordamSoni: 0, hozir: t0 + 25_000 }).ok, false)
+    assert.equal(pazlLib.pazlYakunTekshir({ token: tok, userId: 'u1', yordamSoni: 0, yurishlar: 1, hozir: t0 + 25_000 }).ok, false)
+
+    // To'g'ri vaqt (>=15s, <=300s+10s), yurishlar (>=12) va yordam (<=3) o'tadi
+    const ok = pazlLib.pazlYakunTekshir({ token: tok, userId: 'u1', yordamSoni: 3, yurishlar: 25, hozir: t0 + 20_000 })
     assert.equal(ok.ok, true)
     assert.equal(ok.rasm, 7)
     assert.equal(ok.olcham, 5)
 
     // Maksimal vaqt chegarasidan oshsa (5x5: 300s + 10s = 310s -> 315s) yutqazdi=true bilan rad etiladi
-    const expired = pazlLib.pazlYakunTekshir({ token: tok, userId: 'u1', yordamSoni: 0, hozir: t0 + 315_000 })
+    const expired = pazlLib.pazlYakunTekshir({ token: tok, userId: 'u1', yordamSoni: 0, yurishlar: 25, hozir: t0 + 315_000 })
     assert.equal(expired.ok, false)
     assert.equal(expired.yutqazdi, true)
   })
@@ -157,7 +162,7 @@ describe('/api/ilova/kurs/arena-pazl API va anti-cheat', () => {
     // Vaqti o'tgan (3x3: > 120s + 10s) token -> 400 va yutqazdi=true
     const lateTok = pazlLib.pazlTokenYarat({ userId: 'u1', rasm: 4, olcham: 3, boshlanganAt: Date.now() - 140_000 })
     const lateRes = await pazlRoute.POST(
-      reqJson('http://localhost/api/ilova/kurs/arena-pazl', { action: 'yakunla', token: lateTok, yordamSoni: 0 }),
+      reqJson('http://localhost/api/ilova/kurs/arena-pazl', { action: 'yakunla', token: lateTok, yordamSoni: 0, yurishlar: 9 }),
     )
     assert.equal(lateRes.status, 400)
     const lateData = await lateRes.json()
@@ -165,14 +170,20 @@ describe('/api/ilova/kurs/arena-pazl API va anti-cheat', () => {
 
     // Darhol (<5s) yakunlash -> 400
     const fast = await pazlRoute.POST(
-      reqJson('http://localhost/api/ilova/kurs/arena-pazl', { action: 'yakunla', token: sd.token, yordamSoni: 0 }),
+      reqJson('http://localhost/api/ilova/kurs/arena-pazl', { action: 'yakunla', token: sd.token, yordamSoni: 0, yurishlar: 9 }),
     )
     assert.equal(fast.status, 400)
 
-    // 10s oldin boshlangan haqiqiy imzoli token -> +1 LP
+    // yurishlar yo'q -> 400
     const validTok = pazlLib.pazlTokenYarat({ userId: 'u1', rasm: 4, olcham: 3, boshlanganAt: Date.now() - 10_000 })
+    const noMoves = await pazlRoute.POST(
+      reqJson('http://localhost/api/ilova/kurs/arena-pazl', { action: 'yakunla', token: validTok, yordamSoni: 0 }),
+    )
+    assert.equal(noMoves.status, 400)
+
+    // 10s oldin boshlangan haqiqiy imzoli token + yurishlar -> +1 LP
     const okRes = await pazlRoute.POST(
-      reqJson('http://localhost/api/ilova/kurs/arena-pazl', { action: 'yakunla', token: validTok, yordamSoni: 2 }),
+      reqJson('http://localhost/api/ilova/kurs/arena-pazl', { action: 'yakunla', token: validTok, yordamSoni: 2, yurishlar: 9 }),
     )
     assert.equal(okRes.status, 200)
     const okData = await okRes.json()
@@ -182,7 +193,7 @@ describe('/api/ilova/kurs/arena-pazl API va anti-cheat', () => {
 
     // Dublikat -> 0 LP
     const dupRes = await pazlRoute.POST(
-      reqJson('http://localhost/api/ilova/kurs/arena-pazl', { action: 'yakunla', token: validTok, yordamSoni: 0 }),
+      reqJson('http://localhost/api/ilova/kurs/arena-pazl', { action: 'yakunla', token: validTok, yordamSoni: 0, yurishlar: 9 }),
     )
     const dupData = await dupRes.json()
     assert.equal(dupData.qoshildi, 0)
@@ -199,13 +210,13 @@ describe('/api/ilova/kurs/arena-pazl API va anti-cheat', () => {
     for (let r = 0; r < 6; r++) {
       const tok = pazlLib.pazlTokenYarat({ userId: 'u1', rasm: r, olcham: 3, boshlanganAt: Date.now() - 12_000 })
       const res = await pazlRoute.POST(
-        reqJson('http://localhost/api/ilova/kurs/arena-pazl', { action: 'yakunla', token: tok, yordamSoni: 0 }),
+        reqJson('http://localhost/api/ilova/kurs/arena-pazl', { action: 'yakunla', token: tok, yordamSoni: 0, yurishlar: 9 }),
       )
       assert.equal(res.status, 200)
     }
     const tok7 = pazlLib.pazlTokenYarat({ userId: 'u1', rasm: 6, olcham: 3, boshlanganAt: Date.now() - 12_000 })
     const r7 = await pazlRoute.POST(
-      reqJson('http://localhost/api/ilova/kurs/arena-pazl', { action: 'yakunla', token: tok7, yordamSoni: 0 }),
+      reqJson('http://localhost/api/ilova/kurs/arena-pazl', { action: 'yakunla', token: tok7, yordamSoni: 0, yurishlar: 9 }),
     )
     assert.equal(r7.status, 429)
   })

@@ -258,6 +258,7 @@ describe('V3 Audit — Qayta ochilgan xatolar va integratsiya himoyasi', () => {
   test('tolov + webhook: SHA-256 chekHash 409, Click Prepare (-4 dublikat) va Payme CheckPerformTransaction/GetStatement', async () => {
     process.env.PAYME_MERCHANT_KEY = 'payme-secret'
     process.env.CLICK_SECRET_KEY = 'click-secret'
+    process.env.CLICK_SERVICE_ID = '99'
     mockState.session = { user: { id: 'u1', role: 'bakalavr' } }
 
     mockState.prisma = {
@@ -621,6 +622,7 @@ describe('V3 Audit — Qayta ochilgan xatolar va integratsiya himoyasi', () => {
 
   test('V4 Audit: S-02, S-03, S-04, K-03, K-05, P-02 runtime himoyasi', async () => {
     process.env.CLICK_SECRET_KEY = 'click-secret'
+    process.env.CLICK_SERVICE_ID = '99'
     process.env.PAYME_MERCHANT_KEY = 'payme-secret'
 
     // 1. S-02: Expired jarayonda urinish testOzlashtirishHolati seriyasini uzadi

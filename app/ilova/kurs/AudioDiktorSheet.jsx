@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom'
 import Ikon from '@/components/Ikon'
 import { ilovaFetch } from '@/lib/ilova-fetch'
 import { diktorJinsi, diktorTavsifi } from '@/lib/ilova-audio'
+import { scrollQulfla } from '@/lib/scroll-qulf'
 
 function vaqtFormat(soniya) {
   const s = Math.max(0, Math.floor(Number(soniya) || 0))
@@ -25,6 +26,7 @@ export default function AudioDiktorSheet({
   ovozManbalar = {},
   onTanla,
   onNamunaBoshlandi,
+  tema = 'dark',
 }) {
   const [namunaSlug, setNamunaSlug] = useState('')
   const [namunaYuklanmoqda, setNamunaYuklanmoqda] = useState('')
@@ -68,11 +70,13 @@ export default function AudioDiktorSheet({
 
   useEffect(() => {
     if (!ochiq) return
+    const qulfOch = scrollQulfla()
     const onKey = (e) => {
       if (e.key === 'Escape') onYopishRef.current?.()
     }
     window.addEventListener('keydown', onKey)
     return () => {
+      qulfOch()
       window.removeEventListener('keydown', onKey)
       namunaniToxtat()
     }
@@ -83,8 +87,8 @@ export default function AudioDiktorSheet({
   const ayollar = ovozlar.filter((o) => diktorJinsi(o.diktorSlug, o.diktorNomi) === 'ayol')
   const erkaklar = ovozlar.filter((o) => diktorJinsi(o.diktorSlug, o.diktorNomi) !== 'ayol')
   const guruhlar = [
-    ...(ayollar.length > 0 ? [{ nom: 'Ayol ovozlari', royxat: ayollar, rang: 'text-pink-500 dark:text-pink-300' }] : []),
-    ...(erkaklar.length > 0 ? [{ nom: 'Erkak ovozlari', royxat: erkaklar, rang: 'text-cyan-600 dark:text-cyan-300' }] : []),
+    ...(ayollar.length > 0 ? [{ nom: 'Ayol ovozlari', royxat: ayollar, rang: tema === 'light' ? 'text-pink-600' : 'text-pink-300' }] : []),
+    ...(erkaklar.length > 0 ? [{ nom: 'Erkak ovozlari', royxat: erkaklar, rang: tema === 'light' ? 'text-cyan-700' : 'text-cyan-300' }] : []),
   ]
 
   const namunaEshit = async (e, ovoz) => {
@@ -165,7 +169,8 @@ export default function AudioDiktorSheet({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[90] flex items-end sm:items-center justify-center bg-black/65 backdrop-blur-sm p-0 sm:p-4"
+      data-tema={tema}
+      className="jda-ilova-qobiq fixed inset-0 z-[90] flex items-end sm:items-center justify-center bg-black/65 backdrop-blur-sm p-0 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label="Diktor ovozini tanlash"
@@ -197,7 +202,7 @@ export default function AudioDiktorSheet({
               onYopish?.()
             }}
             aria-label="Yopish"
-            className="flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--ilova-border)] bg-[var(--ilova-surface)] text-[var(--ilova-text)]"
+            className="flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--ilova-border)] bg-[var(--ilova-surface)] text-[var(--ilova-text)]"
           >
             <Ikon nom="yopish" olcham={16} />
           </button>
@@ -208,7 +213,7 @@ export default function AudioDiktorSheet({
           style={{ paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}
         >
           {namunaXato && (
-            <div className="rounded-xl border border-amber-400/40 bg-amber-500/15 px-3 py-2 text-xs font-medium text-amber-700 dark:text-amber-200">
+            <div className={`rounded-xl border border-amber-400/40 bg-amber-500/15 px-3 py-2 text-xs font-medium ${tema === 'light' ? 'text-amber-800' : 'text-amber-200'}`}>
               {namunaXato}
             </div>
           )}
@@ -228,28 +233,21 @@ export default function AudioDiktorSheet({
                   return (
                     <div
                       key={o.id || o.diktorSlug}
-                      onClick={() => {
-                        namunaniToxtat()
-                        onTanla?.(o.diktorSlug)
-                        onYopish?.()
-                      }}
-                      role="button"
-                      tabIndex={0}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault()
-                          namunaniToxtat()
-                          onTanla?.(o.diktorSlug)
-                          onYopish?.()
-                        }
-                      }}
-                      className={`flex items-center justify-between gap-3 rounded-2xl border px-3.5 py-3 cursor-pointer transition ${
+                      className={`flex items-center justify-between gap-2 rounded-2xl border pr-2.5 transition ${
                         faol
                           ? 'border-emerald-500/60 bg-emerald-500/12 shadow-sm'
                           : 'border-[var(--ilova-border)] bg-[var(--ilova-surface)] hover:border-emerald-400/40'
                       }`}
                     >
-                      <div className="flex items-center gap-3 min-w-0">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          namunaniToxtat()
+                          onTanla?.(o.diktorSlug)
+                          onYopish?.()
+                        }}
+                        className="flex flex-1 min-w-0 min-h-[56px] items-center gap-3 px-3.5 py-2.5 text-left"
+                      >
                         <div
                           className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
                             faol
@@ -267,13 +265,13 @@ export default function AudioDiktorSheet({
                             {o.davomiylikSoniya ? vaqtFormat(o.davomiylikSoniya) : tavsif}
                           </div>
                         </div>
-                      </div>
+                      </button>
 
                       <button
                         type="button"
                         onClick={(e) => namunaEshit(e, o)}
                         disabled={yuklanyapti}
-                        className={`shrink-0 inline-flex items-center gap-1.5 min-h-[36px] rounded-xl border px-3 text-xs font-bold transition ${
+                        className={`shrink-0 inline-flex items-center gap-1.5 min-h-[44px] rounded-xl border px-3 text-xs font-bold transition ${
                           namunaIjroda
                             ? 'border-emerald-500/60 bg-emerald-500/20 text-[var(--ilova-accent)]'
                             : 'border-[var(--ilova-border)] bg-[var(--ilova-surface-soft)] text-[var(--ilova-text)]'

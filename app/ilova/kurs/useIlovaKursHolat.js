@@ -1,11 +1,13 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { usePathname } from 'next/navigation'
 import toast from 'react-hot-toast'
 import { ilovaFetch } from '@/lib/ilova-fetch'
 import { scrollQulfla } from '@/lib/scroll-qulf'
 import { FAQAT_BEPUL } from './ilovaBepulBosqich'
 import { ILOVA_BOLIMLAR, ilovaBolimManzili, ilovaYoldanBolimOl } from '@/lib/ilova-marshrut'
+import { ichkiWebViewBrauzermi } from '@/lib/ilova-brauzer-muhit'
 import {
   bildirishnomaRuxsatiHolati,
   pushgaUlan,
@@ -13,6 +15,7 @@ import {
 } from '@/lib/ilova-push-client'
 
 const HOLAT_KESH = 'jda_ilova_holat_cache_v1'
+const HOLAT_TTL_MS = 24 * 60 * 60 * 1000
 const HOLAT_UID_KESH = 'jda_ilova_uid_v1'
 const REYTING_KESH = 'jda_ilova_reyting_cache_v1'
 const KIRISH_SESSIYA_KESH = 'jda_ilova_kirish_sessiya_v2'
@@ -32,6 +35,7 @@ function tarixHolatiQosh(qoshimcha) {
 }
 
 export function useIlovaKursHolat() {
+  const pathname = usePathname()
   const [yuklanmoqda, setYuklanmoqda] = useState(true)
   const [holat, setHolat] = useState(null)
   const [reytingKesh, setReytingKesh] = useState(null)
@@ -83,12 +87,13 @@ export function useIlovaKursHolat() {
   const [backInterceptorSoni, setBackInterceptorSoni] = useState(0)
   const testOchReqRef = useRef(0)
 
-  const registerBackInterceptor = useCallback((fn) => {
-    backInterceptorStackRef.current = [...backInterceptorStackRef.current, fn]
-    setBackInterceptorSoni(backInterceptorStackRef.current.length)
+  const registerBackInterceptor = useCallback((fn, opts = {}) => {
+    const entry = { fn, tarixsiz: Boolean(opts?.tarixsiz) }
+    backInterceptorStackRef.current = [...backInterceptorStackRef.current, entry]
+    setBackInterceptorSoni(backInterceptorStackRef.current.filter((e) => !e.tarixsiz).length)
     return () => {
-      backInterceptorStackRef.current = backInterceptorStackRef.current.filter((f) => f !== fn)
-      setBackInterceptorSoni(backInterceptorStackRef.current.length)
+      backInterceptorStackRef.current = backInterceptorStackRef.current.filter((e) => e !== entry)
+      setBackInterceptorSoni(backInterceptorStackRef.current.filter((e) => !e.tarixsiz).length)
     }
   }, [])
 
@@ -115,6 +120,11 @@ export function useIlovaKursHolat() {
     }
   }, [])
 
+  const patchHolat = useCallback((updater) => {
+    sorovRef.current += 1
+    setHolat(updater)
+  }, [])
+
   const temaTanla = useCallback((yangiTema) => {
     const t = yangiTema === 'light' ? 'light' : 'dark'
     setTemaState(t)
@@ -122,6 +132,7 @@ export function useIlovaKursHolat() {
       localStorage.setItem(TEMA_KESH, t)
     } catch {}
     if (typeof document !== 'undefined') {
+      document.documentElement.dataset.tema = t
       const meta = document.querySelector('meta[name="theme-color"]')
       if (meta) meta.setAttribute('content', t === 'light' ? '#eef5fb' : '#060911')
     }
@@ -154,11 +165,11 @@ export function useIlovaKursHolat() {
   useEffect(() => {
     try {
       const saqTema = localStorage.getItem(TEMA_KESH)
-      if (saqTema === 'light' || saqTema === 'dark') {
-        setTemaState(saqTema)
-        const meta = document.querySelector('meta[name="theme-color"]')
-        if (meta) meta.setAttribute('content', saqTema === 'light' ? '#eef5fb' : '#060911')
-      }
+      const effTema = saqTema === 'light' || saqTema === 'dark' ? saqTema : 'dark'
+      setTemaState(effTema)
+      document.documentElement.dataset.tema = effTema
+      const meta = document.querySelector('meta[name="theme-color"]')
+      if (meta) meta.setAttribute('content', effTema === 'light' ? '#eef5fb' : '#060911')
       const uid = localStorage.getItem(HOLAT_UID_KESH) || ''
       const saqMaqsad = uid ? localStorage.getItem(`${MAQSAD_KESH}_${uid}`) : null
       if (saqMaqsad) setMaqsadKursState(saqMaqsad)
@@ -179,6 +190,11 @@ export function useIlovaKursHolat() {
       const saqlangan = localStorage.getItem(`${HOLAT_KESH}_${uid}`)
       if (!saqlangan) return false
       const parsed = JSON.parse(saqlangan)
+      const saqlanganAt = Number(parsed?._saqlanganAt) || 0
+      if (saqlanganAt > 0 && Date.now() - saqlanganAt > HOLAT_TTL_MS) {
+        localStorage.removeItem(`${HOLAT_KESH}_${uid}`)
+        return false
+      }
       if (parsed?.authenticated && String(parsed.user?.userId || parsed.user?.id || '') === uid) {
         const rSaq = localStorage.getItem(`${REYTING_KESH}_${uid}`)
         if (rSaq) {
@@ -203,11 +219,40 @@ export function useIlovaKursHolat() {
     setSinxron('kutish')
     oxirgiSyncMsRef.current = Date.now()
     try {
+      let platformaSarlavha = 'desktop_web'
+      if (typeof window !== 'undefined' && typeof navigator !== 'undefined') {
+        const ua = navigator.userAgent || ''
+        const isIos = /iPhone|iPad|iPod/i.test(ua)
+        const isAndroid = /Android/i.test(ua)
+        const isStandalone =
+          Boolean(window.navigator.standalone) || window.matchMedia('(display-mode: standalone)').matches
+        if (isStandalone && isIos) platformaSarlavha = 'ios_pwa'
+        else if (isStandalone && isAndroid) platformaSarlavha = 'android_pwa'
+        else if (isStandalone) platformaSarlavha = 'android_pwa'
+        else if (isIos || isAndroid || /Mobile/i.test(ua)) platformaSarlavha = 'mobile_web'
+      }
       const res = await ilovaFetch('/api/ilova/kurs/holat', {
         cache: 'no-store',
         timeoutMs: 20000,
         retry: 1,
+        headers: { 'x-ilova-platforma': platformaSarlavha },
       })
+      if (res.status === 401) {
+        try {
+          const oldUid = localStorage.getItem(HOLAT_UID_KESH) || ''
+          if (oldUid) {
+            localStorage.removeItem(`${HOLAT_KESH}_${oldUid}`)
+            localStorage.removeItem(`${REYTING_KESH}_${oldUid}`)
+          }
+          localStorage.removeItem(HOLAT_UID_KESH)
+          localStorage.removeItem(HOLAT_KESH)
+          localStorage.removeItem(REYTING_KESH)
+        } catch {}
+        setReytingKesh(null)
+        setHolat({ authenticated: false, kirishRuxsati: false })
+        setSinxron('tayyor')
+        return
+      }
       const data = await res.json()
       if (tartib !== sorovRef.current) return
       if (!res.ok || typeof data?.authenticated !== 'boolean') throw new Error('Hisob holati olinmadi')
@@ -232,12 +277,23 @@ export function useIlovaKursHolat() {
             }
             if (yangiUid) localStorage.setItem(HOLAT_UID_KESH, yangiUid)
             const { user: _u, ...qolgan } = data
-            const _k = ['id', 'userId', 'username', 'fullName', 'avatar', 'role', 'totalPoints', 'experience', 'level', 'currentStreak', 'university', 'bio', 'createdAt', 'telegramUlanish']
+            const _k = ['id', 'userId', 'username', 'fullName', 'avatar', 'role', 'totalPoints', 'experience', 'level', 'daraja', 'currentStreak', 'university', 'bio', 'createdAt', 'telegramUlanish', 'notificationSettings', '_count']
             const tozaUser = _u ? Object.fromEntries(_k.filter((k) => k in _u).map((k) => [k, _u[k]])) : null
-            localStorage.setItem(
-              yangiUid ? `${HOLAT_KESH}_${yangiUid}` : HOLAT_KESH,
-              JSON.stringify({ ...qolgan, user: tozaUser }),
-            )
+            const keshKalit = yangiUid ? `${HOLAT_KESH}_${yangiUid}` : HOLAT_KESH
+            const keshQiymat = JSON.stringify({ ...qolgan, user: tozaUser, _saqlanganAt: Date.now() })
+            try {
+              localStorage.setItem(keshKalit, keshQiymat)
+            } catch (err) {
+              if (err?.name === 'QuotaExceededError') {
+                for (let i = localStorage.length - 1; i >= 0; i -= 1) {
+                  const k = localStorage.key(i)
+                  if (k && (k.startsWith('jda_ilova_test_') || k.startsWith(`${REYTING_KESH}_`))) {
+                    localStorage.removeItem(k)
+                  }
+                }
+                localStorage.setItem(keshKalit, keshQiymat)
+              }
+            }
             localStorage.removeItem(HOLAT_KESH)
           } else {
             if (oldUid) {
@@ -315,6 +371,7 @@ export function useIlovaKursHolat() {
       moslashOchiq &&
       holat?.authenticated &&
       holat?.kirishRuxsati &&
+      holat?.obunaliRuxsat &&
       !kirishKorinmoqda &&
       !ornatishModal,
   )
@@ -381,6 +438,7 @@ export function useIlovaKursHolat() {
     (aktivMashq ? 1 : 0) +
     (aktivTest ? 1 : 0) +
     (ichkiKursOchiq ? 1 : 0) +
+    (arenaOyinOchiq ? 1 : 0) +
     backInterceptorSoni +
     (tab !== 'markaz' ? 1 : 0)
 
@@ -401,6 +459,40 @@ export function useIlovaKursHolat() {
     tab,
   }
   const historyQavatRef = useRef(0)
+  useEffect(() => {
+    if (typeof window === 'undefined' || !pathname) return
+    try {
+      const { bolim } = ilovaYoldanBolimOl(pathname, window.location.search)
+      if (NAV_TABLAR.includes(bolim) && bolim !== backHolatRef.current.tab) {
+        setTabState(bolim)
+        if (historyQavatRef.current === 0 && bolim !== 'markaz') {
+          historyQavatRef.current = 1
+        }
+      }
+    } catch {}
+  }, [pathname])
+
+  const aktifUid = String(holat?.user?.userId || holat?.user?.id || '')
+  useEffect(() => {
+    if (!aktifUid) {
+      setMaqsadKursState('kimyo-0-dan')
+      setMoslashOchiq(false)
+      setPushTaklifKorinadi(false)
+      return
+    }
+    try {
+      const saqMaqsad = localStorage.getItem(`${MAQSAD_KESH}_${aktifUid}`)
+      setMaqsadKursState(saqMaqsad || 'kimyo-0-dan')
+      setMoslashOchiq(Boolean(!FAQAT_BEPUL && holat?.obunaliRuxsat && !localStorage.getItem(`${MOSLASH_KESH}_${aktifUid}`)))
+      const yopilgan = localStorage.getItem(`jda_push_taklif_yopildi_${aktifUid}`) === '1'
+      if (!yopilgan && webPushQollanadimi() && bildirishnomaRuxsatiHolati() === 'default') {
+        setPushTaklifKorinadi(true)
+      } else {
+        setPushTaklifKorinadi(false)
+      }
+    } catch {}
+  }, [aktifUid, holat?.obunaliRuxsat])
+
   useEffect(() => {
     if (typeof window === 'undefined') return undefined
     const tozaManzil = ilovaBolimManzili(backHolatRef.current.tab || 'markaz', {
@@ -451,7 +543,8 @@ export function useIlovaKursHolat() {
         const stack = backInterceptorStackRef.current
         let ushlandi = false
         for (let i = stack.length - 1; i >= 0; i -= 1) {
-          if (stack[i]?.() === true) {
+          const fn = typeof stack[i] === 'function' ? stack[i] : stack[i]?.fn
+          if (fn?.() === true) {
             ushlandi = true
             break
           }
@@ -460,6 +553,17 @@ export function useIlovaKursHolat() {
           if (qaytaTimer) clearTimeout(qaytaTimer)
           qaytaTimer = setTimeout(() => setBackQaytaTekshir((n) => n + 1), 40)
           return
+        }
+        const { bolim: urlBolim, duelKod: urlDuelKod } = ilovaYoldanBolimOl(
+          window.location.pathname,
+          window.location.search,
+        )
+        if (urlDuelKod) setDuelKod(urlDuelKod)
+        if (urlBolim !== s.tab && NAV_TABLAR.includes(urlBolim)) {
+          setTabState(urlBolim)
+          historyQavatRef.current = urlBolim === 'markaz' ? 0 : 1
+        } else if (s.tab !== 'markaz') {
+          setTab('markaz')
         }
       } else {
         const { bolim: urlBolim, duelKod: urlDuelKod } = ilovaYoldanBolimOl(
@@ -514,18 +618,30 @@ export function useIlovaKursHolat() {
       }
     } catch {}
     const ua = navigator.userAgent || ''
-    setIchkiBrauzer(/Telegram|Instagram|FBAN|FBAV|WebView/i.test(ua))
     const isIos = /iPhone|iPad|iPod/i.test(ua)
     const isStandalone =
-      Boolean(window.navigator.standalone) || window.matchMedia('(display-mode: standalone)').matches
+      Boolean(window.navigator.standalone) ||
+      window.matchMedia('(display-mode: standalone)').matches ||
+      window.matchMedia('(display-mode: fullscreen)').matches ||
+      window.matchMedia('(display-mode: minimal-ui)').matches
+    setIchkiBrauzer(ichkiWebViewBrauzermi({ standalone: isStandalone }))
     setIosSafari(isIos && !isStandalone)
     setStandalone(isStandalone)
+    if (window.__jdaBip) setDeferredPrompt(window.__jdaBip)
     const handler = (e) => {
       e.preventDefault()
+      window.__jdaBip = e
       setDeferredPrompt(e)
     }
+    const ertaHandler = () => {
+      if (window.__jdaBip) setDeferredPrompt(window.__jdaBip)
+    }
     window.addEventListener('beforeinstallprompt', handler)
-    return () => window.removeEventListener('beforeinstallprompt', handler)
+    window.addEventListener('jda-bip', ertaHandler)
+    return () => {
+      window.removeEventListener('beforeinstallprompt', handler)
+      window.removeEventListener('jda-bip', ertaHandler)
+    }
   }, [])
 
   useEffect(() => {
@@ -642,7 +758,7 @@ export function useIlovaKursHolat() {
   }
 
   return {
-    sinxron, masalaOrqaga, testOrqaga, yuklanmoqda, holat, setHolat, reytingKesh, setReytingKesh, tab, setTab, kursFiltr, setKursFiltr,
+    sinxron, masalaOrqaga, testOrqaga, yuklanmoqda, holat, setHolat, patchHolat, reytingKesh, setReytingKesh, tab, setTab, kursFiltr, setKursFiltr,
     aktivTest, setAktivTest, aktivMashq, setAktivMashq, aktivVideolar, setAktivVideolar,
     fokusVideoId, setFokusVideoId, fokusVideoQism, setFokusVideoQism, duelKod, setDuelKod,
     ornatishModal, setOrnatishModal, elonModal, setElonModal, qrSkanerModal, setQrSkanerModal,

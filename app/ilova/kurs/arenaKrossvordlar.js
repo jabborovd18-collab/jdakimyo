@@ -359,7 +359,7 @@ export const SINF_KROSSVORDLAR = [
         8,
         0,
         "KARBORUND",
-        "Kremniy karbid (SiC) ning juda qattiq texnik nomi (9, 13- §)."
+        "Kremniy karbid (SiC) ning juda qattiq texnik nomi (9, 13-§)."
       ],
       [
         0,
@@ -373,7 +373,7 @@ export const SINF_KROSSVORDLAR = [
         11,
         0,
         "KVARS",
-        "Sof kremniy (IV)-oksidning shaffof kristall ko‘rinishi (13– 14-§)."
+        "Sof kremniy (IV)-oksidning shaffof kristall ko‘rinishi (13–14-§)."
       ],
       [
         9,
@@ -588,7 +588,7 @@ export const SINF_KROSSVORDLAR = [
         0,
         14,
         0,
-        "RAFINELLASH",
+        "RAFINERLASH",
         "Mis va boshqa metallarni elektroliz orqali qo‘shimchalardan tozalash."
       ],
       [
@@ -697,7 +697,7 @@ export const SINF_KROSSVORDLAR = [
         10,
         0,
         "KARNALIT",
-        "Kaliy va magniy xloridlari tutgan tabiiy qo‘shaloq tuz (21- §)."
+        "Kaliy va magniy xloridlari tutgan tabiiy qo‘shaloq tuz (21-§)."
       ],
       [
         8,
@@ -819,7 +819,7 @@ export const SINF_KROSSVORDLAR = [
         2,
         1,
         "KALSIT",
-        "Kalsiy karbonatning (CaCO₃) tabiiy kristall minerali (23- §)."
+        "Kalsiy karbonatning (CaCO₃) tabiiy kristall minerali (23-§)."
       ],
       [
         7,
@@ -847,7 +847,7 @@ export const SINF_KROSSVORDLAR = [
         9,
         1,
         "BARIY",
-        "II A guruhda kalsiydan pastda joylashgan og‘ir ishqoriy- yer metalli (23-§)."
+        "II A guruhda kalsiydan pastda joylashgan og‘ir ishqoriy-yer metalli (23-§)."
       ],
       [
         9,
@@ -885,14 +885,14 @@ export const SINF_KROSSVORDLAR = [
         7,
         0,
         "SAPFIR",
-        "Kobalt va temir ionlari sababli ko‘k rangli bo‘lgan qimmatbaho korund (27-§)."
+        "Temir va titan ionlari sababli ko‘k rangli bo‘lgan qimmatbaho korund (27-§)."
       ],
       [
         5,
         9,
         0,
         "AMETIST",
-        "Marganes ionlari aralashgan binafsha rangli qimmatbaho tosh (27-§)."
+        "Temir ionlari aralashgan binafsha rangli kvars (27-§)."
       ],
       [
         12,
@@ -934,7 +934,7 @@ export const SINF_KROSSVORDLAR = [
         2,
         1,
         "SLYUDA",
-        "Tabiatda uchraydigan qatlamli alumosilikat minerali (25- §)."
+        "Tabiatda uchraydigan qatlamli alumosilikat minerali (25-§)."
       ],
       [
         9,
@@ -979,7 +979,7 @@ export const SINF_KROSSVORDLAR = [
         1,
         0,
         "OLTIN",
-        "Eng bolg‘alanuvchan sariq rangli qimmatbaho metall (29- §)."
+        "Eng bolg‘alanuvchan sariq rangli qimmatbaho metall (29-§)."
       ],
       [
         6,
@@ -1094,7 +1094,7 @@ export const SINF_KROSSVORDLAR = [
         2,
         0,
         "SHEYELE",
-        "1774-yilda marganesni kashf etgan shved kimyogari (33- §)."
+        "1774-yilda marganesni kashf etgan shved kimyogari (33-§)."
       ],
       [
         5,
@@ -1164,7 +1164,7 @@ export const SINF_KROSSVORDLAR = [
         6,
         1,
         "FERROXROM",
-        "Xromli temirtoshni koks bilan qaytarib olinadigan xrom- temir qotishmasi (31-§)."
+        "Xromli temirtoshni koks bilan qaytarib olinadigan xrom-temir qotishmasi (31-§)."
       ],
       [
         13,
@@ -1610,7 +1610,7 @@ export const SINF_KROSSVORDLAR = [
         8,
         1,
         "OKTAN",
-        "Benzinning detonatsiyaga chidamliligini baholashda etalon qilinadigan 8 uglerodli alkan."
+        "Sakkiz uglerod atomidan tuzilgan to‘yingan uglevodorod (C₈H₁₈)."
       ]
     ]
   },
@@ -1850,7 +1850,7 @@ export const SINF_KROSSVORDLAR = [
         2,
         0,
         "IZOPREN",
-        "Tabiiy kauchukning monomeri hisoblangan 2- metilbutadiyen-1,3."
+        "Tabiiy kauchukning monomeri hisoblangan 2-metilbutadiyen-1,3."
       ],
       [
         0,

@@ -1,15 +1,18 @@
 'use client'
 
-import { useContext } from 'react'
+import { useContext, useEffect, useState } from 'react'
 import { EffektKonteksti } from './useIlovaEffekt'
 import { createPortal } from 'react-dom'
 import Link from 'next/link'
 import { signOut } from 'next-auth/react'
 import { ilovaAsosiyManzil } from '@/lib/ilova-marshrut'
 import Ikon from '@/components/Ikon'
+import TelegramUlash from '@/components/TelegramUlash'
 import shisha from './ProfilShisha.module.css'
 import { pushdanChiqish } from '@/lib/ilova-push-client'
 import { chiqishVaKeshTozala } from '@/lib/profil-kesh'
+import { oflaynHammasiniTozala } from '@/lib/ilova-audio-kesh'
+import { scrollQulfla } from '@/lib/scroll-qulf'
 
 // Sekin internet (3G) va kuchsiz telefonlarda katta rasmni 512px JPEG ga kichraytirib yuklaydi
 export async function rasmniKichraytir(file, maxTomon = 512) {
@@ -63,8 +66,10 @@ function EffektTanlash() {
 }
 
 export function IlovaProfilPushSozlama({
+  tema = 'dark',
   maqsadKurs = 'kimyo-0-dan',
   onMoslashOch,
+  onYangila,
   obunachimi,
   user,
   holat,
@@ -86,6 +91,27 @@ export function IlovaProfilPushSozlama({
   standalone,
   stat,
 }) {
+  const [chiqmoqda, setChiqmoqda] = useState(false)
+  const [tgModalOchiq, setTgModalOchiq] = useState(false)
+  useEffect(() => {
+    if (!tgModalOchiq || typeof document === 'undefined') return undefined
+    const qulfOch = scrollQulfla()
+    const onKey = (e) => {
+      if (e.key === 'Escape') {
+        setTgModalOchiq(false)
+        onYangila?.()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => {
+      qulfOch()
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [tgModalOchiq, onYangila])
+  const tgModalYop = () => {
+    setTgModalOchiq(false)
+    onYangila?.()
+  }
   const kurslarRoyxat = stat?.kurslarKesimi || holat?.biriktirilganKurslar || []
   const faolKurs =
     kurslarRoyxat.find((k) => String(k.slug || '').startsWith(maqsadKurs)) || kurslarRoyxat[0] || null
@@ -108,6 +134,7 @@ export function IlovaProfilPushSozlama({
         {user.telegramUlanish ? (
           <Link
             href="/profil/telegram?qaytish=ilova"
+            onClick={(e) => { e.preventDefault(); setTgModalOchiq(true) }}
             className="min-h-[36px] max-w-[52%] [overflow-wrap:anywhere] inline-flex items-center gap-1 rounded-full bg-sky-500/15 px-3 py-1 font-bold text-sky-300 hover:bg-sky-500/25 transition-colors"
             title="Telegram ulanishini boshqarish yoki uzish"
           >
@@ -119,12 +146,57 @@ export function IlovaProfilPushSozlama({
         ) : (
           <Link
             href="/profil/telegram?qaytish=ilova"
+            onClick={(e) => { e.preventDefault(); setTgModalOchiq(true) }}
             className="min-h-[44px] shrink-0 rounded-full border border-cyan-400/35 bg-cyan-500/15 px-3 py-1.5 font-extrabold text-cyan-300 inline-flex items-center"
           >
             Ulash
           </Link>
         )}
       </div>
+
+      {tgModalOchiq && typeof document !== 'undefined' && createPortal(
+        <div
+          data-tema={tema}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Telegramni ulash"
+          onClick={tgModalYop}
+          style={{
+            '--v3-fon': 'var(--ilova-surface)',
+            '--v3-fon-2': 'var(--ilova-surface-2)',
+            '--v3-chiziq': 'var(--ilova-border)',
+            '--v3-matn': 'var(--ilova-text)',
+            '--v3-xira': 'var(--ilova-muted)',
+            '--v3-urgu': 'var(--ilova-accent)',
+          }}
+          className={`jda-ilova-qobiq fixed inset-0 z-[95] flex items-end sm:items-center justify-center ${shisha.fon}`}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className={`w-full max-w-md max-h-[88dvh] overflow-y-auto space-y-4 ${shisha.oyna}`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Ikon nom="telegram" olcham={20} className="text-[#24A1DE]" />
+                <h3 className="text-lg font-extrabold">Telegramni ulash</h3>
+              </div>
+              <button
+                type="button"
+                onClick={tgModalYop}
+                aria-label="Yopish"
+                className="jda-bosish flex min-h-11 w-11 items-center justify-center"
+              >
+                <Ikon nom="yopish" olcham={18} />
+              </button>
+            </div>
+            <p className="text-xs text-[var(--ilova-muted)] leading-relaxed">
+              Botda «Boshlash»ni bosing. So‘ng shu oynaga qayting va ulanishni tekshiring.
+            </p>
+            <TelegramUlash mustaqil ilovaQaytish />
+          </div>
+        </div>,
+        document.body,
+      )}
 
       <details className={`jda-glass rounded-[24px] ${shisha.sozlama}`}>
         <summary>
@@ -324,9 +396,14 @@ export function IlovaProfilPushSozlama({
       </div>
       <button
         type="button"
+        disabled={chiqmoqda}
         onClick={async () => {
+          if (chiqmoqda) return
+          setChiqmoqda(true)
           await pushdanChiqish().catch(() => {})
           try {
+            const hisobId = localStorage.getItem('jda_ilova_uid_v1') || ''
+            if (hisobId) await oflaynHammasiniTozala(hisobId).catch(() => {})
             for (let i = localStorage.length - 1; i >= 0; i -= 1) {
               const k = localStorage.key(i)
               if (

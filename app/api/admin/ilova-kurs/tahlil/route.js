@@ -189,19 +189,39 @@ export async function GET(request) {
         { telegramUlanish: { username: { contains, mode: 'insensitive' } } },
       ]
     }
+    const faollikOr = [
+      { kursUrinishlar: { some: exams } },
+      { audioTinglashlar: { some: { audio: scope } } },
+      { duellarBirinchi: { some: { ...scope, holat: 'yakunlandi' } } },
+      { duellarIkkinchi: { some: { ...scope, holat: 'yakunlandi' } } },
+    ]
+    const bepulWhere = kursId
+      ? {
+          ...base,
+          AND: [
+            ...(base.AND || []),
+            ...(base.OR ? [{ OR: base.OR }] : []),
+            { kursAzoliklar: { none: active } },
+            { OR: faollikOr },
+          ],
+        }
+      : {
+          ...base,
+          kursAzoliklar: { none: active },
+          ...(base.OR
+            ? { AND: [...(base.AND || []), { OR: base.OR }, { OR: faollikOr }] }
+            : { OR: faollikOr }),
+        }
+    if (kursId) {
+      delete bepulWhere.kursAzoliklar
+      delete bepulWhere.OR
+    } else if (base.OR) {
+      delete bepulWhere.OR
+    }
+
     const filters = {
       jami: base,
-      bepul: {
-        ...base,
-        kursAzoliklar: { none: active },
-        OR: [
-          ...(base.OR ? [] : []),
-          { kursUrinishlar: { some: exams } },
-          { audioTinglashlar: { some: { audio: scope } } },
-          { duellarBirinchi: { some: { ...scope, holat: 'yakunlandi' } } },
-          { duellarIkkinchi: { some: { ...scope, holat: 'yakunlandi' } } },
-        ],
-      },
+      bepul: bepulWhere,
       faol: { ...base, kursAzoliklar: { some: active } },
       muddat: {
         ...base,
@@ -215,12 +235,6 @@ export async function GET(request) {
       },
       masala: { ...base, masalaTopshiriqlar: { some: { ...work, holat: 'tekshirildi', otdi: false } } },
       shikoyat: { ...base, ilovaSavolShikoyatlar: { some: shikoyatScope } },
-    }
-    if (base.OR) {
-      const qidiruvOr = base.OR
-      const faollikOr = filters.bepul.OR
-      delete filters.bepul.OR
-      filters.bepul.AND = [{ OR: qidiruvOr }, { OR: faollikOr }]
     }
 
     const counts = Object.fromEntries(

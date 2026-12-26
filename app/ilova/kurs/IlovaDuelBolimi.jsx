@@ -34,6 +34,7 @@ export default function IlovaDuelBolimi({
   kursIdRef.current = kursId
   const duelRef = useRef(duel)
   duelRef.current = duel
+  const bekorBandRef = useRef(false)
   const tirikRef = useRef(true)
   useEffect(() => {
     tirikRef.current = true
@@ -51,6 +52,7 @@ export default function IlovaDuelBolimi({
     try {
       const res = await ilovaFetch('/api/ilova/kurs/duel', { cache: 'no-store', timeoutMs: 12000, retry: 1 })
       const data = await res.json()
+      if (!tirikRef.current) return
       if (res.ok && data.success) {
         if (FAQAT_BEPUL) {
           data.kurslar = (data.kurslar || []).filter(bepulTest)
@@ -70,9 +72,9 @@ export default function IlovaDuelBolimi({
         }
       } else setLobbyXato(true)
     } catch {
-      setLobbyXato(true)
+      if (tirikRef.current) setLobbyXato(true)
     } finally {
-      setYuklanmoqda(false)
+      if (tirikRef.current) setYuklanmoqda(false)
     }
   }, [])
 
@@ -210,17 +212,21 @@ export default function IlovaDuelBolimi({
         setTaslimModal(false)
         return true
       }
-      if (duel?.holat === 'jarayonda') {
+      const d = duelRef.current
+      if (d?.holat === 'jarayonda') {
         setTaslimModal(true)
         return true
       }
-      if (duel?.holat === 'kutmoqda') {
-        duelBekor(false)
+      if (d?.holat === 'kutmoqda' && !bekorBandRef.current) {
+        bekorBandRef.current = true
+        Promise.resolve(duelBekor(false)).finally(() => {
+          bekorBandRef.current = false
+        })
         return true
       }
       return false
     })
-  }, [orqaga, duel?.holat, vositaOchiq, taslimModal])
+  }, [orqaga, duel?.id, duel?.holat, vositaOchiq, taslimModal])
 
   useEffect(() => {
     if (!taslimModal || typeof document === 'undefined') return undefined
@@ -245,6 +251,7 @@ export default function IlovaDuelBolimi({
         timeoutMs: 14000,
       })
       const data = await res.json()
+      if (!tirikRef.current) return
       if (!res.ok) {
         toast.error(data.error || 'Duel ochilmadi')
         return
@@ -258,9 +265,9 @@ export default function IlovaDuelBolimi({
       tugashMsRef.current = Date.now() + qol * 1000
       setMahalliySoniya(qol)
     } catch {
-      toast.error('Aloqani tekshiring va qayta urinib ko‘ring.')
+      if (tirikRef.current) toast.error('Aloqani tekshiring va qayta urinib ko‘ring.')
     } finally {
-      setAmalJarayonda(false)
+      if (tirikRef.current) setAmalJarayonda(false)
     }
   }
 
@@ -279,6 +286,7 @@ export default function IlovaDuelBolimi({
         timeoutMs: 14000,
       })
       const data = await res.json()
+      if (!tirikRef.current) return
       if (!res.ok) {
         toast.error(data.error || 'Qo‘shilib bo‘lmadi')
         return
@@ -293,9 +301,9 @@ export default function IlovaDuelBolimi({
       tugashMsRef.current = Date.now() + qol * 1000
       setMahalliySoniya(qol)
     } catch {
-      toast.error('Aloqani tekshiring va qayta urinib ko‘ring.')
+      if (tirikRef.current) toast.error('Aloqani tekshiring va qayta urinib ko‘ring.')
     } finally {
-      setAmalJarayonda(false)
+      if (tirikRef.current) setAmalJarayonda(false)
     }
   }
 
@@ -363,8 +371,9 @@ export default function IlovaDuelBolimi({
   }
 
   const duelBekor = async (tasdiqlangan = false) => {
-    if (!duel) return
-    if (duel.holat === 'jarayonda' && !tasdiqlangan) {
+    const joriyDuel = duelRef.current
+    if (!joriyDuel) return
+    if (joriyDuel.holat === 'jarayonda' && !tasdiqlangan) {
       setTaslimModal(true)
       return
     }
@@ -373,10 +382,11 @@ export default function IlovaDuelBolimi({
       const res = await ilovaFetch('/api/ilova/kurs/duel', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ amal: 'bekor', duelId: duel.id }),
+        body: JSON.stringify({ amal: 'bekor', duelId: joriyDuel.id }),
         timeoutMs: 12000,
       })
       const data = await res.json().catch(() => ({}))
+      if (!tirikRef.current) return
       if (data?.duel?.holat === 'yakunlandi') {
         setDuel(data.duel)
       } else {
@@ -384,7 +394,7 @@ export default function IlovaDuelBolimi({
         lobbyYukla()
       }
     } catch {
-      toast.error('Internet uzildi — bekor qilib bo‘lmadi')
+      if (tirikRef.current) toast.error('Internet uzildi — bekor qilib bo‘lmadi')
     }
   }
 

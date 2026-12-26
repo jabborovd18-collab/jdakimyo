@@ -5,6 +5,7 @@ import { register } from 'node:module'
 import { describe, test, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
 
+process.env.NEXTAUTH_SECRET = process.env.NEXTAUTH_SECRET || 'jda-test-secret-0123456789abcdef'
 register('./helpers/ilova-loader-hooks.mjs', import.meta.url)
 
 const { mockState, resetMocks } = await import('./helpers/mocks/state.mjs')
@@ -198,6 +199,7 @@ describe('/api/ilova/kurs/arena-redox 2-bosqichli verifikatsiya va LP himoyasi',
       reqJson('http://localhost/api/ilova/kurs/arena-redox', {
         action: 'tekshir',
         id: 'eq1',
+        rxToken: nextData.reaksiya.rxToken,
         koeffitsiyentlar: [4, 3, 2],
         bosqich: 1,
       }),
@@ -207,14 +209,31 @@ describe('/api/ilova/kurs/arena-redox 2-bosqichli verifikatsiya va LP himoyasi',
     assert.equal(okData.yakunlandi, true)
     assert.equal(okData.qoshildi, 1)
     assert.equal(okData.arenaProfil.jamiLp, 1)
+
+    // rxTokensiz tekshiruv rad etiladi (400)
+    const noTokRes = await redoxRoute.POST(
+      reqJson('http://localhost/api/ilova/kurs/arena-redox', {
+        action: 'tekshir',
+        id: 'eq1',
+        koeffitsiyentlar: [4, 3, 2],
+        bosqich: 1,
+      }),
+    )
+    assert.equal(noTokRes.status, 400)
   })
 
   test('Murakkab (3-daraja): 1-bosqich -> 2-bosqich (tahlil), 1-bosqichni aylanib o‘tib bo‘lmaydi', async () => {
+    const start220 = await redoxRoute.POST(
+      reqJson('http://localhost/api/ilova/kurs/arena-redox', { action: 'keyingi', daraja: 3 }),
+    )
+    const tok220 = (await start220.json()).reaksiya.rxToken
+
     // 1-bosqich to'g'ri -> 2-bosqichga o'tadi, hali LP bermaydi va javobni fosh qilmaydi
     const st1 = await redoxRoute.POST(
       reqJson('http://localhost/api/ilova/kurs/arena-redox', {
         action: 'tekshir',
         id: 'eq220',
+        rxToken: tok220,
         koeffitsiyentlar: [5, 1, 4, 5, 1, 3, 4],
         bosqich: 1,
       }),
@@ -230,6 +249,7 @@ describe('/api/ilova/kurs/arena-redox 2-bosqichli verifikatsiya va LP himoyasi',
       reqJson('http://localhost/api/ilova/kurs/arena-redox', {
         action: 'tekshir',
         id: 'eq220',
+        rxToken: d1.rxToken,
         koeffitsiyentlar: [1, 1, 1, 1, 1, 1, 1],
         bosqich: 2,
         oksidlovchi: 'KMnO4',
@@ -246,6 +266,7 @@ describe('/api/ilova/kurs/arena-redox 2-bosqichli verifikatsiya va LP himoyasi',
       reqJson('http://localhost/api/ilova/kurs/arena-redox', {
         action: 'tekshir',
         id: 'eq220',
+        rxToken: dBypass.rxToken,
         koeffitsiyentlar: [5, 1, 4, 5, 1, 3, 4],
         bosqich: 2,
         oksidlovchi: 'KMnO4',
@@ -263,6 +284,7 @@ describe('/api/ilova/kurs/arena-redox 2-bosqichli verifikatsiya va LP himoyasi',
       reqJson('http://localhost/api/ilova/kurs/arena-redox', {
         action: 'tekshir',
         id: 'eq220',
+        rxToken: dBad2.rxToken,
         koeffitsiyentlar: [5, 1, 4, 5, 1, 3, 4],
         bosqich: 2,
         oksidlovchi: 'KMnO4',
@@ -281,6 +303,7 @@ describe('/api/ilova/kurs/arena-redox 2-bosqichli verifikatsiya va LP himoyasi',
       reqJson('http://localhost/api/ilova/kurs/arena-redox', {
         action: 'tekshir',
         id: 'eq220',
+        rxToken: dBad2.rxToken,
         koeffitsiyentlar: [5, 1, 4, 5, 1, 3, 4],
         bosqich: 2,
         oksidlovchi: 'KMnO4',

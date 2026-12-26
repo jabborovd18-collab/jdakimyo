@@ -30,6 +30,53 @@ const AUDIO_POST_TEZLIK = [
   { soni: 35, oynaMs: 60_000, xabar: 'Audio saqlash so‘rovlari juda ko‘paydi, biroz kuting.' },
 ]
 
+const AUDIO_VAQT_BYUDJET_MS = 10 * 60 * 1000
+const AUDIO_VAQT_BYUDJET_MAX_SONIYA = 1300 // 10 daqiqada max ~2x tezlikda 1300s global foydalanuvchi byudjeti
+
+async function audioGlobalByudjetKes(userId, ruxsatDelta, hozirMs) {
+  if (ruxsatDelta <= 0) return 0
+  let model = null
+  try {
+    const m = prisma.sorovLimit
+    if (m && typeof m.findUnique === 'function' && typeof m.upsert === 'function') model = m
+  } catch {}
+  if (!model) {
+    return ruxsatDelta
+  }
+  const kalit = `audio_vaqt_byudjet:${userId}`
+  try {
+    const joriy = await model.findUnique({ where: { kalit } })
+    const oynaBoshiMs = joriy?.oynaBoshi ? new Date(joriy.oynaBoshi).getTime() : 0
+    if (!joriy || hozirMs - oynaBoshiMs >= AUDIO_VAQT_BYUDJET_MS) {
+      const qisqargan = Math.min(ruxsatDelta, AUDIO_VAQT_BYUDJET_MAX_SONIYA)
+      await model.upsert({
+        where: { kalit },
+        create: { kalit, soni: qisqargan, oynaBoshi: new Date(hozirMs) },
+        update: { soni: qisqargan, oynaBoshi: new Date(hozirMs) },
+      })
+      return qisqargan
+    }
+    const qolgan = Math.max(0, AUDIO_VAQT_BYUDJET_MAX_SONIYA - (Number(joriy.soni) || 0))
+    const qisqargan = Math.min(ruxsatDelta, qolgan)
+    if (qisqargan > 0) {
+      if (typeof model.updateMany === 'function') {
+        await model.updateMany({
+          where: { kalit, soni: joriy.soni },
+          data: { soni: { increment: qisqargan } },
+        })
+      } else if (typeof model.update === 'function') {
+        await model.update({
+          where: { kalit },
+          data: { soni: (Number(joriy.soni) || 0) + qisqargan },
+        })
+      }
+    }
+    return qisqargan
+  } catch {
+    return ruxsatDelta
+  }
+}
+
 const audioSyncNavbatMap = new Map()
 
 function ixtiyoriyMetodOl(obyekt, metod) {
@@ -446,7 +493,7 @@ export async function POST(request) {
       const tinglashUpdateMany = ixtiyoriyMetodOl(prisma.kursAudioTinglash, 'updateMany')
       const tinglashCreate = ixtiyoriyMetodOl(prisma.kursAudioTinglash, 'create')
 
-      const mavjudYozuvniYangila = async (mavjud) => {
+      const mavjudYozuvniYangila = async (mavjud, qaytaUrinish = 0) => {
         const eskiVaqtMs = mavjud?.oxirgiTinglanganAt ? new Date(mavjud.oxirgiTinglanganAt).getTime() : 0
         // Tarmoqda ushlanib qolgan eski so'rov yangi pauza yoki siljitilgan vaqtni buzmasligi shart
         if (hodisaMsYaroqli && hodisaSana.getTime() < eskiVaqtMs) {
@@ -456,12 +503,13 @@ export async function POST(request) {
           return { saqlangan: mavjud, old: mavjud, eskirganSorov: true }
         }
 
-        // Anti-cheat: serverning real updatedAt (yoki oxirgiTinglanganAt) vaqtidan hozirMs gacha o'tgan soniya
+        // Anti-cheat: serverning real updatedAt (yoki oxirgiTinglanganAt) vaqtidan hozirMs gacha o'tgan soniya (max 1800s)
         const serverEskiMs = mavjud?.updatedAt ? new Date(mavjud.updatedAt).getTime() : eskiVaqtMs
-        const otganRealSoniya = serverEskiMs > 0 ? Math.max(0, (hozirMs - serverEskiMs) / 1000) : 15
-        const maksimalRuxsat = otganRealSoniya < 1.5 ? 0 : Math.floor(otganRealSoniya * 2.15) + 2
-        const ruxsatDelta = xomDelta > 0 ? Math.min(xomDelta, maksimalRuxsat) : 0
-        const yangiJami = jami > 0 ? jami : (mavjud.jamiSoniya || 0)
+        const otganRealSoniya = serverEskiMs > 0 ? Math.min(1800, Math.max(0, (hozirMs - serverEskiMs) / 1000)) : 15
+        const maksimalRuxsat = otganRealSoniya < 1.5 ? 0 : Math.floor(otganRealSoniya * 2.15) + (otganRealSoniya >= 10 ? 2 : 0)
+        const xomRuxsatDelta = xomDelta > 0 ? Math.min(xomDelta, maksimalRuxsat) : 0
+        const ruxsatDelta = await audioGlobalByudjetKes(dbUser.id, xomRuxsatDelta, hozirMs)
+        const yangiJami = Math.max(Number(mavjud.jamiSoniya) || 0, jami)
         const yangiHaqiqiySoniya = Math.min(
           yangiJami > 0 ? yangiJami : 36000,
           (Number(mavjud.haqiqiySoniya) || 0) + ruxsatDelta,
@@ -471,13 +519,13 @@ export async function POST(request) {
           (yangiJami > 0 && joriy >= Math.floor(yangiJami * AUDIO_TUGADI_ULUSH))
         const yangiVaqt = new Date(Math.max(eskiVaqtMs, hodisaSana.getTime()))
 
-        // Qat'iy CAS: parallel serverless nusxalarida eski so'rov yangi nuqta yoki haqiqiySoniya ustidan yozmaydi
+        // Qat'iy CAS: aynan o'qilgan oxirgiTinglanganAt bilan solishtiramiz, ziddiyatda 1 marta qayta urinamiz
         if (tinglashUpdateMany) {
           const yangilandi = await tinglashUpdateMany({
             where: {
               audioId: audio.id,
               userId: dbUser.id,
-              oxirgiTinglanganAt: { lte: yangiVaqt },
+              oxirgiTinglanganAt: mavjud.oxirgiTinglanganAt,
             },
             data: {
               oxirgiSoniya: joriy,
@@ -492,6 +540,9 @@ export async function POST(request) {
             const engYangi = await prisma.kursAudioTinglash.findUnique({
               where: { audioId_userId: { audioId: audio.id, userId: dbUser.id } },
             })
+            if (engYangi && qaytaUrinish < 1) {
+              return mavjudYozuvniYangila(engYangi, qaytaUrinish + 1)
+            }
             return { saqlangan: engYangi || mavjud, old: mavjud, eskirganSorov: true }
           }
           return {
@@ -592,15 +643,16 @@ export async function POST(request) {
     let xpBerildiHozir = false
     let berilganXp = 0
     const s = natija.saqlangan
-    const xpJami = Number(s?.jamiSoniya) || jami
+    // XP berish uchun mijoz yuborgan jamiSoniya emas, FAQAT serverdagi haqiqiy davomiylik (>= 60s) qabul qilinadi
+    const xpJami = bazadagiJami
     const haqiqiy = Number(s?.haqiqiySoniya) || 0
-    const oxirigaYaqin = Boolean(s?.tinglandi) || (xpJami > 0 && Number(s?.oxirgiSoniya || 0) >= Math.floor(xpJami * 0.82))
+    const oxirigaYaqin = Boolean(s?.tinglandi) || (xpJami >= 60 && Number(s?.oxirgiSoniya || 0) >= Math.floor(xpJami * 0.82))
     const xpHuquqiBor =
       !isAdminRole(dbUser.role) &&
       !natija.eskirganSorov &&
       s &&
       !s.xpBerildi &&
-      xpJami > 0 &&
+      xpJami >= 60 &&
       oxirigaYaqin &&
       ((Boolean(s.tinglandi) && haqiqiy >= Math.floor(xpJami * AUDIO_XP_TEZ_ULUSH)) ||
         haqiqiy >= Math.floor(xpJami * AUDIO_XP_MIN_HAQIQIY_ULUSH))

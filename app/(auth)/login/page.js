@@ -7,6 +7,7 @@ import { signIn, useSession } from 'next-auth/react'
 import Link from 'next/link'
 import toast from 'react-hot-toast'
 import Ikon from '@/components/Ikon'
+import { barchaFoydalanuvchiKeshiniTozala } from '@/lib/profil-kesh'
 import AuthQobiq, {
   AuthXatoQutisi,
   AuthYuklanmoqda,
@@ -35,8 +36,7 @@ function LoginForm() {
   })
 
   const rawCallbackUrl = searchParams?.get('callbackUrl')
-  const joriyOrigin = typeof window !== 'undefined' ? window.location.origin : null
-  const safeCallbackUrl = xavfsizQaytishManzili(rawCallbackUrl, '/profil', joriyOrigin)
+  const safeCallbackUrl = xavfsizQaytishManzili(rawCallbackUrl, '/profil')
 
   // Allaqachon tizimga kirgan foydalanuvchi /login da qolib ketmasin
   useEffect(() => {
@@ -74,6 +74,7 @@ function LoginForm() {
     setGoogleHint(false)
     setIsGoogleLoading(true)
     try {
+      barchaFoydalanuvchiKeshiniTozala()
       const res = await signIn('google', { callbackUrl: safeCallbackUrl })
       if (res?.error) {
         const matn = authXatoMatni(res.error, { kontekst: 'kirish' })
@@ -104,6 +105,7 @@ function LoginForm() {
         setFormData({ login, password })
       }
 
+      barchaFoydalanuvchiKeshiniTozala()
       const result = await signIn('credentials', {
         login,
         password,

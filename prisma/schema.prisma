@@ -211,6 +211,7 @@ model User {
   ilovaArenaProfil      IlovaArenaProfil?
   ilovaArena2048        IlovaArena2048?
   ilovaArenaLpJurnallar IlovaArenaLpJurnal[]
+  ilovaQurilmalar       IlovaQurilma[]
 
   // ─── Shaxsiy chat ───
   // Ogohlantirish soni va yozish taqiqi — laboratoriya xarid taqiqi bilan
@@ -2482,6 +2483,7 @@ model KursAzolik {
   @@unique([kursId, userId])
   @@index([userId, holat, tugashAt])
   @@index([kursId, holat])
+  @@index([holat, tugashAt])
 }
 
 model KursMavzuTest {
@@ -2546,6 +2548,8 @@ model KursMavzuUrinish {
 
   @@unique([testId, userId, urinishRaqami])
   @@index([testId, holat, urinishRaqami, ball, sarflanganSoniya])
+  @@index([testId, holat, urinishRaqami, foiz, ball, sarflanganSoniya])
+  @@index([holat, yakunlanganVaqt(sort: Desc)])
   @@index([userId, testId, urinishRaqami(sort: Desc)])
   @@index([userId, holat, urinishRaqami])
   @@index([userId, holat, yakunlanganVaqt])
@@ -2633,6 +2637,7 @@ model IlovaKirishKod {
   @@index([tugashVaqti])
   @@index([chatId, holat])
   @@index([userId, holat])
+  @@index([holat, createdAt(sort: Desc)])
 }
 
 model IlovaSavolBelgi {
@@ -2938,6 +2943,7 @@ model KursMasalaTopshiriq {
   @@unique([toplamId, userId])
   @@index([userId, otdi])
   @@index([userId, updatedAt])
+  @@index([holat, updatedAt(sort: Desc)])
 }
 
 model KursMasalaNatija {
@@ -3072,6 +3078,7 @@ model IlovaPushObuna {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, faol])
+  @@index([faol, updatedAt(sort: Desc)])
 }
 
 model IlovaEslatmaLog {
@@ -3111,6 +3118,7 @@ model IlovaArenaProfil {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([jamiLp(sort: Desc)])
+  @@index([jamiLp(sort: Desc), updatedAt, userId])
   @@index([mavsumKod, mavsumLp(sort: Desc)])
 }
 
@@ -3169,4 +3177,23 @@ model IlovaArenaRedox {
   createdAt   DateTime @default(now())
 
   @@index([faol, daraja, tartib])
+}
+
+model IlovaQurilma {
+  id            String   @id @default(cuid())
+  userId        String
+  platforma     String   // android_app | android_pwa | ios_pwa | mobile_web | desktop_web
+  qurilmaNomi   String?
+  userAgent     String?
+  standalone    Boolean  @default(false)
+  kirishSoni    Int      @default(1)
+  oxirgiKirishAt DateTime @default(now())
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, platforma])
+  @@index([platforma, oxirgiKirishAt(sort: Desc)])
+  @@index([oxirgiKirishAt(sort: Desc)])
 }

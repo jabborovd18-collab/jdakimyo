@@ -694,6 +694,7 @@ export default function IlovaProfilBolimi({
         onTemaTanla={onTemaTanla}
         onMoslashOch={onMoslashOch}
         onElonlarOch={onElonlarOch}
+        onYangila={onYangila}
         obunachimi={obunachimi}
         user={user}
         holat={holat}

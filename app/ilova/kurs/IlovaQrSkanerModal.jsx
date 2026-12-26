@@ -86,7 +86,7 @@ function rasmYuklash(file) {
 /**
  * Ilova ichidagi jonli kamera QR skaneri (kompyuterdagi QR kodni skanerlab ulash uchun).
  */
-export default function IlovaQrSkanerModal({ ochiq, onYopish }) {
+export default function IlovaQrSkanerModal({ ochiq, onYopish, tema = 'dark' }) {
   const videoRef = useRef(null)
   const canvasRef = useRef(null)
   const streamRef = useRef(null)
@@ -167,6 +167,7 @@ export default function IlovaQrSkanerModal({ ochiq, onYopish }) {
         })
         setKameraHolat('tasdiq_kutish')
       } catch {
+        if (!ochiqRef.current) return
         qulflanganRef.current = false
         if (ochiqRef.current) {
           setKameraHolat('xato')
@@ -193,6 +194,7 @@ export default function IlovaQrSkanerModal({ ochiq, onYopish }) {
           timeoutMs: 14000,
         })
         const data = await res.json().catch(() => ({}))
+        if (!ochiqRef.current) return
         if (!res.ok) {
           qulflanganRef.current = false
           setKutilayotganQr(null)
@@ -208,12 +210,13 @@ export default function IlovaQrSkanerModal({ ochiq, onYopish }) {
           onYopishRef.current?.()
         }, 1500)
       } catch {
+        if (!ochiqRef.current) return
         qulflanganRef.current = false
         setKutilayotganQr(null)
         setKameraHolat('xato')
         setXatoMatn('Internet aloqasi uzildi — qayta urinib ko‘ring.')
       } finally {
-        setYuborilmoqda(false)
+        if (ochiqRef.current) setYuborilmoqda(false)
       }
     },
     [kameraniToxtat],
@@ -330,6 +333,7 @@ export default function IlovaQrSkanerModal({ ochiq, onYopish }) {
         toast.error('QR kod topilmadi')
         return
       }
+      if (!ochiqRef.current || qulflanganRef.current) return
       await qrMalumotiniOlish(token)
     } catch (err) {
       setXatoMatn(err?.message || 'Rasmni o‘qib bo‘lmadi')
@@ -393,11 +397,12 @@ export default function IlovaQrSkanerModal({ ochiq, onYopish }) {
 
   return createPortal(
     <div
+      data-tema={tema}
       role="dialog"
       aria-modal="true"
       aria-label="Kompyuterga QR bilan kirish"
       onClick={() => !yuborilmoqda && onYopish?.()}
-      className="fixed inset-0 z-[98] flex items-end sm:items-center justify-center bg-black/80 p-3 sm:p-4"
+      className="jda-ilova-qobiq fixed inset-0 z-[98] flex items-end sm:items-center justify-center bg-black/80 p-3 sm:p-4"
     >
       <div
         onClick={(e) => e.stopPropagation()}
@@ -413,7 +418,7 @@ export default function IlovaQrSkanerModal({ ochiq, onYopish }) {
             disabled={yuborilmoqda}
             onClick={onYopish}
             aria-label="Yopish"
-            className="flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--ilova-border)] bg-white/10 text-xs font-bold text-slate-200"
+            className="flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--ilova-border)] bg-white/10 text-xs font-bold text-slate-200"
           >
             <Ikon nom="yopish" olcham={15} />
           </button>
@@ -440,7 +445,7 @@ export default function IlovaQrSkanerModal({ ochiq, onYopish }) {
               <div className="text-sm font-extrabold text-white">Kirishni tasdiqlaysizmi?</div>
               <p className="text-xs text-slate-300">Quyidagi qurilma sizning hisobingizga kirishni so‘ramoqda:</p>
             </div>
-            <div className="rounded-xl border border-white/10 bg-black/30 px-3.5 py-2.5 text-xs font-bold text-cyan-200">
+            <div className="rounded-xl border border-[var(--ilova-border)] bg-[var(--ilova-bg)] px-3.5 py-2.5 text-xs font-bold text-cyan-200">
               {kutilayotganQr.qurilma}
             </div>
             <div className="grid grid-cols-2 gap-2.5">
@@ -487,11 +492,11 @@ export default function IlovaQrSkanerModal({ ochiq, onYopish }) {
                   <button
                     type="button"
                     onClick={kameraniYoq}
-                    className="rounded-xl border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-bold text-white"
+                    className="min-h-[44px] rounded-xl border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-bold text-white"
                   >
                     Qayta yoqish
                   </button>
-                  <label className="cursor-pointer rounded-xl border border-cyan-400/35 bg-cyan-500/15 px-3 py-1.5 text-xs font-bold text-cyan-200">
+                  <label className="min-h-[44px] inline-flex items-center cursor-pointer rounded-xl border border-cyan-400/35 bg-cyan-500/15 px-3 py-1.5 text-xs font-bold text-cyan-200">
                     QR rasm tanlash
                     <input type="file" accept="image/*" onChange={rasmTanlash} className="hidden" />
                   </label>

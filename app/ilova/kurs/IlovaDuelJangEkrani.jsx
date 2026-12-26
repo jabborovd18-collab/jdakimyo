@@ -1,6 +1,7 @@
 'use client'
 
 import BoyitilganMatn from '@/components/BoyitilganMatn'
+import { createPortal } from 'react-dom'
 import Ikon from '@/components/Ikon'
 import shisha from './IlovaQuizShishasi.module.css'
 import { useEffect, useRef, useState } from 'react'
@@ -213,24 +214,33 @@ export function IlovaDuelJangEkrani({
         </button>
       </div>
 
-      {taslimModal && (
-        <div role="dialog" aria-modal="true" aria-label="Dueldan chiqish tasdig‘i" onClick={() => setTaslimModal(false)} className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
-          <div onClick={(e) => e.stopPropagation()} className="w-full max-w-sm rounded-2xl border border-rose-400/35 bg-[var(--ilova-surface)] p-5 space-y-4 shadow-2xl">
-            <div className="space-y-1">
-              <h3 className="text-sm font-extrabold text-white">Duelni tark etasizmi?</h3>
-              <p className="text-xs text-slate-300 leading-relaxed">Hozir chiqsangiz raqibingizga texnik g‘alaba yoziladi.</p>
+      {taslimModal && typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            data-tema={document.documentElement?.dataset?.tema || 'dark'}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Dueldan chiqish tasdig‘i"
+            onClick={() => setTaslimModal(false)}
+            className="jda-ilova-qobiq fixed inset-0 z-[100] flex items-center justify-center bg-black/80 p-4"
+          >
+            <div onClick={(e) => e.stopPropagation()} className="w-full max-w-sm rounded-2xl border border-rose-400/35 bg-[var(--ilova-surface)] p-5 space-y-4 shadow-2xl">
+              <div className="space-y-1">
+                <h3 className="text-sm font-extrabold text-white">Duelni tark etasizmi?</h3>
+                <p className="text-xs text-slate-300 leading-relaxed">Hozir chiqsangiz raqibingizga texnik g‘alaba yoziladi.</p>
+              </div>
+              <div className="flex gap-2">
+                <button type="button" onClick={() => setTaslimModal(false)} className="min-h-[44px] flex-1 rounded-xl border border-[var(--ilova-border)] bg-white/5 py-2.5 text-xs font-bold text-slate-200">
+                  Qolish
+                </button>
+                <button type="button" onClick={() => duelBekor(true)} className="jda-oq-qolsin min-h-[44px] flex-1 rounded-xl bg-rose-500 py-2.5 text-xs font-extrabold text-white">
+                  Ha, chiqish
+                </button>
+              </div>
             </div>
-            <div className="flex gap-2">
-              <button type="button" onClick={() => setTaslimModal(false)} className="min-h-[44px] flex-1 rounded-xl border border-[var(--ilova-border)] bg-white/5 py-2.5 text-xs font-bold text-slate-200">
-                Qolish
-              </button>
-              <button type="button" onClick={() => duelBekor(true)} className="min-h-[44px] flex-1 rounded-xl bg-rose-500 py-2.5 text-xs font-extrabold text-white">
-                Ha, chiqish
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body,
+        )}
 
       <IlovaKimyoVositalariModal ochiq={vositaOchiq} onYop={() => setVositaOchiq(false)} />
     </div>

@@ -751,11 +751,15 @@ function ilova({ chatId }) {
   return telegramYubor(
     chatId,
     '📱 <b>JDA KIMYO mobil ilovasi</b>\n\n' +
-      'Ilovaning oxirgi versiyasi, o\'rnatish yo\'riqnomasi va yangiliklar ' +
-      'rasmiy kanalda joylanadi.\n\n' +
-      'Android uchun APK faylni o\'sha yerdan yuklab olasiz. ' +
-      'App Store va Play Market havolalari chiqishi bilan shu kanalda e\'lon qilinadi.',
-    { havola: { matn: '📥 Kanalga o\'tish', url: ILOVA_KANALI } }
+      'Android va iPhone uchun ilovani atigi 1 daqiqada o‘rnating:\n' +
+      'havolani <b>Chrome</b> (Android) yoki <b>Safari</b> (iPhone) brauzerida ochib, bosh ekranga qo‘shing.\n\n' +
+      'Videoqo‘llanmalar, yangiliklar va yangilanishlar rasmiy kanalda ham joylanadi.',
+    {
+      havolalar: [
+        { matn: '📲 Ilovani o‘rnatish', url: `${SAYT}/ilova` },
+        { matn: '📢 Rasmiy ilova kanali', url: ILOVA_KANALI },
+      ],
+    }
   )
 }
 

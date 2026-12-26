@@ -4,6 +4,7 @@ import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { checkAdminAuth } from '@/lib/admin-auth'
 import { adminCsrfTekshir, xavfsizPublicHavola } from '@/lib/xavfsiz'
+import { ilovaKatalogKeshTozala } from '@/lib/ilova-holat-kesh'
 import {
   MAX_DRIVE_KOCHIRISH_BYTES,
   MAX_R2_VIDEO_BYTES,
@@ -332,6 +333,7 @@ export async function POST(request) {
       } else {
         video = await prisma.kursVideo.create({ data })
       }
+      ilovaKatalogKeshTozala()
 
       return NextResponse.json({ success: true, video: videoSeriyalashtir(video) })
     }
@@ -343,6 +345,7 @@ export async function POST(request) {
         return NextResponse.json({ error: 'Noto‘g‘ri video holati.' }, { status: 400 })
       }
       const video = await prisma.kursVideo.update({ where: { id }, data: { holat } })
+      ilovaKatalogKeshTozala()
       return NextResponse.json({ success: true, video: videoSeriyalashtir(video) })
     }
 
@@ -354,6 +357,7 @@ export async function POST(request) {
         where: kursId ? { kursId } : {},
         data: { holat },
       })
+      ilovaKatalogKeshTozala()
       await prisma.auditLog
         .create({
           data: {
@@ -377,6 +381,7 @@ export async function POST(request) {
       })
       if (!mavjud) return NextResponse.json({ error: 'Video topilmadi' }, { status: 404 })
       await prisma.kursVideo.delete({ where: { id } })
+      ilovaKatalogKeshTozala()
       if (mavjud.r2Kalit) {
         const boshqaBor = await prisma.kursVideo.count({ where: { r2Kalit: mavjud.r2Kalit } })
         if (boshqaBor === 0) await r2ObyektniOchir(mavjud.r2Kalit).catch(() => {})
@@ -396,7 +401,10 @@ export async function POST(request) {
 
     return NextResponse.json({ error: 'Noma’lum amal' }, { status: 400 })
   } catch (e) {
+    if (e?.code === 'P2025') {
+      return NextResponse.json({ error: 'Video topilmadi' }, { status: 404 })
+    }
     console.error('[admin ilova video POST]', e)
-    return NextResponse.json({ error: e?.message || 'Server xatosi' }, { status: 500 })
+    return NextResponse.json({ error: 'Server xatosi' }, { status: 500 })
   }
 }

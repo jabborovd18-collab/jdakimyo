@@ -141,7 +141,7 @@ function PodiumTasma({ royxat, turi, joriyUserId, bepul, onProfilOch }) {
               key={kalit}
               type="button"
               onClick={() => onProfilOch(profilId)}
-              aria-label={`${ism} profilini ochish`}
+              aria-label={`${maxfiy ? 'Maxfiy o‘quvchi' : ism} profilini ochish`}
               className={sinf}
             >
               {ichki}
@@ -225,7 +225,7 @@ export default function IlovaReytingBolimi({
             <h2 className="flex items-center gap-2 text-xl font-extrabold"><Ikon nom="kubok" olcham={24} /> Test reytingi</h2>
             {jamiKishi > 0 && <span className="text-xs font-bold text-slate-300">{jamiKishi} kishi</span>}
           </div>
-          {tanlov && <select className="min-h-12 w-full rounded-xl border border-[var(--ilova-border)] bg-[var(--ilova-bg)] px-3 text-sm"
+          {tanlov && <select className="min-h-12 w-full rounded-xl border border-[var(--ilova-border)] bg-[var(--ilova-bg)] px-3 text-[16px] sm:text-sm"
             aria-label="Reyting uchun test" value={tanlov} onChange={e => { setYuklanmoqda(true); setTestId(e.target.value) }}>
             {bepulTestlar.map(t => <option key={t.id} value={t.id}>
               {t.testTuri === 'abituriyent' ? 'Abituriyent' : t.sinf ? t.sinf + '-sinf' : 'Sinf'} · {t.nomi}

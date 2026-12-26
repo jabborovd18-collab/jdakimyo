@@ -8,16 +8,28 @@
 
 import { NextResponse } from 'next/server'
 import { sertifikatniTekshir } from '@/lib/sertifikat'
+import { tezlikOshdimiDb } from '@/lib/tezlik-cheklov'
+import { soravchiIp } from '@/lib/ip-cheklov'
 import {
   generatsiyaSertifikatPDFBaytlar,
   sertifikatFaylNomi,
 } from '@/lib/sertifikat-pdf-universal'
+
+const CERT_PDF_TEZLIK = [
+  { soni: 20, oynaMs: 60_000, xabar: 'Juda ko‘p PDF so‘rovi — biroz kuting.' },
+]
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
 export async function GET(request, { params }) {
   try {
+    const ip = soravchiIp(request) || 'noma_lum'
+    const cheklov = await tezlikOshdimiDb(`cert_pdf:${ip}`, CERT_PDF_TEZLIK).catch(() => null)
+    if (cheklov) {
+      return NextResponse.json({ error: cheklov }, { status: 429 })
+    }
+
     const { certId } = await params
     if (!certId) {
       return NextResponse.json({ error: 'Sertifikat raqami kerak' }, { status: 400 })
@@ -40,14 +52,14 @@ export async function GET(request, { params }) {
       headers: {
         'Content-Type': 'application/pdf',
         'Content-Disposition': `${inline ? 'inline' : 'attachment'}; filename="${faylNomi}"`,
-        'Cache-Control': 'no-store, max-age=0',
+        'Cache-Control': 'public, max-age=300, s-maxage=300',
         'X-Content-Type-Options': 'nosniff',
       },
     })
   } catch (error) {
     console.error('[Sertifikat PDF GET]', error)
     return NextResponse.json(
-      { error: 'Sertifikat PDF yaratishda xatolik: ' + error.message },
+      { error: 'Sertifikat PDF yaratishda xatolik' },
       { status: 500 }
     )
   }

@@ -26,6 +26,8 @@ function Maydon({ tur, hisob, tema, orqaga, yop, onArenaProfilYangilandi }) {
   onProfilRef.current = onArenaProfilYangilandi
   const hisobRef = useRef(hisob)
   hisobRef.current = hisob
+  const temaRef = useRef(tema)
+  temaRef.current = tema
   const [sahifa, setSahifa] = useState('')
   const [xato, setXato] = useState(false)
   const [urinish, setUrinish] = useState(0)
@@ -36,10 +38,19 @@ function Maydon({ tur, hisob, tema, orqaga, yop, onArenaProfilYangilandi }) {
   useEffect(() => {
     let faol = true
     import('./arenaOyinlar').then(({ default: html }) => {
-      if (faol) setSahifa(html.replace('<body>', `<body data-game="${tur}" data-light="${tema === 'light'}">`))
+      if (faol) setSahifa(html.replace('<body>', `<body data-game="${tur}" data-light="${temaRef.current === 'light'}">`))
     }).catch(() => { if (faol) setXato(true) })
     return () => { faol = false }
-  }, [tur, tema, urinish])
+  }, [tur, urinish])
+
+  useEffect(() => {
+    try {
+      frame.current?.contentWindow?.postMessage(
+        { type: 'jda-theme', light: tema === 'light' },
+        window.location.origin,
+      )
+    } catch {}
+  }, [tema])
 
   useEffect(() => {
     const el = dialog.current
@@ -126,6 +137,7 @@ function Maydon({ tur, hisob, tema, orqaga, yop, onArenaProfilYangilandi }) {
       }
 
       if (data.type === 'jda-arena-ready') {
+        iframegaYubor({ type: 'jda-theme', light: temaRef.current === 'light' })
         if (String(data.game) === '0') {
           try {
             const res = await ilovaFetch('/api/ilova/kurs/arena-2048', { timeoutMs: 12000 })
@@ -286,6 +298,7 @@ function Maydon({ tur, hisob, tema, orqaga, yop, onArenaProfilYangilandi }) {
               action: 'yakunla',
               token: data.token,
               yordamSoni: data.yordamSoni,
+              yurishlar: data.yurishlar,
             }),
             timeoutMs: 12000,
           })
@@ -383,6 +396,22 @@ function Maydon({ tur, hisob, tema, orqaga, yop, onArenaProfilYangilandi }) {
         return
       }
 
+      if (data.type === 'jda-cw-start') {
+        try {
+          const res = await ilovaFetch('/api/ilova/kurs/arena-krossvord', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'boshlash', k: data.k }),
+            timeoutMs: 12000,
+          })
+          const json = await res.json().catch(() => ({ ok: false }))
+          iframegaYubor({ type: 'jda-cw-started', reqId: data.reqId, ...json })
+        } catch {
+          iframegaYubor({ type: 'jda-cw-started', reqId: data.reqId, ok: false })
+        }
+        return
+      }
+
       if (data.type === 'jda-2048-load') {
         try {
           const res = await ilovaFetch('/api/ilova/kurs/arena-2048', { timeoutMs: 12000 })
@@ -462,6 +491,7 @@ function Maydon({ tur, hisob, tema, orqaga, yop, onArenaProfilYangilandi }) {
               k: data.k,
               javoblar: data.javoblar,
               hints: data.hints,
+              cwToken: data.cwToken || null,
             }),
             timeoutMs: 12000,
           })
@@ -512,7 +542,7 @@ function Maydon({ tur, hisob, tema, orqaga, yop, onArenaProfilYangilandi }) {
       if (frame.current?.contentWindow?.arenaBack) frame.current.contentWindow.arenaBack()
       else yop()
       return true
-    })
+    }, { tarixsiz: true })
     return () => {
       tozala()
       window.removeEventListener('message', xabar)
@@ -537,7 +567,7 @@ function Maydon({ tur, hisob, tema, orqaga, yop, onArenaProfilYangilandi }) {
         yop()
       }}
     >
-      {sahifa ? <iframe title={nom} ref={frame} name={'jda-' + hisob} srcDoc={sahifa} /> : (
+      {sahifa ? <iframe title={nom} ref={frame} name={'jda-' + hisob} sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox" srcDoc={sahifa} /> : (
         <div className={css.kutish}>
           <p role="status">{xato ? 'O‘yinni yuklab bo‘lmadi. Ulanishni tekshiring.' : 'Arena ochilmoqda…'}</p>
           {xato && <button onClick={() => { setXato(false); setUrinish(n => n + 1) }}>Qayta urinish</button>}

@@ -109,41 +109,66 @@ const nextConfig = {
     ]
   },
   async headers() {
+    const cspYasa = (frameAncestors) =>
+      [
+        "default-src 'self'",
+        `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV !== 'production' ? " 'unsafe-eval'" : ''} https://telegram.org https://oauth.telegram.org`,
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+        "font-src 'self' data: https://fonts.gstatic.com",
+        "img-src 'self' data: blob: https:",
+        "media-src 'self' blob: https:",
+        "connect-src 'self' https: wss:",
+        "worker-src 'self' blob:",
+        "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://drive.google.com https://docs.google.com https://oauth.telegram.org",
+        "object-src 'none'",
+        "base-uri 'self'",
+        `frame-ancestors ${frameAncestors}`,
+        "form-action 'self' https://oauth.telegram.org",
+      ].join('; ')
+    const qatiyFrameSarlavhalari = [
+      { key: 'X-Frame-Options', value: 'DENY' },
+      { key: 'Content-Security-Policy', value: cspYasa("'none'") },
+    ]
     return [
       {
         source: '/:path*',
         headers: [
           { key: 'X-Content-Type-Options', value: 'nosniff' },
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
-          { key: 'X-Frame-Options', value: 'DENY' },
           { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains; preload' },
           {
             key: 'Content-Security-Policy',
-            value: [
-              "default-src 'self'",
-              `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV !== 'production' ? " 'unsafe-eval'" : ''} https://telegram.org https://oauth.telegram.org`,
-              "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-              "font-src 'self' data: https://fonts.gstatic.com",
-              "img-src 'self' data: blob: https:",
-              "media-src 'self' blob: https:",
-              "connect-src 'self' https: wss:",
-              "worker-src 'self' blob:",
-              "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://drive.google.com https://docs.google.com https://oauth.telegram.org",
-              "object-src 'none'",
-              "base-uri 'self'",
-              "frame-ancestors 'none'",
-              "form-action 'self' https://oauth.telegram.org",
-            ].join('; '),
+            value: cspYasa("'self' https://web.telegram.org https://webk.telegram.org https://webz.telegram.org"),
           },
           // Kamera faqat o'z domenimizda (/doska/skaner QR skaneri uchun) ruxsat etiladi
           { key: 'Permissions-Policy', value: 'camera=(self), microphone=(), geolocation=()' },
         ],
       },
       {
+        source: '/admin/:path*',
+        headers: qatiyFrameSarlavhalari,
+      },
+      {
+        source: '/api/:path*',
+        headers: qatiyFrameSarlavhalari,
+      },
+      {
+        source: '/login',
+        headers: qatiyFrameSarlavhalari,
+      },
+      {
+        source: '/register',
+        headers: qatiyFrameSarlavhalari,
+      },
+      {
         // Yashirin ichki nazorat sahifasi — yo'lni robots.txt da oshkor qilmasdan
         // HTTP sarlavha orqali barcha qidiruv robotlariga indekslashni taqiqlaymiz.
         source: '/nazorat/:path*',
         headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }],
+      },
+      {
+        source: '/nazorat/:sub*',
+        headers: qatiyFrameSarlavhalari,
       },
       {
         source: '/api/nazorat/:path*',

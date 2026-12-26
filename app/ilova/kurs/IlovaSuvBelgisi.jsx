@@ -15,6 +15,7 @@ export default function IlovaSuvBelgisi({
   const [yashirildi, setYashirildi] = useState(false)
   const oxirgiOgohMs = useRef(0)
   const qalqonTimerRef = useRef(null)
+  const korinishTimerRef = useRef(null)
 
   useEffect(() => {
     const ogohBer = () => {
@@ -71,12 +72,15 @@ export default function IlovaSuvBelgisi({
 
     const korinishOzgardi = () => {
       if (!faolBlurHimoya) return
+      if (korinishTimerRef.current) clearTimeout(korinishTimerRef.current)
       if (document.hidden) {
         setYashirildi(true)
       } else {
-        setTimeout(() => setYashirildi(false), 250)
+        korinishTimerRef.current = setTimeout(() => setYashirildi(false), 250)
       }
     }
+
+    if (!faolBlurHimoya) setYashirildi(false)
 
     document.addEventListener('copy', bloklash, true)
     document.addEventListener('cut', bloklash, true)
@@ -89,6 +93,7 @@ export default function IlovaSuvBelgisi({
 
     return () => {
       if (qalqonTimerRef.current) clearTimeout(qalqonTimerRef.current)
+      if (korinishTimerRef.current) clearTimeout(korinishTimerRef.current)
       document.removeEventListener('copy', bloklash, true)
       document.removeEventListener('cut', bloklash, true)
       document.removeEventListener('contextmenu', bloklash, true)
@@ -131,7 +136,7 @@ export default function IlovaSuvBelgisi({
 
       {/* PrintScreen / Fon rejimida xiralashtirish qalqoni */}
       {yashirildi && (
-        <div className="fixed inset-0 z-[110] flex flex-col items-center justify-center bg-[#060a1c]/95 backdrop-blur-xl p-6 text-center select-none">
+        <div className="jda-oq-qolsin fixed inset-0 z-[110] flex flex-col items-center justify-center bg-[#060a1c]/95 backdrop-blur-xl p-6 text-center select-none">
           <div className="text-base font-extrabold text-white">Ekran himoyalangan</div>
           <p className="text-xs text-slate-300 mt-1.5 max-w-xs">
             Test savollarini nusxalash va tarqatish taqiqlangan.
@@ -139,7 +144,7 @@ export default function IlovaSuvBelgisi({
           <button
             type="button"
             onClick={() => setYashirildi(false)}
-            className="mt-4 rounded-xl bg-cyan-500 px-4 py-2 text-xs font-extrabold text-slate-950"
+            className="mt-4 min-h-[44px] rounded-xl bg-cyan-500 px-4 py-2 text-xs font-extrabold text-slate-950"
           >
             Davom etish
           </button>

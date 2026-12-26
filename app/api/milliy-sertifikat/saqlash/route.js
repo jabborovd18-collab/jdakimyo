@@ -12,6 +12,7 @@ import {
 } from '@/lib/sertifikat-tahlil'
 import { foydalanuvchilargaSertifikatPdfYubor } from '@/lib/telegram-sertifikat'
 import { profilLogYoz } from '@/lib/profil-log'
+import { doskaBloklaJavob } from '@/lib/doska-himoya'
 
 const ISM_MAKS_UZUNLIK = 80
 
@@ -21,6 +22,8 @@ export async function POST(request) {
     if (!session?.user?.id) {
       return NextResponse.json({ error: 'Tizimga kiring' }, { status: 401 })
     }
+    const doskaXato = doskaBloklaJavob(session, 'Elektron doskada sertifikat ismni o‘zgartirib bo‘lmaydi')
+    if (doskaXato) return doskaXato
 
     const body = await request.json().catch(() => null)
     const certId = typeof body?.certId === 'string' ? body.certId.trim().toUpperCase() : ''

@@ -2,19 +2,20 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { checkAdminAuth } from '@/lib/admin-auth'
+import { adminCsrfTekshir } from '@/lib/xavfsiz'
 
 // GET - Barcha reportlarni olish
 export async function GET(request) {
   try {
-    const { isAdmin } = await checkAdminAuth('moderatsiya')
+    const { isAdmin, huquq } = await checkAdminAuth('moderatsiya')
     if (!isAdmin) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
 
     const { searchParams } = new URL(request.url)
     const status = searchParams.get('status') || ''
     const priority = searchParams.get('priority') || ''
     const category = searchParams.get('category') || ''
-    const page = parseInt(searchParams.get('page') || '1')
-    const limit = parseInt(searchParams.get('limit') || '20')
+    const page = Math.max(1, parseInt(searchParams.get('page') || '1', 10) || 1)
+    const limit = Math.min(100, Math.max(1, parseInt(searchParams.get('limit') || '20', 10) || 20))
 
     const where = {}
     if (status && status !== 'all') where.status = status
@@ -31,7 +32,7 @@ export async function GET(request) {
           target: {
             select: { 
               id: true, userId: true, username: true, fullName: true, 
-              avatar: true, email: true, isBanned: true, role: true
+              avatar: true, ...(huquq?.foydalanuvchilar ? { email: true } : {}), isBanned: true, role: true
             }
           }
         },
@@ -65,13 +66,16 @@ export async function GET(request) {
     })
   } catch (error) {
     console.error('[Reports GET]', error)
-    return NextResponse.json({ error: error.message }, { status: 500 })
+    return NextResponse.json({ error: 'Server xatosi' }, { status: 500 })
   }
 }
 
 // PUT - Reportni ko'rib chiqish (resolve/dismiss)
 export async function PUT(request) {
   try {
+    if (!adminCsrfTekshir(request)) {
+      return NextResponse.json({ error: 'Noto‘g‘ri Origin sarlavhasi' }, { status: 403 })
+    }
     const { isAdmin, user: admin } = await checkAdminAuth('moderatsiya')
     if (!isAdmin) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
 
@@ -98,7 +102,7 @@ export async function PUT(request) {
         status: newStatus,
         reviewedBy: admin.id,
         reviewedAt: new Date(),
-        resolution: resolution || null
+        resolution: resolution ? String(resolution).slice(0, 1000) : null
       }
     })
 
@@ -120,6 +124,6 @@ export async function PUT(request) {
     })
   } catch (error) {
     console.error('[Reports PUT]', error)
-    return NextResponse.json({ error: error.message }, { status: 500 })
+    return NextResponse.json({ error: 'Server xatosi' }, { status: 500 })
   }
 }

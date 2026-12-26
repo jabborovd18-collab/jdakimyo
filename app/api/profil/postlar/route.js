@@ -346,6 +346,47 @@ export async function PUT(request) {
 
     // ─── 1. "FOYDALI" (LIKE) BOSISH ───
     if (amal === 'foydali') {
+      const targetPost = await prisma.profilePost.findUnique({
+        where: { id },
+        select: {
+          id: true,
+          userId: true,
+          user: { select: { isBanned: true, privacySettings: true } },
+        },
+      })
+      if (!targetPost || !targetPost.user || targetPost.user.isBanned) {
+        return NextResponse.json({ error: 'Post topilmadi' }, { status: 404 })
+      }
+      if (targetPost.userId !== session.user.id) {
+        const [blok, dostlik] = await Promise.all([
+          prisma.userBlock.findFirst({
+            where: {
+              OR: [
+                { blockerId: session.user.id, blockedId: targetPost.userId },
+                { blockerId: targetPost.userId, blockedId: session.user.id },
+              ],
+            },
+            select: { id: true },
+          }),
+          prisma.friendship.findFirst({
+            where: {
+              OR: [
+                { user1Id: session.user.id, user2Id: targetPost.userId },
+                { user1Id: targetPost.userId, user2Id: session.user.id },
+              ],
+            },
+            select: { id: true },
+          }),
+        ])
+        if (blok) {
+          return NextResponse.json({ error: 'Post topilmadi' }, { status: 404 })
+        }
+        const maxfiy = tozala(targetPost.user.privacySettings)
+        const dost = Boolean(dostlik)
+        if (!korinadimi(maxfiy, 'profil', { ozimniki: false, dost }) || !korinadimi(maxfiy, 'postlar', { ozimniki: false, dost })) {
+          return NextResponse.json({ error: 'Bu postga reaksiya bildirishga ruxsat yo‘q' }, { status: 403 })
+        }
+      }
       const natija = await postFoydaliAlmashtir(id, session.user.id)
 
       // Muallifning o'zi bo'lmasa va muhim chegaraga yetsa bildirishnoma yuboramiz

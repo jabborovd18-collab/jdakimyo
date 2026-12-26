@@ -2,14 +2,7 @@ import { prisma } from '@/lib/prisma'
 import { KURS_SAVOL_SONI, kursIsminiTekshir, kursJavoblariniBahola, kursTestHolati, kursTestKodiniTekshir } from '@/lib/kimyo-kurs-test'
 import { kursUrinishiniOch, kursUrinishiniYarat } from '@/lib/kimyo-kurs-urinish'
 import { tezlikOshdimiDb } from '@/lib/tezlik-cheklov'
-
-function ipManzilOl(request) {
-  return (
-    request?.headers?.get?.('x-forwarded-for')?.split(',')[0]?.trim() ||
-    request?.headers?.get?.('x-real-ip')?.trim() ||
-    'noma_lum'
-  )
-}
+import { soravchiIp } from '@/lib/ip-cheklov'
 
 const xato = (error, status) => Response.json({ error }, { status })
 const testMaydonlari = { id: true, sarlavha: true, mavzular: true, ochiladi: true, yopiladi: true }
@@ -32,7 +25,7 @@ export async function GET() {
 }
 
 async function boshlash(tana, request) {
-  const ip = ipManzilOl(request)
+  const ip = soravchiIp(request) || 'noma_lum'
   const cheklov = await tezlikOshdimiDb(`kimyo0_boshlash:${ip}`, [
     { soni: 12, oynaMs: 15 * 60 * 1000, xabar: 'Juda ko‘p urinish. 15 daqiqa kutib qayta urining.' },
   ]).catch(() => null)

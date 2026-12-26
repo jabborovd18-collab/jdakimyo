@@ -506,4 +506,18 @@ describe('Arena LP yadrosi va /api/ilova/kurs/arena-lp + arena-2048 API', () => 
     assert.ok(!gd.topLp.some((x) => x.userId === 'mod'), 'Moderator Top-20 LP reytingida bo‘lmasligi kerak')
     assert.equal(gd.meningOrnim, 1)
   })
+
+  test('2048 va Arena mobil tezlik optimizatsiyalari: GPU blur off, in-place DOM, zero reflow, delayed persist', () => {
+    assert.match(arenaHtml, /@media\(pointer:coarse\)\{[^}]*backdrop-filter:none/)
+    assert.match(arenaHtml, /\.shore \.matrix\{contain:layout style paint\}/)
+    assert.match(arenaHtml, /@keyframes bloomFast/)
+    assert.match(arenaHtml, /\.lake\[data-shifted="1"\]:before\{filter:hue-rotate\(var\(--shift,0deg\)\)\}/)
+    assert.match(arenaHtml, /data-l2048="1"/)
+    assert.match(arenaHtml, /dxStep=c1\.x-c0\.x/)
+    assert.match(arenaHtml, /translate3d\(/)
+    assert.match(arenaHtml, /persistLakeNow/)
+    assert.match(arenaHtml, /scheduleLakePersist/)
+    assert.doesNotMatch(arenaHtml, /offsetWidth/)
+    assert.doesNotMatch(arenaHtml, /for\(let \[i,j\] of travel\)\{[^}]*getBoundingClientRect\(\)/)
+  })
 })

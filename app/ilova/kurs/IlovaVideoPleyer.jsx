@@ -362,7 +362,7 @@ export default function IlovaVideoPleyer({ video, username = '', userId = '', av
       {v.manba.manbaTuri === 'r2' && (
         <div className={toliqRejim
           ? 'absolute inset-x-0 bottom-0 z-30 transition-opacity ' + (v.panelKorinmoqda || v.pauzada ? 'opacity-100' : 'opacity-0 pointer-events-none')
-          : 'relative bg-[#071d24]'}>
+          : 'jda-oq-qolsin relative bg-[#071d24]'}>
             <IlovaVideoVaqtSatri
               ref={vaqtSatriRef}
               boshlangichVaqt={video?.korish?.maxSoniya || 0}
@@ -450,7 +450,7 @@ export default function IlovaVideoPleyer({ video, username = '', userId = '', av
       )}
 
       {!toliqRejim && (v.majburiyRejim || v.manba.manbaTuri !== 'r2') && (
-        <div className="flex flex-wrap items-center justify-between gap-2 bg-[#0b2023] px-3 py-2 border-t border-[var(--ilova-border)] text-xs">
+        <div className="jda-oq-qolsin flex flex-wrap items-center justify-between gap-2 bg-[#0b2023] px-3 py-2 border-t border-[var(--ilova-border)] text-xs">
           <div className="flex flex-wrap items-center gap-1.5">
             {v.majburiyRejim && (
               <span

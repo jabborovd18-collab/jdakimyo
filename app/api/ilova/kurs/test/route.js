@@ -259,6 +259,10 @@ async function urinishniYakunlaVaBahola({ urinish, test, kurs = null, userRole, 
           beriladiganXp = baho.ball >= 1 ? bazaviyXp : 0
           xpTuri = 'birinchi'
         } else if (baho.foiz >= OZLASHTIRISH_FOIZ) {
+          // Parallel yakunlashda ikki marta +10 XP berilmasligi uchun User qatorini qulflaymiz
+          if (typeof tx.$queryRaw === 'function') {
+            await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${urinish.userId} FOR UPDATE`
+          }
           // Avval >= 80% ga chiqmagan bo'lsa, 1 martalik +10 XP "O'zlashtirish bonusi" beriladi
           const avvalgi80 = await tx.kursMavzuUrinish.findFirst({
             where: {
@@ -578,29 +582,19 @@ export async function POST(request) {
 
       const { asosiy, bank, jami } = await birlashganSavollar(test)
 
-      // Jarayondagi urinish bormi?
-      let urinish = await prisma.kursMavzuUrinish.findFirst({
-        where: { testId: test.id, userId, holat: 'jarayonda' },
-        orderBy: { urinishRaqami: 'desc' },
-      })
-
-      if (urinish) {
-        const vaqt = qolganSoniyalar({
-          boshlanganVaqt: urinish.boshlanganVaqt,
-          vaqtDaqiqa: urinishVaqtDaqiqaOl(test, urinish),
-        })
-        if (vaqt.muddatTugadimi) {
-          const yakun = await urinishniYakunlaVaBahola({ urinish, test, kurs: test.kurs, userRole })
-          return NextResponse.json(
-            {
-              avtoYakunlandi: true,
-              test: { id: test.id, nomi: test.nomi, mavzuNomi: test.mavzuNomi },
-              ...yakun,
-            },
-            { headers: ILOVA_ROBOTS_SARLAVHA },
-          )
+      // Jarayondagi urinishni tekshirish va yangi urinish yaratishni User qulfi ostida bajaramiz
+      const boshlashNatija = await prisma.$transaction(async (tx) => {
+        if (typeof tx.$queryRaw === 'function') {
+          await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${userId} FOR UPDATE`
         }
-      } else {
+        const txUrinishModel = tx.kursMavzuUrinish || prisma.kursMavzuUrinish
+        const txTestModel = tx.kursMavzuTest || prisma.kursMavzuTest
+        const mavjud = await txUrinishModel.findFirst({
+          where: { testId: test.id, userId, holat: 'jarayonda' },
+          orderBy: { urinishRaqami: 'desc' },
+        })
+        if (mavjud) return { urinish: mavjud, mavjudEdi: true }
+
         const bepulDinamikManba =
           bepulTestTurimi(test) && ((Number(test.savolBankDanSoni) || 0) > 0 || jami.length >= 10)
             ? test.savolBankDanSoni > 0 && bank.length > 0
@@ -614,8 +608,8 @@ export async function POST(request) {
         let findManyIshladi = false
         if (bankIshlatiladimi) {
           try {
-            if (typeof prisma.kursMavzuUrinish?.findMany === 'function') {
-              const songgiUrinishlar = await prisma.kursMavzuUrinish.findMany({
+            if (typeof txUrinishModel?.findMany === 'function') {
+              const songgiUrinishlar = await txUrinishModel.findMany({
                 where: { testId: test.id, userId },
                 orderBy: { urinishRaqami: 'desc' },
                 take: 80,
@@ -636,7 +630,7 @@ export async function POST(request) {
           }
         }
         if (!findManyIshladi) {
-          const oxirgi = await prisma.kursMavzuUrinish.findFirst({
+          const oxirgi = await txUrinishModel.findFirst({
             where: { testId: test.id, userId },
             orderBy: { urinishRaqami: 'desc' },
             select: { urinishRaqami: true },
@@ -665,41 +659,62 @@ export async function POST(request) {
             : asosiy
 
         if (!tanlashManba.length) {
-          return NextResponse.json({ error: 'Bu testga savollar hali qo‘shilmagan. Ustozga xabar bering.' }, { status: 400, headers: ILOVA_ROBOTS_SARLAVHA })
+          return { xato: 'Bu testga savollar hali qo‘shilmagan. Ustozga xabar bering.', status: 400 }
         }
         const yangiRaqam = oxirgiRaqam + 1
         const { savolTartibi, variantTartibi } = urinishTartibiniYarat(tanlashManba, test.aralashtir)
-
-        try {
-          urinish = await prisma.$transaction(async (tx) => {
-            const created = await tx.kursMavzuUrinish.create({
-              data: {
-                testId: test.id,
-                userId,
-                urinishRaqami: yangiRaqam,
-                savolTartibi,
-                variantTartibi,
-                javoblar: {},
-                jamiSavollar: tanlashManba.length,
-              },
-            })
-            // Admin ko'rigi test savollarini qulflab qo'ymasin
-            if (!test.qulfSavollar && !azolik.adminmi) {
-              await tx.kursMavzuTest.update({
-                where: { id: test.id },
-                data: { qulfSavollar: true },
-              })
-            }
-            return created
+        const created = await txUrinishModel.create({
+          data: {
+            testId: test.id,
+            userId,
+            urinishRaqami: yangiRaqam,
+            savolTartibi,
+            variantTartibi,
+            javoblar: {},
+            jamiSavollar: tanlashManba.length,
+          },
+        })
+        if (!test.qulfSavollar && !azolik.adminmi) {
+          await txTestModel.update({
+            where: { id: test.id },
+            data: { qulfSavollar: true },
           })
-        } catch (err) {
-          if (err?.code === 'P2002') {
-            urinish = await prisma.kursMavzuUrinish.findFirst({
-              where: { testId: test.id, userId, holat: 'jarayonda' },
-              orderBy: { urinishRaqami: 'desc' },
-            })
-          }
-          if (!urinish) throw err
+        }
+        return { urinish: created, mavjudEdi: false }
+      }).catch(async (err) => {
+        if (err?.code === 'P2002') {
+          const mavjud = await prisma.kursMavzuUrinish.findFirst({
+            where: { testId: test.id, userId, holat: 'jarayonda' },
+            orderBy: { urinishRaqami: 'desc' },
+          })
+          if (mavjud) return { urinish: mavjud, mavjudEdi: true }
+        }
+        throw err
+      })
+
+      if (boshlashNatija?.xato) {
+        return NextResponse.json(
+          { error: boshlashNatija.xato },
+          { status: boshlashNatija.status || 400, headers: ILOVA_ROBOTS_SARLAVHA },
+        )
+      }
+
+      let urinish = boshlashNatija.urinish
+      if (boshlashNatija.mavjudEdi) {
+        const vaqt = qolganSoniyalar({
+          boshlanganVaqt: urinish.boshlanganVaqt,
+          vaqtDaqiqa: urinishVaqtDaqiqaOl(test, urinish),
+        })
+        if (vaqt.muddatTugadimi) {
+          const yakun = await urinishniYakunlaVaBahola({ urinish, test, kurs: test.kurs, userRole })
+          return NextResponse.json(
+            {
+              avtoYakunlandi: true,
+              test: { id: test.id, nomi: test.nomi, mavzuNomi: test.mavzuNomi },
+              ...yakun,
+            },
+            { headers: ILOVA_ROBOTS_SARLAVHA },
+          )
         }
       }
 

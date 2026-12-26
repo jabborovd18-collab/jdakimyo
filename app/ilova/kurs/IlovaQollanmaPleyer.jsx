@@ -306,7 +306,7 @@ export default function IlovaQollanmaPleyer({
             onClick={() => setZoom((z) => Math.max(0.75, Math.round((z - 0.25) * 100) / 100))}
             disabled={zoom <= 0.75}
             aria-label="Kichiklashtirish"
-            className="flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--ilova-border)] bg-white/5 text-sm font-bold text-white"
+            className="flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--ilova-border)] bg-white/5 text-sm font-bold text-white"
           >
             −
           </button>
@@ -314,7 +314,7 @@ export default function IlovaQollanmaPleyer({
             type="button"
             onClick={() => setZoom(1)}
             aria-label="Asl o‘lcham"
-            className="min-h-[40px] rounded-xl border border-[var(--ilova-border)] bg-white/5 px-2 text-xs font-bold text-cyan-200 tabular-nums"
+            className="min-h-[44px] rounded-xl border border-[var(--ilova-border)] bg-white/5 px-2 text-xs font-bold text-cyan-200 tabular-nums"
           >
             {Math.round(zoom * 100)}%
           </button>
@@ -323,7 +323,7 @@ export default function IlovaQollanmaPleyer({
             onClick={() => setZoom((z) => Math.min(2.5, Math.round((z + 0.25) * 100) / 100))}
             disabled={zoom >= 2.5}
             aria-label="Kattalashtirish"
-            className="flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--ilova-border)] bg-white/5 text-sm font-bold text-white"
+            className="flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--ilova-border)] bg-white/5 text-sm font-bold text-white"
           >
             +
           </button>
@@ -369,7 +369,7 @@ export default function IlovaQollanmaPleyer({
                 progressYubor(joriyBet, jamiBet)
                 onYopish()
               }}
-              className="min-h-[40px] shrink-0 rounded-xl border border-[var(--ilova-border)] bg-white/10 px-3 py-1.5 text-xs font-bold text-white"
+              className="min-h-[44px] shrink-0 rounded-xl border border-[var(--ilova-border)] bg-white/10 px-3 py-1.5 text-xs font-bold text-white"
             >
               Yopish ✕
             </button>
@@ -412,7 +412,7 @@ export default function IlovaQollanmaPleyer({
           pinchMasofaRef.current = null
           setPinchScale(1)
         }}
-        className="jda-scroll relative flex-1 overflow-auto flex items-start justify-center p-2 bg-[#040713]"
+        className="jda-oq-qolsin jda-scroll relative flex-1 overflow-auto flex items-start justify-center p-2 bg-[#040713]"
       >
         {yuklanmoqda && (
           <div className="my-auto text-center space-y-2 py-12">
@@ -458,7 +458,7 @@ export default function IlovaQollanmaPleyer({
           type="button"
           disabled={joriyBet <= 1 || yuklanmoqda}
           onClick={() => betAlmashtir(-1)}
-          className="jda-bosish min-h-[42px] inline-flex items-center gap-1 rounded-xl border border-[var(--ilova-border)] bg-white/10 px-3.5 py-2 text-xs font-bold text-white disabled:opacity-35"
+          className="jda-bosish min-h-[44px] inline-flex items-center gap-1 rounded-xl border border-[var(--ilova-border)] bg-white/10 px-3.5 py-2 text-xs font-bold text-white disabled:opacity-35"
         >
           <Ikon nom="chap" olcham={13} /> <span className={masalaOquvchisi ? "sr-only" : undefined}>Oldingi bet</span>
         </button>
@@ -472,7 +472,7 @@ export default function IlovaQollanmaPleyer({
           aria-label="Keyingi bet"
           disabled={joriyBet >= jamiBet || yuklanmoqda}
           onClick={() => betAlmashtir(1)}
-          className="jda-bosish min-h-[42px] inline-flex items-center gap-1 rounded-xl bg-[var(--ilova-accent)] px-3.5 py-2 text-xs font-extrabold text-slate-950 disabled:opacity-35"
+          className="jda-bosish min-h-[44px] inline-flex items-center gap-1 rounded-xl bg-[var(--ilova-accent)] px-3.5 py-2 text-xs font-extrabold text-slate-950 disabled:opacity-35"
         >
           <span className={masalaOquvchisi ? "sr-only" : undefined}>Keyingi bet</span> <Ikon nom="ong" olcham={13} />
         </button>

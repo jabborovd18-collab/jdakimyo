@@ -2,6 +2,7 @@
 // app/ilova/kurs/IlovaKimyoVositalariModal.jsx
 // 118 elementli haqiqiy Mendeleyev jadvali, Mr hisoblagich, Eruvchanlik jadvali va CSP-xavfsiz Ilmiy kalkulyator.
 import { useEffect, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import Ikon from '@/components/Ikon'
 import { scrollQulfla } from '@/lib/scroll-qulf'
 import {
@@ -65,11 +66,13 @@ export default function IlovaKimyoVositalariModal({ ochiq, onYop, boshlangichTab
 
   const mrNatija = useMemo(() => molyarMassaHisobla(formula), [formula])
 
-  if (!ochiq) return null
+  if (!ochiq || typeof document === 'undefined') return null
+  const faolTema = document.documentElement?.dataset?.tema || document.querySelector('[data-tema]')?.getAttribute('data-tema') || 'dark'
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/80 p-0 sm:p-4"
+      data-tema={faolTema}
+      className="jda-ilova-qobiq fixed inset-0 z-[100] flex items-end sm:items-center justify-center bg-slate-950/80 p-0 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label="Kimyo ma’lumotnomasi"
@@ -87,7 +90,7 @@ export default function IlovaKimyoVositalariModal({ ochiq, onYop, boshlangichTab
             type="button"
             onClick={onYop}
             aria-label="Yopish"
-            className="min-w-[40px] min-h-[40px] rounded-xl bg-white/5 hover:bg-white/10 flex items-center justify-center text-slate-200"
+            className="min-w-[44px] min-h-[44px] rounded-xl bg-white/5 hover:bg-white/10 flex items-center justify-center text-slate-200"
           >
             <Ikon nom="yopish" olcham={18} />
           </button>
@@ -104,7 +107,7 @@ export default function IlovaKimyoVositalariModal({ ochiq, onYop, boshlangichTab
               key={id}
               type="button"
               onClick={() => setTab(id)}
-              className={`min-h-[40px] flex items-center justify-center gap-1.5 px-2 py-2 rounded-xl text-xs font-bold transition-colors ${
+              className={`min-h-[44px] flex items-center justify-center gap-1.5 px-2 py-2 rounded-xl text-xs font-bold transition-colors ${
                 tab === id
                   ? 'bg-[var(--ilova-primary,#0ea5e9)] text-slate-950'
                   : 'text-slate-300 hover:bg-white/5'
@@ -273,7 +276,7 @@ export default function IlovaKimyoVositalariModal({ ochiq, onYop, boshlangichTab
                 <span className="px-2.5 py-1 rounded bg-amber-500/20 text-amber-200">O — Oz eriydi</span>
                 <span className="px-2.5 py-1 rounded bg-rose-500/20 text-rose-200">Y — Yomon / Cho‘kma</span>
                 <span className="px-2.5 py-1 rounded bg-sky-500/20 text-sky-200">B — Uchuvchan / Kuchsiz</span>
-                <span className="px-2.5 py-1 rounded bg-slate-700/60 text-slate-200">— — Mavjud emas / Gidroliz</span>
+                <span className="px-2.5 py-1 rounded bg-slate-700/45 text-slate-200">— — Mavjud emas / Gidroliz</span>
               </div>
               <div className="overflow-x-auto rounded-xl border border-[var(--ilova-border,rgba(148,163,184,0.22))]">
                 <table className="w-full text-xs border-collapse">
@@ -352,7 +355,7 @@ export default function IlovaKimyoVositalariModal({ ochiq, onYop, boshlangichTab
                         setIfoda((s) => `${s}${val}`)
                       }
                     }}
-                    className={`min-h-[42px] rounded-xl text-sm font-bold border transition-colors ${
+                    className={`min-h-[44px] rounded-xl text-sm font-bold border transition-colors ${
                       val === 'CLR' || val === 'BK'
                         ? 'bg-rose-500/20 text-rose-200 border-rose-500/35'
                         : 'bg-[var(--ilova-surface-soft,#131e36)] text-slate-100 border-[var(--ilova-border,rgba(148,163,184,0.22))] hover:border-sky-400/50'
@@ -373,6 +376,7 @@ export default function IlovaKimyoVositalariModal({ ochiq, onYop, boshlangichTab
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }

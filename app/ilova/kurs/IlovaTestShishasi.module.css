@@ -669,8 +669,14 @@
   border: 1px solid var(--t-edge);
   background: var(--t-surface);
   color: var(--t-ink);
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 700;
+}
+
+@media (min-width: 640px) {
+  .kursSelect {
+    font-size: 13px;
+  }
 }
 
 .qulfPanel {

@@ -87,7 +87,7 @@
 }
 
 .tabBtn {
-  min-height: 42px;
+  min-height: 44px;
   padding: 0 10px;
   font-size: 0.8rem;
   font-weight: 750;
@@ -279,7 +279,7 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  min-height: 38px;
+  min-height: 44px;
   padding: 0 15px;
   border-radius: 999px;
   border: 1px solid var(--g-edge);
@@ -321,7 +321,7 @@
 .chiziq {
   display: block;
   width: 100%;
-  height: 32px;
+  height: 44px;
   appearance: none;
   cursor: pointer;
   background: transparent;
@@ -332,8 +332,8 @@
   border-radius: 999px;
   background: linear-gradient(
     to right,
-    #4ff8c9 var(--tinglangan),
-    rgba(255, 255, 255, 0.14) var(--tinglangan)
+    #4ff8c9 var(--tinglangan, 0%),
+    rgba(255, 255, 255, 0.14) var(--tinglangan, 0%)
   );
   box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
 }
@@ -341,8 +341,8 @@
 :global([data-tema="light"]) .chiziq::-webkit-slider-runnable-track {
   background: linear-gradient(
     to right,
-    #0db88b var(--tinglangan),
-    rgba(16, 86, 94, 0.16) var(--tinglangan)
+    #0db88b var(--tinglangan, 0%),
+    rgba(16, 86, 94, 0.16) var(--tinglangan, 0%)
   );
   box-shadow: inset 0 1px 2px rgba(16, 86, 94, 0.14);
 }
@@ -617,7 +617,7 @@
   position: sticky;
   top: 0;
   z-index: 45;
-  padding: 8px 10px 6px;
+  padding: max(8px, env(safe-area-inset-top)) 10px 6px;
   pointer-events: none;
   background: linear-gradient(
     180deg,
@@ -679,8 +679,8 @@
 }
 
 .satr button:not(.miniMatnBtn) {
-  width: 38px;
-  height: 38px;
+  width: 44px;
+  height: 44px;
   display: grid;
   place-items: center;
   flex: none;
@@ -702,8 +702,8 @@
 }
 
 .satr .miniIjro {
-  width: 42px;
-  height: 42px;
+  width: 44px;
+  height: 44px;
   border: 1px solid #d4fff5;
   color: #022a22;
   background:

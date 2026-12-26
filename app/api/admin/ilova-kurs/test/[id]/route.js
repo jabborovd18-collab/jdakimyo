@@ -28,10 +28,25 @@ export async function GET(request, context) {
       return NextResponse.json({ error: 'Test topilmadi' }, { status: 404 })
     }
 
-    const [urinishlar, mukofotlar] = await Promise.all([
+    const [urinishlar, jamiBirinchiSoni, mukofotlar] = await Promise.all([
       prisma.kursMavzuUrinish.findMany({
-        where: { testId: id, holat: 'yakunlandi' },
-        include: {
+        where: { testId: id, holat: 'yakunlandi', urinishRaqami: 1 },
+        take: 1000,
+        select: {
+          id: true,
+          testId: true,
+          userId: true,
+          urinishRaqami: true,
+          savolTartibi: true,
+          javoblar: true,
+          holat: true,
+          ball: true,
+          jamiSavollar: true,
+          foiz: true,
+          sarflanganSoniya: true,
+          yakunlandiXP: true,
+          boshlanganVaqt: true,
+          yakunlanganVaqt: true,
           user: {
             select: {
               id: true,
@@ -45,6 +60,9 @@ export async function GET(request, context) {
         },
         orderBy: [{ ball: 'desc' }, { sarflanganSoniya: 'asc' }, { yakunlanganVaqt: 'asc' }],
       }),
+      typeof prisma.kursMavzuUrinish.count === 'function'
+        ? prisma.kursMavzuUrinish.count({ where: { testId: id, holat: 'yakunlandi', urinishRaqami: 1 } })
+        : Promise.resolve(null),
       prisma.kursTopMukofot.findMany({
         where: { testId: id },
         include: {
@@ -164,7 +182,7 @@ export async function GET(request, context) {
         ...u,
         mukofot: mukofotMap.get(u.userId) || null,
       })),
-      barchaUrinishSoni: urinishlar.length,
+      barchaUrinishSoni: jamiBirinchiSoni ?? urinishlar.length,
       mukofotlar,
       savolStat,
     })

@@ -26,6 +26,14 @@ import {
 
 export const dynamic = 'force-dynamic'
 
+function sorovLimitModelOl() {
+  try {
+    const m = prisma.sorovLimit
+    if (m && typeof m.findUnique === 'function' && typeof m.upsert === 'function') return m
+  } catch {}
+  return null
+}
+
 const RX_DAQIQA_OYNA_MS = 60_000
 const RX_DAQIQA_MAX = 12
 const RX_POST_TEZLIK = [{ soni: 40, oynaMs: 60_000, xabar: 'Juda tez so‘rov yuborildi, biroz kuting' }]
@@ -176,13 +184,32 @@ export async function POST(request) {
       }
 
       const tokenInfo = tana?.rxToken ? redoxTokenTekshir(tana.rxToken, userId, row.id) : null
-      if (tana?.rxToken && !tokenInfo) {
+      if (!tokenInfo) {
         return NextResponse.json(
-          { error: 'Tenglama sessiyasi yaroqsiz. Yangi tenglama oching.' },
+          { error: 'Tenglama sessiyasi yaroqsiz yoki eskirgan. Yangi tenglama oching.' },
           { status: 400, headers: ILOVA_ROBOTS_SARLAVHA },
         )
       }
-      const oldingiXato = tokenInfo ? tokenInfo.xatoSoni : 0
+      const sorovLimitModel = sorovLimitModelOl()
+      const sorovLimitTayyor = Boolean(sorovLimitModel)
+      const ridKalit = tokenInfo.rid ? `arena_redox_err:${userId}:${tokenInfo.rid}` : ''
+      let dbXatoSoni = 0
+      if (ridKalit && sorovLimitTayyor) {
+        try {
+          const rec = await sorovLimitModel.findUnique({ where: { kalit: ridKalit } })
+          const oynaBoshiMs = rec?.oynaBoshi ? new Date(rec.oynaBoshi).getTime() : 0
+          if (oynaBoshiMs > 0 && Date.now() - oynaBoshiMs < 24 * 60 * 60 * 1000) {
+            dbXatoSoni = Math.max(0, Number(rec.soni) || 0)
+          }
+        } catch (err) {
+          console.error('[arena-redox sorovLimit read]', err?.code || err?.message)
+          return NextResponse.json(
+            { error: 'Sessiya tekshiruvida vaqtinchalik xatolik' },
+            { status: 503, headers: ILOVA_ROBOTS_SARLAVHA },
+          )
+        }
+      }
+      const oldingiXato = Math.max(tokenInfo.xatoSoni, dbXatoSoni)
       if (oldingiXato >= REDOX_MAX_JON) {
         return NextResponse.json(
           {
@@ -197,11 +224,36 @@ export async function POST(request) {
         )
       }
 
-      const xatoJavob = (bosqich, xabar) => {
+      const xatoJavob = async (bosqich, xabar) => {
         const yangiXato = oldingiXato + 1
+        if (ridKalit && sorovLimitTayyor) {
+          try {
+            await sorovLimitModel.upsert({
+              where: { kalit: ridKalit },
+              create: {
+                kalit: ridKalit,
+                soni: yangiXato,
+                oynaBoshi: new Date(),
+              },
+              update: { soni: yangiXato, oynaBoshi: new Date() },
+            })
+          } catch (err) {
+            console.error('[arena-redox sorovLimit write]', err?.code || err?.message)
+            return NextResponse.json(
+              { error: 'Sessiya tekshiruvida vaqtinchalik xatolik' },
+              { status: 503, headers: ILOVA_ROBOTS_SARLAVHA },
+            )
+          }
+        }
         const qolganJon = Math.max(0, REDOX_MAX_JON - yangiXato)
         const yutqazdi = qolganJon <= 0
-        const yangiToken = redoxTokenYarat({ userId, reaksiyaId: row.id, xatoSoni: yangiXato })
+        const yangiToken = redoxTokenYarat({
+          userId,
+          reaksiyaId: row.id,
+          xatoSoni: yangiXato,
+          iat: tokenInfo.iat,
+          rid: tokenInfo.rid || undefined,
+        })
         return NextResponse.json(
           {
             ok: true,
@@ -220,7 +272,7 @@ export async function POST(request) {
       // 1-bosqich: har doim koeffitsiyentlar serverda qayta tekshiriladi (1-bosqichni aylanib o'tish imkonsiz)
       const balans = redoxBalansTekshir(row.left, row.right, tana?.koeffitsiyentlar)
       if (!balans.ok) {
-        return xatoJavob(1, balans.xabar)
+        return await xatoJavob(1, balans.xabar)
       }
 
       const bosqich = Number(tana?.bosqich || 1)
@@ -236,7 +288,13 @@ export async function POST(request) {
             keyingiBosqich: 2,
             qolganJon: Math.max(0, REDOX_MAX_JON - oldingiXato),
             maxJon: REDOX_MAX_JON,
-            rxToken: redoxTokenYarat({ userId, reaksiyaId: row.id, xatoSoni: oldingiXato }),
+            rxToken: redoxTokenYarat({
+              userId,
+              reaksiyaId: row.id,
+              xatoSoni: oldingiXato,
+              iat: tokenInfo.iat,
+              rid: tokenInfo.rid || undefined,
+            }),
             tenglangan: {
               left: row.left,
               right: row.right,
@@ -255,7 +313,7 @@ export async function POST(request) {
           turi: tana?.turi,
         })
         if (!tahlil.ok) {
-          return xatoJavob(2, tahlil.xabar)
+          return await xatoJavob(2, tahlil.xabar)
         }
       }
 

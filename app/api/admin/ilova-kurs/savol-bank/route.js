@@ -5,6 +5,7 @@ import { prisma } from '@/lib/prisma'
 import { checkAdminAuth } from '@/lib/admin-auth'
 import { savollarniNormallashtir } from '@/lib/ilova-kurs'
 import { adminCsrfTekshir } from '@/lib/xavfsiz'
+import { ilovaKatalogKeshTozala } from '@/lib/ilova-holat-kesh'
 
 export const dynamic = 'force-dynamic'
 
@@ -99,6 +100,7 @@ export async function POST(request) {
           faol: true,
         })),
       })
+      ilovaKatalogKeshTozala()
       return NextResponse.json({ success: true, qoshildi: res.count })
     }
 
@@ -126,6 +128,7 @@ export async function POST(request) {
           ...(darsRaqam !== undefined ? { darsRaqam } : {}),
         },
       })
+      ilovaKatalogKeshTozala()
       return NextResponse.json({ success: true, savol: yangi })
     }
 
@@ -145,11 +148,15 @@ export async function POST(request) {
           },
         })
         .catch(() => {})
+      ilovaKatalogKeshTozala()
       return NextResponse.json({ success: true })
     }
 
     return NextResponse.json({ error: 'Noma’lum amal' }, { status: 400 })
   } catch (e) {
+    if (e?.code === 'P2025') {
+      return NextResponse.json({ error: 'Savol topilmadi' }, { status: 404 })
+    }
     console.error('[admin savol-bank POST]', e)
     return NextResponse.json({ error: 'Server xatosi' }, { status: 500 })
   }

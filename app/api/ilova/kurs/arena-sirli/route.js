@@ -25,6 +25,14 @@ import {
 
 export const dynamic = 'force-dynamic'
 
+function sorovLimitModelOl() {
+  try {
+    const m = prisma.sorovLimit
+    if (m && typeof m.findUnique === 'function' && typeof m.upsert === 'function') return m
+  } catch {}
+  return null
+}
+
 const SIRLI_DAQIQA_OYNA_MS = 60_000
 const SIRLI_DAQIQA_MAX = 12
 const SIRLI_POST_TEZLIK = [{ soni: 45, oynaMs: 60_000, xabar: 'Juda tez so‘rov yuborildi, biroz kuting' }]
@@ -156,29 +164,42 @@ export async function POST(request) {
       }
       // Serverda shu raund (rid) uchun ochilgan ishoralar sonini qayd etamiz —
       // eski token1 bilan 30 ball olish eksploytini yopadi.
+      const sorovLimitTayyor = Boolean(sorovLimitModelOl())
       let serverHintSoni = 0
-      if (tok.rid) {
+      if (tok.rid && sorovLimitTayyor) {
         let ishlatilgan = null
         try {
           ishlatilgan = await prisma.sorovLimit.findUnique({
             where: { kalit: `arena_sirli_rid:${userId}:${tok.rid}:w0` },
           })
-        } catch {}
+        } catch (err) {
+          console.error('[arena-sirli hint read]', err?.code || err?.message)
+          return NextResponse.json(
+            { error: 'Sessiya tekshiruvida vaqtinchalik xatolik' },
+            { status: 503, headers: ILOVA_ROBOTS_SARLAVHA },
+          )
+        }
         if (ishlatilgan && ishlatilgan.soni >= 1) {
           return NextResponse.json(
             { error: 'Bu savol allaqachon tekshirilgan, yangisini oching' },
             { status: 400, headers: ILOVA_ROBOTS_SARLAVHA },
           )
         }
-        await tezlikOshdimiDb(`arena_sirli_hint:${userId}:${tok.rid}`, [
-          { soni: 10, oynaMs: SIRLI_MAX_TOKEN_YOSH_MS, xabar: 'Ishora limiti' },
-        ]).catch(() => null)
         try {
+          await tezlikOshdimiDb(`arena_sirli_hint:${userId}:${tok.rid}`, [
+            { soni: 10, oynaMs: SIRLI_MAX_TOKEN_YOSH_MS, xabar: 'Ishora limiti' },
+          ])
           const hintYozuv = await prisma.sorovLimit.findUnique({
             where: { kalit: `arena_sirli_hint:${userId}:${tok.rid}:w0` },
           })
           serverHintSoni = Number(hintYozuv?.soni) || 0
-        } catch {}
+        } catch (err) {
+          console.error('[arena-sirli hint write]', err?.code || err?.message)
+          return NextResponse.json(
+            { error: 'Sessiya tekshiruvida vaqtinchalik xatolik' },
+            { status: 503, headers: ILOVA_ROBOTS_SARLAVHA },
+          )
+        }
       }
       const nextS = Math.min(3, Math.max(tok.ishoraSoni + 1, serverHintSoni + 1))
       const el = SIRLI_ELEMENT_MAP.get(tok.z)
@@ -223,8 +244,9 @@ export async function POST(request) {
       const togri = tanlovZ === tok.z
 
       // Serverda ochilgan haqiqiy ishoralar sonini hisobga olamiz
+      const sorovLimitTayyor = Boolean(sorovLimitModelOl())
       let haqiqiyIshoraSoni = tok.ishoraSoni
-      if (tok.rid) {
+      if (tok.rid && sorovLimitTayyor) {
         try {
           const hintYozuv = await prisma.sorovLimit.findUnique({
             where: { kalit: `arena_sirli_hint:${userId}:${tok.rid}:w0` },
@@ -232,7 +254,13 @@ export async function POST(request) {
           if (hintYozuv?.soni > 0) {
             haqiqiyIshoraSoni = Math.min(3, Math.max(haqiqiyIshoraSoni, Number(hintYozuv.soni) + 1))
           }
-        } catch {}
+        } catch (err) {
+          console.error('[arena-sirli hint check]', err?.code || err?.message)
+          return NextResponse.json(
+            { error: 'Sessiya tekshiruvida vaqtinchalik xatolik' },
+            { status: 503, headers: ILOVA_ROBOTS_SARLAVHA },
+          )
+        }
       }
       const ball = togri ? 40 - 10 * haqiqiyIshoraSoni : 0
 
@@ -264,12 +292,20 @@ export async function POST(request) {
       }
 
       // Bir martalik raund iste'moli: xato javobdan keyin ayni token bilan qayta brute-force qilishni yopamiz
-      if (tok.rid) {
-        const ishlatildi = await tezlikOshdimiDb(`arena_sirli_rid:${userId}:${tok.rid}`, [
-          { soni: 1, oynaMs: SIRLI_MAX_TOKEN_YOSH_MS, xabar: 'Bu savol allaqachon tekshirilgan, yangisini oching' },
-        ]).catch(() => null)
-        if (ishlatildi) {
-          return NextResponse.json({ error: ishlatildi }, { status: 400, headers: ILOVA_ROBOTS_SARLAVHA })
+      if (tok.rid && sorovLimitTayyor) {
+        try {
+          const ishlatildi = await tezlikOshdimiDb(`arena_sirli_rid:${userId}:${tok.rid}`, [
+            { soni: 1, oynaMs: SIRLI_MAX_TOKEN_YOSH_MS, xabar: 'Bu savol allaqachon tekshirilgan, yangisini oching' },
+          ])
+          if (ishlatildi) {
+            return NextResponse.json({ error: ishlatildi }, { status: 400, headers: ILOVA_ROBOTS_SARLAVHA })
+          }
+        } catch (err) {
+          console.error('[arena-sirli rid consume]', err?.code || err?.message)
+          return NextResponse.json(
+            { error: 'Sessiya tekshiruvida vaqtinchalik xatolik' },
+            { status: 503, headers: ILOVA_ROBOTS_SARLAVHA },
+          )
         }
       }
 

@@ -114,7 +114,7 @@ export default function IlovaTashqiProfilModal({
   const arena = p?.arena || null
   const oyinlar = arena?.oyinlarBoyicha || {}
   const maxfiy = Boolean(malumot?.maxfiy)
-  const faolTema = tema || document.querySelector('[data-tema]')?.getAttribute('data-tema') || 'dark'
+  const faolTema = tema || document.documentElement?.dataset?.tema || 'dark'
   const yorug = faolTema === 'light'
   const ligaRanglar = yorug ? LIGA_RANG_LIGHT : LIGA_RANG_DARK
 
@@ -124,7 +124,7 @@ export default function IlovaTashqiProfilModal({
       role="dialog"
       aria-modal="true"
       aria-label="Tashqi profil"
-      className="fixed inset-0 z-[120] flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-md p-3 sm:p-4"
+      className="jda-ilova-qobiq fixed inset-0 z-[120] flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-md p-3 sm:p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) onYop?.()
       }}
@@ -144,7 +144,7 @@ export default function IlovaTashqiProfilModal({
             type="button"
             onClick={onYop}
             aria-label="Yopish"
-            className={`flex h-9 w-9 items-center justify-center rounded-full border ${
+            className={`flex h-11 w-11 items-center justify-center rounded-full border ${
               yorug ? 'border-slate-200 bg-slate-100 text-slate-700' : 'border-white/15 bg-white/10 text-white'
             }`}
           >

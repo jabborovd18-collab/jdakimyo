@@ -14,6 +14,7 @@ import { tozala, korinadimi } from '@/lib/maxfiylik'
 import { xabarYuborKopga } from '@/lib/bildirishnoma'
 import { hikoyalarniGuruhla } from '@/lib/hikoya-turlari'
 import {
+  hikoyaJadvaliniTayyorla,
   faolHikoyalarniOl,
   hikoyaYarat,
   hikoyaKorildiYokiYoqdi,
@@ -277,6 +278,49 @@ export async function PUT(request) {
       return NextResponse.json({ error: 'Hikoya id majburiy' }, { status: 400 })
     }
 
+    await hikoyaJadvaliniTayyorla()
+    const storyMeta = await prisma.$queryRaw`
+      SELECT s."userId", u."isBanned", u."privacySettings"
+      FROM "ProfileStory" s
+      INNER JOIN "User" u ON u."id" = s."userId"
+      WHERE s."id" = ${String(id)} AND s."expiresAt" > NOW()
+      LIMIT 1
+    `
+    const muallif = storyMeta?.[0]
+    if (!muallif || muallif.isBanned) {
+      return NextResponse.json({ error: 'Hikoya topilmadi' }, { status: 404 })
+    }
+    if (muallif.userId !== session.user.id) {
+      const [blok, dostlik] = await Promise.all([
+        prisma.userBlock.findFirst({
+          where: {
+            OR: [
+              { blockerId: session.user.id, blockedId: muallif.userId },
+              { blockerId: muallif.userId, blockedId: session.user.id },
+            ],
+          },
+          select: { id: true },
+        }),
+        prisma.friendship.findFirst({
+          where: {
+            OR: [
+              { user1Id: session.user.id, user2Id: muallif.userId },
+              { user1Id: muallif.userId, user2Id: session.user.id },
+            ],
+          },
+          select: { id: true },
+        }),
+      ])
+      if (blok) {
+        return NextResponse.json({ error: 'Hikoya topilmadi' }, { status: 404 })
+      }
+      const maxfiy = tozala(muallif.privacySettings)
+      const dost = Boolean(dostlik)
+      if (!korinadimi(maxfiy, 'profil', { ozimniki: false, dost }) || !korinadimi(maxfiy, 'postlar', { ozimniki: false, dost })) {
+        return NextResponse.json({ error: 'Bu hikoyani ko‘rishga ruxsat yo‘q' }, { status: 403 })
+      }
+    }
+
     const natija = await hikoyaKorildiYokiYoqdi({
       storyId: String(id),
       userId: session.user.id,
@@ -302,9 +346,10 @@ export async function PUT(request) {
       }).catch(() => {})
     }
 
+    const { storyMatn: _sm, storyUserId: _su, ...tozaNatija } = natija
     return NextResponse.json({
       success: true,
-      ...natija,
+      ...tozaNatija,
     })
   } catch (error) {
     console.error('[Hikoyalar PUT]', error)

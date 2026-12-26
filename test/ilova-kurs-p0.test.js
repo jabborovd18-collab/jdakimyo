@@ -173,6 +173,7 @@ describe('Batch 1A — P0 server qulashi, webhook, sinov, push va model nomlari'
   test('K-03 / J14: Payme PerformTransaction (faqat params.id bilan) va Click Complete (merchant_prepare_id bilan) ishlaydi', async () => {
     process.env.PAYME_MERCHANT_KEY = 'secret:key:with:colons'
     process.env.CLICK_SECRET_KEY = 'click-secret'
+    process.env.CLICK_SERVICE_ID = '55'
 
     const tolovStore = {
       id: 'tol1',

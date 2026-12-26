@@ -8,6 +8,7 @@ import { PDFDocument } from 'pdf-lib'
 import { prisma } from '@/lib/prisma'
 import { checkAdminAuth } from '@/lib/admin-auth'
 import { r2ImzolanganHavola, r2KonfigOl, r2ObyektniOchir } from '@/lib/ilova-video'
+import { ilovaKatalogKeshTozala } from '@/lib/ilova-holat-kesh'
 import { adminCsrfTekshir, rasmSehrliBaytTuri, xavfsizPublicHavola } from '@/lib/xavfsiz'
 import { adminRasmKorishHavolasi, omborRasminiYuklabOl, kalitMos, savollarKalitXeshi } from '@/lib/ilova-masala-ombor'
 import {
@@ -123,6 +124,9 @@ export async function GET(request) {
     const holatFiltr = (url.searchParams.get('holatFiltr') || 'tekshirilmoqda').trim()
 
     if (topshiriqId) {
+      if (!huquq.foydalanuvchilar) {
+        return NextResponse.json({ error: 'Daftar topshiriqlarini ko‘rish huquqi yo‘q' }, { status: 403 })
+      }
       const top = await prisma.kursMasalaTopshiriq.findUnique({
         where: { id: topshiriqId },
         include: {
@@ -492,6 +496,7 @@ export async function POST(request) {
           tartib: darsRaqam,
         },
       })
+      ilovaKatalogKeshTozala()
       return NextResponse.json({ success: true, toplam })
     }
 
@@ -691,6 +696,7 @@ export async function POST(request) {
             : {}),
         },
       })
+      ilovaKatalogKeshTozala()
       return NextResponse.json({ success: true, toplam: updated })
     }
 
@@ -707,6 +713,9 @@ export async function POST(request) {
     }
 
     if (amal === 'topshiriq_qayta_tekshir' && body.topshiriqId) {
+      if (!huquq.foydalanuvchilar || !huquq.aiSinash) {
+        return NextResponse.json({ error: 'Topshiriqni qayta tekshirish huquqi yo‘q' }, { status: 403 })
+      }
       const topshiriqId = String(body.topshiriqId).trim()
       const provayder = ['auto', 'anthropic', 'claude', 'gemini'].includes(String(body.provayder || 'auto'))
         ? String(body.provayder || 'auto')
@@ -955,6 +964,9 @@ export async function POST(request) {
     }
 
     if (amal === 'topshiriq_qolda_bahola' && body.topshiriqId) {
+      if (!huquq.foydalanuvchilar) {
+        return NextResponse.json({ error: 'Topshiriqni qo‘lda baholash huquqi yo‘q' }, { status: 403 })
+      }
       const topshiriqId = String(body.topshiriqId).trim()
       const kiruvchiBaholar = Array.isArray(body.baholar) ? body.baholar : []
       if (kiruvchiBaholar.length === 0) {
@@ -1166,6 +1178,7 @@ export async function POST(request) {
       const eski = await prisma.kursMasalaToplam.findUnique({ where: { id }, select: { id: true, pdfUrl: true } })
       if (!eski) return NextResponse.json({ error: 'To‘plam topilmadi' }, { status: 404 })
       await prisma.kursMasalaToplam.delete({ where: { id } })
+      ilovaKatalogKeshTozala()
       if (eski.pdfUrl) await masalaPdfOchir(eski.pdfUrl)
       await prisma.auditLog
         .create({
@@ -1177,6 +1190,9 @@ export async function POST(request) {
 
     return NextResponse.json({ error: 'Noma’lum amal' }, { status: 400 })
   } catch (e) {
+    if (e?.code === 'P2025') {
+      return NextResponse.json({ error: 'To‘plam topilmadi' }, { status: 404 })
+    }
     console.error('[admin masala POST]', e)
     return NextResponse.json({ error: 'Server xatosi' }, { status: 500 })
   }

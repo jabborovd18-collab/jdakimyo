@@ -10,7 +10,8 @@ import { authOptions } from "@/app/api/auth/[...nextauth]/route";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 90;
-import { tezlikOshdimi, AI_QOIDASI } from "@/lib/tezlik-cheklov.js";
+import { tezlikOshdimiDb, AI_QOIDASI } from "@/lib/tezlik-cheklov.js";
+import { prisma } from "@/lib/prisma";
 import { multiAgentMasalaYech, aiRepetitorChat } from "@/lib/ai-agents/masala-orkestrator.js";
 import { aiQuota } from "@/lib/ai-agents/ai-quota.js";
 import { aiHodisalarniYoz } from "@/lib/ai-agents/ai-telemetriya.js";
@@ -72,14 +73,21 @@ export async function POST(request) {
 
   try {
     const session = await getServerSession(authOptions);
-    if (!session?.user) {
+    if (!session?.user?.id) {
       return NextResponse.json(
         { xato: "Masala yechish uchun tizimga kiring." },
         { status: 401 }
       );
     }
+    const dbUser = await prisma.user.findUnique({ where: { id: session.user.id }, select: { isBanned: true } });
+    if (!dbUser || dbUser.isBanned) {
+      return NextResponse.json(
+        { xato: "Hisobingiz bloklangan." },
+        { status: 403 }
+      );
+    }
 
-    const tezlik = tezlikOshdimi(`masala:${session.user.id}`, AI_QOIDASI);
+    const tezlik = await tezlikOshdimiDb(`masala:${session.user.id}`, AI_QOIDASI).catch(() => null);
     if (tezlik) {
       return NextResponse.json({ xato: tezlik }, { status: 429 });
     }

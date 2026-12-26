@@ -105,7 +105,7 @@ export default function IlovaKursDaraxtBolimi({
         return true
       }
       return false
-    })
+    }, { tarixsiz: true })
   }, [registerBackInterceptor, ichkiOchiqmi, faolKursId, yoLIds.length, setFaolKursId])
 
   const tugunniBosish = (tugun) => {

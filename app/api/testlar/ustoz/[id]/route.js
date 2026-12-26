@@ -33,8 +33,8 @@ function aralashtir(array) {
   return nusxa
 }
 
-async function kirishRuxsatiniTop(quiz, studentId, kirishToken = null) {
-  if (quiz.teacherId === studentId) {
+async function kirishRuxsatiniTop(quiz, studentId, kirishToken = null, isDoska = false) {
+  if (quiz.teacherId === studentId && !isDoska) {
     return { bor: true, turi: 'teacher', sabab: 'Quiz muallifi', needCode: false }
   }
 
@@ -86,8 +86,8 @@ async function kirishRuxsatiniTop(quiz, studentId, kirishToken = null) {
   return { bor: true, turi: 'student', sabab: 'Ustozning talabasi' }
 }
 
-async function tokenRuxsatiHaliBormi(quiz, studentId, attempt) {
-  if (attempt.accessKind === 'teacher') return quiz.teacherId === studentId
+async function tokenRuxsatiHaliBormi(quiz, studentId, attempt, isDoska = false) {
+  if (attempt.accessKind === 'teacher') return !isDoska && quiz.teacherId === studentId
   if (attempt.accessKind === 'public') return quiz.isPublic && !quiz.accessCode
   if (attempt.accessKind === 'code') {
     const codeOk = Boolean(quiz.accessCode && attempt.codeHash === ustozQuizKodHashi(quiz.accessCode))
@@ -133,15 +133,16 @@ export async function GET(request, { params }) {
     })
 
     if (!quiz) return NextResponse.json({ error: 'Quiz topilmadi' }, { status: 404 })
-    if (quiz.isDraft && quiz.teacherId !== studentId) {
+    const isDoska = Boolean(session.user.doskaTugaydi)
+    if (quiz.isDraft && (quiz.teacherId !== studentId || isDoska)) {
       return NextResponse.json({ error: "Quiz hali e'lon qilinmagan" }, { status: 403 })
     }
-    if (quiz.deadline && quiz.deadline < new Date() && quiz.teacherId !== studentId) {
+    if (quiz.deadline && quiz.deadline < new Date() && (quiz.teacherId !== studentId || isDoska)) {
       return NextResponse.json({ error: 'Quiz topshirish muddati tugagan' }, { status: 403 })
     }
 
     const cookie = request.cookies.get(ustozQuizCookieNomi(quizId))?.value || null
-    const access = await kirishRuxsatiniTop(quiz, studentId, cookie)
+    const access = await kirishRuxsatiniTop(quiz, studentId, cookie, isDoska)
     if (!access.bor) {
       return NextResponse.json({
         error: "Sizda bu quizga kirish huquqi yo'q",
@@ -240,7 +241,7 @@ export async function POST(request, { params }) {
     if (quiz.deadline && quiz.deadline < new Date()) {
       throw sorovXatosi('Quiz topshirish muddati tugagan', 403)
     }
-    if (!(await tokenRuxsatiHaliBormi(quiz, studentId, token))) {
+    if (!(await tokenRuxsatiHaliBormi(quiz, studentId, token, Boolean(session.user.doskaTugaydi)))) {
       throw sorovXatosi("Sizda bu quizga kirish huquqi qolmagan", 403)
     }
 

@@ -22,6 +22,16 @@ export default function IlovaQrTasdiqSahifa() {
   const [xatoMatn, setXatoMatn] = useState('')
   const [qurilmaMatn, setQurilmaMatn] = useState('')
   const [tasdiqlanmoqda, setTasdiqlanmoqda] = useState(false)
+  const [mobilBrauzermi, setMobilBrauzermi] = useState(false)
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof navigator === 'undefined') return
+    const ua = navigator.userAgent || ''
+    const mobil = /Android|iPhone|iPad|iPod|Mobile/i.test(ua) && !/Windows NT/i.test(ua)
+    const standalone =
+      Boolean(window.navigator.standalone) || window.matchMedia?.('(display-mode: standalone)')?.matches
+    setMobilBrauzermi(Boolean(mobil && !standalone))
+  }, [])
 
   const tekshir = useCallback(async () => {
     if (!token) {
@@ -105,13 +115,19 @@ export default function IlovaQrTasdiqSahifa() {
                 Kompyuterga qayting. Hisobingiz o‘sha oynada ochiladi.
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => router.push(qaytishManzil)}
-              className="jda-bosish w-full rounded-xl bg-[var(--ilova-accent)] py-3 text-sm font-bold text-slate-950"
-            >
-              Ilovaga qaytish
-            </button>
+            {mobilBrauzermi ? (
+              <p className="rounded-xl border border-emerald-400/25 bg-emerald-500/10 px-4 py-3 text-xs font-semibold text-emerald-200 leading-relaxed">
+                Bu oynani yopishingiz va kompyuterda yoki o‘rnatilgan JDA Kimyo ilovasida davom etishingiz mumkin.
+              </p>
+            ) : (
+              <button
+                type="button"
+                onClick={() => router.push(qaytishManzil)}
+                className="jda-bosish w-full rounded-xl bg-[var(--ilova-accent)] py-3 text-sm font-bold text-slate-950"
+              >
+                Ilovaga qaytish
+              </button>
+            )}
           </div>
         ) : qrHolat === 'xato' ? (
           <div className="space-y-4">
@@ -135,7 +151,7 @@ export default function IlovaQrTasdiqSahifa() {
                 onClick={() => router.push(qaytishManzil)}
                 className="jda-bosish min-h-[44px] w-full rounded-xl border border-[var(--ilova-border)] bg-white/10 py-3 text-sm font-bold text-white"
               >
-                Ilovani ochish
+                Ilovaga qaytish
               </button>
             </div>
           </div>

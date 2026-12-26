@@ -11,6 +11,7 @@ import { getServerSession } from 'next-auth'
 import { authOptions } from '@/app/api/auth/[...nextauth]/route'
 import { prisma } from '@/lib/prisma'
 import { yopiqQuizKirishTekshir } from '@/lib/ustoz-quiz'
+import { doskaBloklaJavob } from '@/lib/doska-himoya'
 
 /** Talaba shu quizga kira oladimi — guruh yoki ustoz orqali biriktirilganmi */
 async function loadQuizForStudent(quizId, studentId) {
@@ -62,6 +63,8 @@ export async function GET(request, { params }) {
     if (!session?.user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
+    const doskaXato = doskaBloklaJavob(session)
+    if (doskaXato) return doskaXato
 
     const { id } = await params
     const studentId = session.user.id
@@ -128,6 +131,8 @@ export async function POST(request, { params }) {
     if (!session?.user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
+    const doskaXato = doskaBloklaJavob(session)
+    if (doskaXato) return doskaXato
 
     const { id } = await params
     const studentId = session.user.id

@@ -15,6 +15,7 @@ import { jadvalHolatiAniqlash } from '@/lib/milliy-sertifikat-kohort'
 import { isSuperAdmin } from '@/lib/roles'
 import { getSavollarBySlug } from '@/data/milliy-sertifikat/savollar-ombromi'
 import { authMaxfiyKaliti } from '@/lib/auth-maxfiy-kalit'
+import { doskaBloklaJavob } from '@/lib/doska-himoya'
 
 export async function POST(request) {
   try {
@@ -22,6 +23,8 @@ export async function POST(request) {
     const slug = body?.slug
     const sir = authMaxfiyKaliti()
     const authSessiya = await getServerSession(authOptions)
+    const doskaXato = doskaBloklaJavob(authSessiya, 'Elektron doskada MS sinovini boshlab bo‘lmaydi')
+    if (doskaXato) return doskaXato
     const uid = authSessiya?.user?.id || null
     const superadminmi = isSuperAdmin(authSessiya?.user?.role)
     const hozir = Date.now()

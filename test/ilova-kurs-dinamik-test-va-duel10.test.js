@@ -557,7 +557,7 @@ describe('2.1 — Dinamik 10/15/20 test mexanizmi va 10 talik 1v1 Duel', () => {
     assert.match(reytingUi, /setYuklanmoqda\(true\); setTestId\(e\.target\.value\)/)
     assert.match(reytingUi, /joriyOrin\.orin > 5/)
     assert.match(audioUi, /manbaKeshRef/)
-    assert.match(duelUi, /if \(duel\?\.holat === 'jarayonda'\)/)
+    assert.match(duelUi, /if \(d\?\.holat === 'jarayonda'\)/)
   })
 
   test('K06.2 chuqur audit P1-1..P1-3 va P2-1..P2-5: quiz fast-path (0 ortiqcha DB so‘rovi), ilovaFetch, audio yop/keepalive, duel xpXabar/kalitYopiq', async () => {
@@ -605,7 +605,7 @@ describe('2.1 — Dinamik 10/15/20 test mexanizmi va 10 talik 1v1 Duel', () => {
 
     assert.equal(/\bawait\s+fetch\s*\(/.test(kursIlova), false, 'IlovaKursIlova raw fetch ishlatmasligi kerak')
     assert.match(kursIlova, /ilovaFetch\('\/api\/ilova\/kurs\/test'/)
-    assert.match(kursIlova, /tgQaytish/)
+    assert.equal(/tgQaytish/.test(kursIlova), false, 'Telefon brauzeri ?tg= orqali o‘rnatish to‘sig‘ini chetlab o‘tmasligi kerak')
     assert.match(audioUi, /function yop\(\)\s*\{\s*yuklashTartibRef\.current \+= 1/)
     assert.match(audioUi, /keepalive/)
     assert.match(duelRouteSrc, /180 \* 1000/)
@@ -649,7 +649,8 @@ describe('2.1 — Dinamik 10/15/20 test mexanizmi va 10 talik 1v1 Duel', () => {
 
     assert.match(audioUi, /manbaKeshRef\.current\.delete/)
     assert.match(audioUi, /keshsiz: true/)
-    assert.match(audioUi, /onPointerUp=[\s\S]*diktorSlug: faolOvoz\?\.diktorSlug/)
+    assert.match(audioUi, /onPointerUp=\{\(e\) => scrubberYakunla\(e\.currentTarget\.value\)\}/)
+    assert.match(audioUi, /const scrubberYakunla = [\s\S]*diktorSlug: faolOvoz\?\.diktorSlug/)
     assert.match(mashqUi, /kutilayotganSorovlarRef = useRef\(new Set\(\)\)/)
     assert.match(mashqUi, /savollar\.length === 0 \|\| !s/)
     assert.match(testUi, /try \{ oyna\.showModal\(\) \} catch \{\}/)

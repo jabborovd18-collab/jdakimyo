@@ -43,22 +43,56 @@ function YaratuvchiRasmi() {
   )
 }
 
-function IlovaTaklifi() {
+function qurilmaTuriniAniqla() {
+  if (typeof window === "undefined" || typeof navigator === "undefined") return null
+  const ua = navigator.userAgent || ""
+  const ios = /iPhone|iPad|iPod/i.test(ua) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)
+  if (ios) return "ios"
+  const kichikSensor =
+    !/Windows NT/i.test(ua) &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(pointer: coarse)").matches &&
+    window.matchMedia("(hover: none)").matches &&
+    Math.min(window.screen?.width || 9999, window.screen?.height || 9999) <= 900
+  if (/Android|Mobile|HarmonyOS/i.test(ua) || Boolean(navigator.userAgentData?.mobile) || kichikSensor) {
+    return "android"
+  }
+  return /Windows/i.test(ua) ? "windows" : "kompyuter"
+}
+
+function IlovaTaklifi({ tur }) {
   const oyna = useRef(null)
   const [video, setVideo] = useState(false)
-  const [tur, setTur] = useState(null)
-  useEffect(() => {
-    const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
-      (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)
-    const desktop = /Windows/i.test(navigator.userAgent) ? "windows" : "kompyuter"
-    setTur(ios ? "ios" : /Android/i.test(navigator.userAgent) ? "android" : desktop)
-  }, [])
+  const [eskiModal, setEskiModal] = useState(false)
   const kompyuter = tur === "kompyuter" || tur === "windows"
   const rolik = {
     windows: { src: "/ilova/kurs/yorliq/windows.mp4", vaqt: "0:59", subtitr: "/ilova/kurs/yorliq/windows-uz.vtt" },
     kompyuter: { src: "/ilova/kurs/yorliq/kompyuter.mp4", vaqt: "0:30" },
+    android: { src: "/ilova/kurs/yorliq/android.mp4?v=ovoz2", vaqt: "1:07", subtitr: "/ilova/kurs/yorliq/android-uz.vtt?v=ovoz2", poster: "/ilova/kurs/yorliq/android.png?v=ovoz2" },
     ios: { src: "/ilova/kurs/iphone/ornatish.mp4?v=safari2", vaqt: "1:27", subtitr: "/ilova/kurs/iphone/uz.vtt?v=safari2" },
   }[tur]
+  const videoOch = () => {
+    setVideo(true)
+    try {
+      if (oyna.current && typeof oyna.current.showModal === "function") {
+        oyna.current.showModal()
+      } else {
+        setEskiModal(true)
+      }
+    } catch {
+      setEskiModal(true)
+    }
+  }
+  const videoYop = () => {
+    setVideo(false)
+    setEskiModal(false)
+    try {
+      if (oyna.current?.open && typeof oyna.current.close === "function") {
+        oyna.current.close()
+      }
+    } catch {}
+  }
   return (
     <section
       aria-label="JDA Kimyo mobil ilovasi"
@@ -72,7 +106,7 @@ function IlovaTaklifi() {
         <div className="w-full md:w-auto min-w-0">
           <div className="flex gap-2 items-center text-[11px] sm:text-xs font-semibold text-emerald-200 pr-20 sm:pr-0">
             <Image unoptimized src="/ilova/kurs/apple-touch-icon.png" width={26} height={26} alt="" className="rounded-lg sm:w-8 sm:h-8 shrink-0" />
-            <span className="truncate">{kompyuter ? "Ish stoliga yorliq qo‘shing" : "JDA Kimyo ilovasi"}</span>
+            <span className="truncate">{kompyuter ? "Ish stoliga yorliq qo‘shing" : "Mobil ilova · Bepul"}</span>
           </div>
           <h2 className="mt-2 sm:mt-3 text-[19px] sm:text-3xl lg:text-3xl xl:text-4xl font-extrabold tracking-tight leading-snug sm:leading-tight pr-20 sm:pr-0">
             JDA Kimyo <span className="text-teal-200 sm:text-white">{kompyuter ? "ish stolingizda" : "telefoningizda"}</span>
@@ -84,7 +118,7 @@ function IlovaTaklifi() {
             <a href="/ilova" className="flex justify-center items-center w-full lg:w-auto px-3 sm:px-5 text-xs sm:text-sm rounded-xl sm:rounded-2xl min-h-10 sm:min-h-12 bg-gradient-to-b from-teal-200 to-emerald-400 text-emerald-950 font-bold shadow-lg shadow-emerald-500/15 whitespace-nowrap">
               {kompyuter ? "Ilovani ochish" : "Ilovani o‘rnatish"}
             </a>
-            {rolik && <button type="button" onClick={() => { setVideo(true); oyna.current.showModal() }}
+            {rolik && <button type="button" onClick={videoOch}
               className="flex w-full lg:w-auto items-center justify-center gap-1.5 sm:gap-2 min-h-10 sm:min-h-11 px-2.5 sm:px-4 rounded-xl sm:rounded-2xl border border-teal-100/25 bg-white/5 hover:bg-white/10 text-xs sm:text-sm font-semibold whitespace-nowrap">
               <Ikon nom="play" olcham={14} />
               <span className="sm:hidden">Yo‘riqnoma</span>
@@ -99,15 +133,29 @@ function IlovaTaklifi() {
         </div>
       </div>
       <dialog ref={oyna} aria-label="Videoqo‘llanma" onClose={() => setVideo(false)}
-        onClick={e => { if (e.target === e.currentTarget) oyna.current.close() }}
+        onClick={e => { if (e.target === e.currentTarget) videoYop() }}
         className="m-auto rounded-3xl bg-[#061825] text-white backdrop:bg-black/80" style={{ width: kompyuter ? "min(94vw, 150dvh, 1024px)" : "min(92vw, 46dvh)" }}>
         <div className="flex items-center justify-between pl-4 pr-1 text-sm font-semibold">{kompyuter ? "Ish stoliga yorliq qo‘shish" : "Bosh ekranga qo‘shish"}
-          <button type="button" onClick={() => oyna.current.close()} aria-label="Videoni yopish" className="p-3"><Ikon nom="yopish" olcham={20} /></button>
+          <button type="button" onClick={videoYop} aria-label="Videoni yopish" className="p-3"><Ikon nom="yopish" olcham={20} /></button>
         </div>
-        {video && rolik && <video controls playsInline autoPlay className={kompyuter ? "w-full aspect-video" : "w-full aspect-[9/16]"} src={rolik.src}>
+        {video && !eskiModal && rolik && <video controls playsInline autoPlay preload="metadata" poster={rolik.poster || undefined} className={kompyuter ? "w-full aspect-video" : "w-full aspect-[9/16]"} src={rolik.src}>
           {rolik.subtitr && <track kind="captions" src={rolik.subtitr} srcLang="uz" label="O‘zbekcha" />}
         </video>}
       </dialog>
+      {eskiModal && video && rolik && (
+        <div role="dialog" aria-modal="true" aria-label="Videoqo‘llanma" onClick={videoYop}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3">
+          <div onClick={e => e.stopPropagation()}
+            className="overflow-hidden rounded-3xl bg-[#061825] text-white shadow-2xl" style={{ width: kompyuter ? "min(94vw, 150dvh, 1024px)" : "min(92vw, 46dvh)" }}>
+            <div className="flex items-center justify-between pl-4 pr-1 text-sm font-semibold">{kompyuter ? "Ish stoliga yorliq qo‘shish" : "Bosh ekranga qo‘shish"}
+              <button type="button" onClick={videoYop} aria-label="Videoni yopish" className="p-3"><Ikon nom="yopish" olcham={20} /></button>
+            </div>
+            <video controls playsInline autoPlay preload="metadata" poster={rolik.poster || undefined} className={kompyuter ? "w-full aspect-video" : "w-full aspect-[9/16]"} src={rolik.src}>
+              {rolik.subtitr && <track kind="captions" src={rolik.subtitr} srcLang="uz" label="O‘zbekcha" />}
+            </video>
+          </div>
+        </div>
+      )}
     </section>
   )
 }
@@ -119,6 +167,11 @@ export default function BoshSahifa() {
   const [menyu, setMenyu] = useState(false)
   const [profilData, setProfilData] = useState(null)
   const [qidiruv, setQidiruv] = useState("")
+  const [qurilmaTur, setQurilmaTur] = useState(null)
+  useEffect(() => {
+    setQurilmaTur(qurilmaTuriniAniqla())
+  }, [])
+  const kompyuterQurilma = qurilmaTur === "kompyuter" || qurilmaTur === "windows"
 
   const bildirishnoma = useBildirishnomaSanoq(Boolean(session))
   const oqilmaganChat = bildirishnoma?.sanoq?.chat ?? bildirishnoma?.chat ?? 0
@@ -225,14 +278,16 @@ export default function BoshSahifa() {
 
           {/* O'ng tomon navigatsiya va profil */}
           <div className="flex items-center gap-2">
-            <Link
-              href="/ilova"
-              className="px-3 py-1.5 bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/40 rounded-xl text-xs font-bold text-cyan-200 hover:text-white transition-colors inline-flex items-center gap-1.5 md:backdrop-blur-sm max-sm:hidden"
-              title="JDA Kimyo ilovasi"
-            >
-              <Ikon nom="skaner" olcham={15} />
-              <span className="hidden sm:inline">Ilovaga kirish</span>
-            </Link>
+            {kompyuterQurilma && (
+              <Link
+                href="/ilova"
+                className="px-3 py-1.5 bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/40 rounded-xl text-xs font-bold text-cyan-200 hover:text-white transition-colors hidden lg:inline-flex items-center gap-1.5 md:backdrop-blur-sm"
+                title="JDA Kimyo ilovasi"
+              >
+                <Ikon nom="skaner" olcham={15} />
+                <span>Ilovaga kirish</span>
+              </Link>
+            )}
 
             <Link
               href="/dolzarb"
@@ -414,7 +469,7 @@ export default function BoshSahifa() {
         </form>
       </div>
 
-      <IlovaTaklifi />
+      <IlovaTaklifi tur={qurilmaTur} />
 
       {/* ─── 2. SHAXSIY KABINET VIDJETI (KO'RINARLI HERO BO'LIMI) ─── */}
       <section className="max-w-7xl mx-auto px-3.5 sm:px-6 pt-2.5 sm:pt-6 pb-0.5 sm:pb-2 w-full relative z-10">
@@ -1047,7 +1102,7 @@ export default function BoshSahifa() {
           >
             <div className="relative">
               <Ikon nom="xabar" olcham={19} />
-              {oqilmaganChat > 0 && (
+              {session && oqilmaganChat > 0 && (
                 <span className="absolute -top-1.5 -right-2 min-w-[15px] h-[15px] px-1 flex items-center justify-center rounded-full bg-rose-600 text-white text-[9px] font-bold leading-none">
                   {oqilmaganChat > 99 ? "99+" : oqilmaganChat}
                 </span>

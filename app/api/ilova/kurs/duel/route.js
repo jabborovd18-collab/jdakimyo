@@ -439,6 +439,9 @@ async function duelniYakunlaAtomik(duelId, majburiyGolibId = null, { xpBerilmasi
   let mukofotXp = 0
 
   await prisma.$transaction(async (tx) => {
+    if (typeof tx.$queryRaw === 'function') {
+      await tx.$queryRaw`SELECT "id" FROM "KursDuel" WHERE "id" = ${duelId} FOR UPDATE`
+    }
     const d = await tx.kursDuel.findUnique({
       where: { id: duelId },
       include: {
@@ -448,11 +451,18 @@ async function duelniYakunlaAtomik(duelId, majburiyGolibId = null, { xpBerilmasi
     })
     if (!d || d.holat !== 'jarayonda') return
 
+    const jamiSavol = Array.isArray(d.savollar) ? d.savollar.length : Number(d.savolSoni) || 0
+    const bCount = d.birinchiJavoblar && typeof d.birinchiJavoblar === 'object' ? Object.keys(d.birinchiJavoblar).length : 0
+    const iCount = d.ikkinchiJavoblar && typeof d.ikkinchiJavoblar === 'object' ? Object.keys(d.ikkinchiJavoblar).length : 0
+    const hammaJavobTugagan = jamiSavol > 0 && bCount >= jamiSavol && iCount >= jamiSavol
+    const effektivMajburiyGolib = hammaJavobTugagan ? null : majburiyGolibId
+    const effektivXpBerilmasin = hammaJavobTugagan ? false : xpBerilmasin
+
     let golibUserId = null
     let maglubUserId = null
-    if (majburiyGolibId) {
-      golibUserId = majburiyGolibId
-      maglubUserId = majburiyGolibId === d.birinchiUserId ? d.ikkinchiUserId : d.birinchiUserId
+    if (effektivMajburiyGolib) {
+      golibUserId = effektivMajburiyGolib
+      maglubUserId = effektivMajburiyGolib === d.birinchiUserId ? d.ikkinchiUserId : d.birinchiUserId
     } else {
       const nat = duelGolibniAniqlash({
         birinchiUserId: d.birinchiUserId,
@@ -467,7 +477,7 @@ async function duelniYakunlaAtomik(duelId, majburiyGolibId = null, { xpBerilmasi
     }
 
     let berilganXp = 0
-    if (golibUserId && !xpBerilmasin) {
+    if (golibUserId && !effektivXpBerilmasin) {
       if (typeof tx.$queryRaw === 'function') {
         await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${golibUserId} FOR UPDATE`
       }
@@ -1215,25 +1225,29 @@ export async function POST(request) {
       }
 
       const hozir = new Date()
-      const ulandi = await prisma.kursDuel.updateMany({
-        where: { id: xona.id, holat: 'kutmoqda', ikkinchiUserId: null },
-        data: {
-          ikkinchiUserId: userId,
-          holat: 'jarayonda',
-          boshlanganAt: hozir,
-          savolBoshlandiAt: hozir,
-        },
+      const ulandi = await prisma.$transaction(async (tx) => {
+        const txDuel = tx.kursDuel || prisma.kursDuel
+        const res = await txDuel.updateMany({
+          where: { id: xona.id, holat: 'kutmoqda', ikkinchiUserId: null },
+          data: {
+            ikkinchiUserId: userId,
+            holat: 'jarayonda',
+            boshlanganAt: hozir,
+            savolBoshlandiAt: hozir,
+          },
+        })
+        if (res.count === 1) {
+          // O'quvchi boshqa xonaga qo'shilgach, o'zining eski kutmoqda xonasini shu tranzaksiyada yopamiz
+          await txDuel.updateMany({
+            where: { birinchiUserId: userId, holat: 'kutmoqda', id: { not: xona.id } },
+            data: { holat: 'bekor' },
+          })
+        }
+        return res
       })
       if (ulandi.count !== 1) {
         return NextResponse.json({ error: 'Xona to‘lib bo‘ldi' }, { status: 409, headers: ILOVA_ROBOTS_SARLAVHA })
       }
-      // O'quvchi boshqa xonaga qo'shilgach, o'zining eski kutmoqda xonasini yopamiz (2 ta parallel duel bo'lmasin)
-      await prisma.kursDuel
-        .updateMany({
-          where: { birinchiUserId: userId, holat: 'kutmoqda', id: { not: xona.id } },
-          data: { holat: 'bekor' },
-        })
-        .catch(() => {})
 
       const toliq = await duelVaqtniSiljit(xona.id)
       if (!bepulBosqich) {
@@ -1404,6 +1418,18 @@ export async function POST(request) {
         return NextResponse.json({ success: true }, { headers: ILOVA_ROBOTS_SARLAVHA })
       }
       if (d.holat === 'jarayonda' && (d.birinchiUserId === userId || d.ikkinchiUserId === userId)) {
+        const jamiSavol = Array.isArray(d.savollar) ? d.savollar.length : Number(d.savolSoni) || 0
+        const bJavoblar = d.birinchiJavoblar && typeof d.birinchiJavoblar === 'object' ? Object.keys(d.birinchiJavoblar).length : 0
+        const iJavoblar = d.ikkinchiJavoblar && typeof d.ikkinchiJavoblar === 'object' ? Object.keys(d.ikkinchiJavoblar).length : 0
+        // Agar ikkala tomon ham barcha savollarga javob berib bo'lgan bo'lsa, bekor qilish emas, oddiy yakunlash
+        if (jamiSavol > 0 && bJavoblar >= jamiSavol && iJavoblar >= jamiSavol) {
+          const yangi = await duelVaqtniSiljit(d.id)
+          const ochiqKalitlar = await foydalanuvchiDuelKalitOchiqlari(userId, yangi, azolik.adminmi)
+          return NextResponse.json(
+            { success: true, duel: mijozDuelHolati(yangi, userId, ochiqKalitlar) },
+            { headers: ILOVA_ROBOTS_SARLAVHA },
+          )
+        }
         const raqibId = d.birinchiUserId === userId ? d.ikkinchiUserId : d.birinchiUserId
         // Taslim bo'lishda XP berilmaydi (sinov akkauntlari bilan XP farm qilishning oldini olish)
         await duelniYakunlaAtomik(d.id, raqibId, { xpBerilmasin: true })

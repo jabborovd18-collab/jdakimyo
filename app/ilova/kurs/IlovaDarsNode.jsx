@@ -108,9 +108,9 @@ export default function IlovaDarsNode({
           !dars.ochiq
             ? 'border-white/5 bg-[var(--ilova-bg)]/95 text-slate-500'
             : masalaBoss
-              ? 'border-amber-400/40 bg-amber-950/90 text-amber-100'
+              ? 'jda-oq-qolsin border-amber-400/40 bg-amber-950/90 text-amber-100'
               : dars.tugallandi
-                ? 'border-emerald-400/35 bg-emerald-950/85 text-emerald-100'
+                ? 'jda-oq-qolsin border-emerald-400/35 bg-emerald-950/85 text-emerald-100'
                 : 'border-[var(--ilova-border)] bg-[var(--ilova-surface)]/95 text-white shadow'
         }`}
       >

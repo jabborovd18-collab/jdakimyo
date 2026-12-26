@@ -5,6 +5,7 @@
 import { NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/app/api/auth/[...nextauth]/route'
+import { prisma } from '@/lib/prisma'
 import {
   sessiyaYarat, sessiyaniOl, tasdiqla, bekorQil, faolSessiyalar,
 } from '@/lib/doska'
@@ -92,8 +93,12 @@ export async function GET(request) {
 
     // ── Telefon so'rayapti: mening faol doskalarim ──
     const session = await getServerSession(authOptions)
-    if (!session?.user) {
+    if (!session?.user?.id) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+    const dbUser = await prisma.user.findUnique({ where: { id: session.user.id }, select: { isBanned: true } })
+    if (!dbUser || dbUser.isBanned) {
+      return NextResponse.json({ error: 'Hisobingiz bloklangan' }, { status: 403 })
     }
     if (!ustozPaneliOchiqmi(session.user)) {
       return NextResponse.json({ error: 'Elektron doska faqat ustozlar uchun' }, { status: 403 })
@@ -116,8 +121,12 @@ export async function GET(request) {
 export async function PUT(request) {
   try {
     const session = await getServerSession(authOptions)
-    if (!session?.user) {
+    if (!session?.user?.id) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+    const dbUser = await prisma.user.findUnique({ where: { id: session.user.id }, select: { isBanned: true } })
+    if (!dbUser || dbUser.isBanned) {
+      return NextResponse.json({ error: 'Hisobingiz bloklangan' }, { status: 403 })
     }
 
     // DOSKA SESSIYASIDAN YANGI DOSKA OCHIB BO'LMAYDI. Aks holda

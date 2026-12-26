@@ -11,6 +11,7 @@ import { jadvalHolatiAniqlash } from '@/lib/milliy-sertifikat-kohort'
 import { qurPublishedNatija } from '@/lib/milliy-sertifikat-yakunlash'
 import { isSuperAdmin } from '@/lib/roles'
 import { getSavollarBySlug } from '@/data/milliy-sertifikat/savollar-ombromi'
+import { doskaBloklaJavob } from '@/lib/doska-himoya'
 
 export const dynamic = 'force-dynamic'
 
@@ -60,6 +61,8 @@ export async function GET(request) {
     const serverVaqt = new Date().toISOString()
 
     const authSessiya = await getServerSession(authOptions)
+    const doskaXato = doskaBloklaJavob(authSessiya)
+    if (doskaXato) return doskaXato
     const userId = authSessiya?.user?.id || null
     const superadminmi = isSuperAdmin(authSessiya?.user?.role)
 

@@ -10,17 +10,23 @@ const KitobJoy = createContext(null)
 export function AudioKitobJoy({ kurs }) {
   const joy = useRef(null)
   const korsat = useContext(KitobJoy)
+  const kursId = kurs?.id || null
+  const kursRef = useRef(kurs)
+  kursRef.current = kurs
   useEffect(() => {
     const el = joy.current
-    korsat({ kurs, el })
+    if (!kursId) return undefined
+    korsat({ kurs: kursRef.current, el })
     return () => korsat((old) => (old?.el === el ? null : old))
-  }, [kurs, korsat])
+  }, [kursId, korsat])
   return <div ref={joy} />
 }
 
 export function AudioMarkaz({
   children,
   holat,
+  tema = 'dark',
+  registerBackInterceptor = null,
   onTolovOch,
   onYangila,
   onAudioOchish,
@@ -77,6 +83,8 @@ export function AudioMarkaz({
           onAudioOchish={onAudioOchish ? () => ochishYubor(kurs) : null}
           onXpOshdi={onXpOshdi}
           onTinglashYangilandi={onTinglashYangilandi}
+          tema={tema}
+          registerBackInterceptor={registerBackInterceptor}
           tashqiBobTalab={sahifa?.kurs.id === kurs.id ? tashqiBobTalab : null}
           onTashqiBobBajarildi={onTashqiBobBajarildi}
         />

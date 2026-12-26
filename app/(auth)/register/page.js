@@ -8,6 +8,7 @@ import Link from 'next/link'
 import toast from 'react-hot-toast'
 import { ACADEMIC_ROLES, DEFAULT_ROLE } from '@/lib/roles'
 import Ikon from '@/components/Ikon'
+import { barchaFoydalanuvchiKeshiniTozala } from '@/lib/profil-kesh'
 import AuthQobiq, {
   AuthXatoQutisi,
   AuthYuklanmoqda,
@@ -72,6 +73,7 @@ function RegisterForm() {
     setFormError('')
     setIsGoogleLoading(true)
     try {
+      barchaFoydalanuvchiKeshiniTozala()
       const res = await signIn('google', { callbackUrl: safeCallbackUrl })
       if (res?.error) {
         const matn = authXatoMatni(res.error, { kontekst: 'royxat' })
@@ -179,6 +181,7 @@ function RegisterForm() {
       }
 
       // Darhol tizimga kiritamiz
+      barchaFoydalanuvchiKeshiniTozala()
       const loginRes = await signIn('credentials', {
         login: uTek.qiymat,
         password: qPassword,

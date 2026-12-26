@@ -86,9 +86,9 @@ test('K02 audit: history.state saqlanadi, #ochish eski PWA scope bilan mos va lo
   assert.equal(/window\.history\.pushState\(\s*\{\s*jdaQavat:/.test(holatHook), false)
   assert.match(holatHook, /tarixHolatiQosh\(\{\s*jdaQavat:/)
 
-  // K05 gacha #ochish havolasi eski PWA scope (/ilova/kurs) bilan mos bo‘lishi shart
-  assert.match(modallar, /function ornatilganIlovaYoli\(\)/)
-  assert.match(modallar, /ornatilganIlovaYoli\(\)\s*\+\s*['"]#ochish['"]/)
+  // Telefonda saytdan ilovaga to‘g‘ridan-to‘g‘ri kirish ("Ilovani ochish" / #ochish) bo‘lmasligi shart
+  assert.equal(/#ochish/.test(modallar), false)
+  assert.equal(/Ilovani ochish/.test(modallar), false)
 
   // Logotip bosilganda to‘g‘ridan-to‘g‘ri s.setTab('markaz') emas tabniTanla('markaz') ishlatiladi
   assert.match(asosiy, /setIchkiKursOchiq\(false\)\s*\r?\n\s*tabniTanla\('markaz'\)/)

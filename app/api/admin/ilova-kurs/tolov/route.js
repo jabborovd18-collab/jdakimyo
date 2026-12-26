@@ -24,6 +24,7 @@ export async function GET() {
       prisma.tolov.findMany({
         where: { holat: 'kutilmoqda' },
         orderBy: { createdAt: 'desc' },
+        take: 200,
         include: includeBoglam,
       }),
       prisma.tolov.findMany({
@@ -50,6 +51,9 @@ export async function GET() {
       success: true,
       tolovlar: [...birlashganMap.values()].map((t) => ({
         ...t,
+        yaratilganMs: t.yaratilganMs != null ? Number(t.yaratilganMs) : null,
+        bajarilganMs: t.bajarilganMs != null ? Number(t.bajarilganMs) : null,
+        bekorMs: t.bekorMs != null ? Number(t.bekorMs) : null,
         chekYuklangan: Boolean(t.chekRasmUrl),
         chekRasmUrl: chekRasmImzola(t.chekRasmUrl),
       })),

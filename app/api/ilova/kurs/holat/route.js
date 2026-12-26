@@ -45,32 +45,17 @@ import { pushKonfigOl } from '@/lib/ilova-bildirishnoma'
 import { telegramSozlanganmi } from '@/lib/telegram'
 import { arenaProfilFormatla } from '@/lib/ilova-arena-lp'
 import { tozala as maxfiylikTozala } from '@/lib/maxfiylik'
+import { qurilmaniQaydEt } from '@/lib/ilova-qurilma'
+import { ilovaKatalogKeshOl, ilovaSozlamaKeshOl } from '@/lib/ilova-holat-kesh'
 
 export const dynamic = 'force-dynamic'
 
-// Production issiq serverless nusxalarida global o'qish-only katalog va sozlama keshi (45-60s).
-// Test muhitida (mock prisma) kesh o'chiriladi, shuning uchun unit testlarga nol ta'sir.
-const SOZLAMA_KESH_MS = 60_000
-const KATALOG_KESH_MS = 45_000
-let _sozlamaKesh = { vaqt: 0, qiymat: null }
-let _katalogKesh = { vaqt: 0, qiymat: null }
-const keshRuxsatmi = () => process.env.NODE_ENV === 'production'
-
 async function sozlamaOl() {
-  if (keshRuxsatmi() && _sozlamaKesh.qiymat !== null && Date.now() - _sozlamaKesh.vaqt < SOZLAMA_KESH_MS) {
-    return _sozlamaKesh.qiymat
-  }
-  const qiymat = await prisma.ilovaSozlama.findUnique({ where: { id: 'asosiy' } })
-  if (keshRuxsatmi()) {
-    _sozlamaKesh = { vaqt: Date.now(), qiymat }
-  }
-  return qiymat
+  return ilovaSozlamaKeshOl(() => prisma.ilovaSozlama.findUnique({ where: { id: 'asosiy' } }))
 }
 
 async function bepulKatalogOl() {
-  if (keshRuxsatmi() && _katalogKesh.qiymat && Date.now() - _katalogKesh.vaqt < KATALOG_KESH_MS) {
-    return _katalogKesh.qiymat
-  }
+  return ilovaKatalogKeshOl(async () => {
   const [xomBepulTestlar, xomBepulAudiolar] = await Promise.all([
     prisma.kursMavzuTest.findMany({
       where: {
@@ -178,11 +163,8 @@ async function bepulKatalogOl() {
     audioRootNode = await bepulAudioRootNodeOl(prisma, { ochiq: true })
   }
 
-  const natija = { ochiqTestlar, ochiqAudiolar, audioRootNode, bankSanoqlar }
-  if (keshRuxsatmi()) {
-    _katalogKesh = { vaqt: Date.now(), qiymat: natija }
-  }
-  return natija
+  return { ochiqTestlar, ochiqAudiolar, audioRootNode, bankSanoqlar }
+  })
 }
 
 async function arenaProfilniXavfsizOl(userId) {
@@ -215,6 +197,9 @@ export async function GET(request) {
       : tayanchSozlama
 
     const userId = session?.user?.id || null
+    if (userId) {
+      qurilmaniQaydEt({ prisma, userId, request, source: session?.source }).catch(() => {})
+    }
     if (!userId) {
       const faolKurslar = bepulBosqich
         ? []
@@ -760,6 +745,7 @@ export async function GET(request) {
         : Promise.resolve([]),
       prisma.ilovaSavolBelgi.findMany({
         where: { userId: user.id },
+        orderBy: { createdAt: 'desc' },
         take: 1000,
         select: { testId: true, savolId: true, turi: true },
       }),
@@ -978,7 +964,15 @@ export async function GET(request) {
     const tayyorTestlar = korinadiganTestlar.map((t) => {
       const list = urinishMap.get(t.id) || []
       const birinchi = list.find((u) => u.urinishRaqami === 1 && u.holat === 'yakunlandi') || null
-      const jarayonda = list.find((u) => u.holat === 'jarayonda') || null
+      const jarayondaXom = list.find((u) => u.holat === 'jarayonda') || null
+      const jarayonda =
+        jarayondaXom &&
+        !qolganSoniyalar({
+          boshlanganVaqt: jarayondaXom.boshlanganVaqt,
+          vaqtDaqiqa: urinishVaqtDaqiqaOl(t, jarayondaXom),
+        }).muddatTugadimi
+          ? jarayondaXom
+          : null
       const oxirgi = list.find((u) => u.holat === 'yakunlandi') || null
       const kObj = kursById.get(t.kursId)
       const ozlashtirish = testOzlashtirishHolati(

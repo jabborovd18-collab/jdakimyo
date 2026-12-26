@@ -11,10 +11,13 @@ import { yakunlaSinov } from '@/lib/milliy-sertifikat-yakunlash'
 import { isSuperAdmin } from '@/lib/roles'
 import { foydalanuvchilargaSertifikatPdfYubor } from '@/lib/telegram-sertifikat'
 import { authMaxfiyKaliti } from '@/lib/auth-maxfiy-kalit'
+import { doskaBloklaJavob } from '@/lib/doska-himoya'
 
 export async function POST(request) {
   try {
     const authSessiya = await getServerSession(authOptions)
+    const doskaXato = doskaBloklaJavob(authSessiya, 'Elektron doskada MS sinovini yakunlab bo‘lmaydi')
+    if (doskaXato) return doskaXato
     if (!authSessiya?.user?.id) {
       return NextResponse.json(
         {

@@ -478,7 +478,7 @@ export default function IlovaMaskot({
   return (
     <div className={`flex items-center gap-3 ${className}`}>
       {svg}
-      <div className="min-w-0 rounded-2xl border border-cyan-400/25 bg-[#0b132b]/90 px-3.5 py-2.5 text-left">
+      <div className="min-w-0 rounded-2xl border border-cyan-400/25 bg-[var(--ilova-surface)] px-3.5 py-2.5 text-left">
         {xabar && <p className="text-xs font-bold text-white leading-snug">{xabar}</p>}
         {izoh && <p className="text-xs text-slate-300 mt-0.5 leading-snug">{izoh}</p>}
       </div>

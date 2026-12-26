@@ -3,6 +3,7 @@
 import { signOut } from 'next-auth/react'
 import { ilovaAsosiyManzil } from '@/lib/ilova-marshrut'
 import { chiqishVaKeshTozala } from '@/lib/profil-kesh'
+import { pushdanChiqish } from '@/lib/ilova-push-client'
 import toast from 'react-hot-toast'
 import Ikon from '@/components/Ikon'
 
@@ -41,7 +42,8 @@ export default function IlovaReklamaSahifa({ user, sozlama, faolKurslar = [], on
         </div>
         <button
           type="button"
-          onClick={() => {
+          onClick={async () => {
+            await pushdanChiqish().catch(() => {})
             try {
               for (let i = localStorage.length - 1; i >= 0; i -= 1) {
                 const k = localStorage.key(i)

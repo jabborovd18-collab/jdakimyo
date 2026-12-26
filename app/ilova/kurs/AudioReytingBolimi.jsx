@@ -84,6 +84,7 @@ export default function AudioReytingBolimi({
   yangilashKaliti = 0,
   onKitoblargaOt = null,
   registerBackInterceptor = null,
+  tema = 'dark',
 }) {
   const [malumot, setMalumot] = useState(null)
   const [yuklanmoqda, setYuklanmoqda] = useState(true)
@@ -247,7 +248,7 @@ export default function AudioReytingBolimi({
                   key={item.profilId || `ap_${orin}`}
                   role={ochiladi ? 'button' : undefined}
                   tabIndex={ochiladi ? 0 : undefined}
-                  aria-label={ochiladi ? `${item.ism} profilini ochish` : undefined}
+                  aria-label={ochiladi ? `${item.maxfiy ? 'Maxfiy o‘quvchi' : item.ism} profilini ochish` : undefined}
                   onClick={ochiladi ? () => setTashqiProfilId(item.profilId) : undefined}
                   onKeyDown={
                     ochiladi
@@ -296,7 +297,7 @@ export default function AudioReytingBolimi({
                 key={r.profilId || `ar_${r.orin}`}
                 role={ochiladi ? 'button' : undefined}
                 tabIndex={ochiladi ? 0 : undefined}
-                aria-label={ochiladi ? `${r.ism} profilini ochish` : undefined}
+                aria-label={ochiladi ? `${r.maxfiy ? 'Maxfiy o‘quvchi' : r.ism} profilini ochish` : undefined}
                 onClick={ochiladi ? () => setTashqiProfilId(r.profilId) : undefined}
                 onKeyDown={
                   ochiladi
@@ -369,6 +370,7 @@ export default function AudioReytingBolimi({
       )}
       <IlovaTashqiProfilModal
         profilId={tashqiProfilId}
+        tema={tema}
         registerBackInterceptor={registerBackInterceptor}
         onYop={() => setTashqiProfilId(null)}
       />

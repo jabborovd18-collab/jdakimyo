@@ -2,7 +2,8 @@ import { randomUUID } from "node:crypto";
 import { after } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/app/api/auth/[...nextauth]/route";
-import { tezlikOshdimi } from "@/lib/tezlik-cheklov.js";
+import { tezlikOshdimiDb } from "@/lib/tezlik-cheklov.js";
+import { prisma } from "@/lib/prisma";
 import { aiSozlamaniOl } from "@/lib/ai-agents/ai-config.js";
 import { aiHodisalarniYoz } from "@/lib/ai-agents/ai-telemetriya.js";
 
@@ -24,7 +25,9 @@ export async function POST(request) {
   const requestId = randomUUID();
   try {
     const session = await getServerSession(authOptions);
-    if (!session?.user) return xatoJavobi("PDF yuklash uchun tizimga kiring.", 401);
+    if (!session?.user?.id) return xatoJavobi("PDF yuklash uchun tizimga kiring.", 401);
+    const dbUser = await prisma.user.findUnique({ where: { id: session.user.id }, select: { isBanned: true } });
+    if (!dbUser || dbUser.isBanned) return xatoJavobi("Hisobingiz bloklangan.", 403);
     const { config } = await aiSozlamaniOl();
     if (!config.enabled || !config.channels.pdf) {
       return xatoJavobi("Premium PDF xizmati vaqtincha o'chirilgan.", 503);
@@ -35,7 +38,7 @@ export async function POST(request) {
       return xatoJavobi("PDF ma'lumoti ruxsat etilgan hajmdan katta.", 413);
     }
 
-    const cheklov = tezlikOshdimi(`masala-pdf:${session.user.id}`, PDF_QOIDASI);
+    const cheklov = await tezlikOshdimiDb(`masala-pdf:${session.user.id}`, PDF_QOIDASI).catch(() => null);
     if (cheklov) return xatoJavobi(cheklov, 429);
 
     const xomBody = await request.text();

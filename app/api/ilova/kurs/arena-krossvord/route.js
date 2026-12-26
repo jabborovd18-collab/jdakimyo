@@ -8,12 +8,24 @@ import { ILOVA_ROBOTS_SARLAVHA } from '@/lib/ilova-kurs'
 import { arenaLpQosh, arenaProfilFormatla } from '@/lib/ilova-arena-lp'
 import { tezlikOshdimiDb } from '@/lib/tezlik-cheklov'
 import {
+  KROSSVORD_MIN_VAQT_MS,
   KROSSVORD_SONI,
+  krossvordEtalonOl,
   krossvordIdAjrat,
   krossvordJavobTekshir,
+  krossvordTokenTekshir,
+  krossvordTokenYarat,
 } from '@/lib/ilova-krossvord'
 
 export const dynamic = 'force-dynamic'
+
+function sorovLimitModelOl() {
+  try {
+    const m = prisma.sorovLimit
+    if (m && typeof m.findUnique === 'function' && typeof m.upsert === 'function') return m
+  } catch {}
+  return null
+}
 
 const CW_DAQIQA_OYNA_MS = 60_000
 const CW_DAQIQA_MAX = 6
@@ -92,6 +104,15 @@ export async function POST(request) {
     }
 
     const tana = await request.json().catch(() => null)
+    if (tana?.action === 'boshlash') {
+      const etalon = krossvordEtalonOl(tana?.k)
+      if (!etalon) {
+        return NextResponse.json({ error: 'Krossvord raqami noto‘g‘ri' }, { status: 400, headers: ILOVA_ROBOTS_SARLAVHA })
+      }
+      const cwToken = krossvordTokenYarat({ userId, k: etalon.k })
+      return NextResponse.json({ ok: true, k: etalon.k, cwToken }, { headers: ILOVA_ROBOTS_SARLAVHA })
+    }
+
     const tekshir = krossvordJavobTekshir(tana?.k, tana?.javoblar, tana?.hints ?? 0)
     if (!tekshir.ok) {
       return NextResponse.json(
@@ -101,6 +122,26 @@ export async function POST(request) {
     }
 
     const { etalon, hints } = tekshir
+    if (!tana?.cwToken) {
+      return NextResponse.json(
+        { error: 'Krossvord sessiya tokeni kerak, krossvordni qayta oching' },
+        { status: 400, headers: ILOVA_ROBOTS_SARLAVHA },
+      )
+    }
+    const cwInfo = krossvordTokenTekshir(tana.cwToken, userId, etalon.k)
+    if (!cwInfo) {
+      return NextResponse.json(
+        { error: 'Krossvord sessiyasi yaroqsiz, qayta oching' },
+        { status: 400, headers: ILOVA_ROBOTS_SARLAVHA },
+      )
+    }
+    if (cwInfo.otganMs < KROSSVORD_MIN_VAQT_MS) {
+      return NextResponse.json(
+        { error: 'Krossvord juda tez topshirildi' },
+        { status: 400, headers: ILOVA_ROBOTS_SARLAVHA },
+      )
+    }
+
     const noyobKalit = `${userId}:krossvord:${etalon.k}`
 
     // Allaqachon yechilgan bo'lsa rate-limit sarflamasdan darhol dublikat qaytaramiz
@@ -117,6 +158,24 @@ export async function POST(request) {
         },
         { headers: ILOVA_ROBOTS_SARLAVHA },
       )
+    }
+
+    const sorovLimit = sorovLimitModelOl()
+    if (cwInfo?.rid && sorovLimit) {
+      try {
+        const ridIshlatildi = await tezlikOshdimiDb(`arena_cw_rid:${userId}:${cwInfo.rid}`, [
+          { soni: 1, oynaMs: 24 * 60 * 60 * 1000, xabar: 'Bu krossvord sessiyasi allaqachon ishlatilgan' },
+        ])
+        if (ridIshlatildi) {
+          return NextResponse.json({ error: ridIshlatildi }, { status: 400, headers: ILOVA_ROBOTS_SARLAVHA })
+        }
+      } catch (err) {
+        console.error('[arena-krossvord rid]', err?.code || err?.message)
+        return NextResponse.json(
+          { error: 'Sessiya tekshiruvida vaqtinchalik xatolik' },
+          { status: 503, headers: ILOVA_ROBOTS_SARLAVHA },
+        )
+      }
     }
 
     const lpCheklov = await tezlikOshdimiDb(`arena_cw_lp:${userId}`, CW_LP_TEZLIK).catch(() => null)

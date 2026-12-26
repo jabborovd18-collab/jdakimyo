@@ -11,6 +11,10 @@ export async function POST(request) {
     if (!session?.user?.id) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
+    const dbUser = await prisma.user.findUnique({ where: { id: session.user.id }, select: { isBanned: true } })
+    if (!dbUser || dbUser.isBanned) {
+      return NextResponse.json({ error: 'Hisobingiz bloklangan' }, { status: 403 })
+    }
 
     const body = await request.json().catch(() => ({}))
     const missionId = typeof body?.missionId === 'string' ? body.missionId.trim() : ''

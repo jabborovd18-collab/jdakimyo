@@ -156,67 +156,78 @@ export default function IlovaLayout({ children }) {
         .jda-ilova-qobiq[data-tema="light"] [class*="bg-[var(--ilova-accent)]"] * {
           color: #ffffff;
         }
-        .jda-ilova-qobiq[data-tema="light"] [class~="text-zinc-200"]:not(.jda-oq-qolsin *),
-        .jda-ilova-qobiq[data-tema="light"] [class~="text-slate-200"]:not(.jda-oq-qolsin *),
-        .jda-ilova-qobiq[data-tema="light"] [class~="text-slate-300"]:not(.jda-oq-qolsin *) {
+        .jda-ilova-qobiq[data-tema="light"] [class~="text-zinc-200"]:not(.jda-oq-qolsin):not(.jda-oq-qolsin *),
+        .jda-ilova-qobiq[data-tema="light"] [class~="text-slate-100"]:not(.jda-oq-qolsin):not(.jda-oq-qolsin *),
+        .jda-ilova-qobiq[data-tema="light"] [class~="text-slate-200"]:not(.jda-oq-qolsin):not(.jda-oq-qolsin *),
+        .jda-ilova-qobiq[data-tema="light"] [class~="text-slate-300"]:not(.jda-oq-qolsin):not(.jda-oq-qolsin *) {
           color: #1e293b;
         }
-        .jda-ilova-qobiq[data-tema="light"] [class~="text-zinc-400"]:not(.jda-oq-qolsin *),
-        .jda-ilova-qobiq[data-tema="light"] [class~="text-zinc-500"]:not(.jda-oq-qolsin *),
-        .jda-ilova-qobiq[data-tema="light"] [class~="text-slate-400"]:not(.jda-oq-qolsin *),
-        .jda-ilova-qobiq[data-tema="light"] [class~="text-slate-500"]:not(.jda-oq-qolsin *) {
+        .jda-ilova-qobiq[data-tema="light"] [class~="text-zinc-400"]:not(.jda-oq-qolsin):not(.jda-oq-qolsin *),
+        .jda-ilova-qobiq[data-tema="light"] [class~="text-zinc-500"]:not(.jda-oq-qolsin):not(.jda-oq-qolsin *),
+        .jda-ilova-qobiq[data-tema="light"] [class~="text-slate-400"]:not(.jda-oq-qolsin):not(.jda-oq-qolsin *),
+        .jda-ilova-qobiq[data-tema="light"] [class~="text-slate-500"]:not(.jda-oq-qolsin):not(.jda-oq-qolsin *) {
           color: #52627a;
         }
-        .jda-ilova-qobiq[data-tema="light"] [class~="text-emerald-100"]:not(.jda-oq-qolsin *),
-        .jda-ilova-qobiq[data-tema="light"] [class~="text-emerald-200"]:not(.jda-oq-qolsin *),
-        .jda-ilova-qobiq[data-tema="light"] [class~="text-emerald-300"]:not(.jda-oq-qolsin *),
-        .jda-ilova-qobiq[data-tema="light"] [class~="text-emerald-400"]:not(.jda-oq-qolsin *) {
+        .jda-ilova-qobiq[data-tema="light"] [class~="text-emerald-100"]:not(.jda-oq-qolsin):not(.jda-oq-qolsin *),
+        .jda-ilova-qobiq[data-tema="light"] [class~="text-emerald-200"]:not(.jda-oq-qolsin):not(.jda-oq-qolsin *),
+        .jda-ilova-qobiq[data-tema="light"] [class~="text-emerald-300"]:not(.jda-oq-qolsin):not(.jda-oq-qolsin *),
+        .jda-ilova-qobiq[data-tema="light"] [class~="text-emerald-400"]:not(.jda-oq-qolsin):not(.jda-oq-qolsin *) {
           color: #047857;
         }
-        .jda-ilova-qobiq[data-tema="light"] [class~="text-rose-100"]:not(.jda-oq-qolsin *),
-        .jda-ilova-qobiq[data-tema="light"] [class~="text-rose-200"]:not(.jda-oq-qolsin *),
-        .jda-ilova-qobiq[data-tema="light"] [class~="text-rose-300"]:not(.jda-oq-qolsin *) {
+        .jda-ilova-qobiq[data-tema="light"] [class~="text-rose-100"]:not(.jda-oq-qolsin):not(.jda-oq-qolsin *),
+        .jda-ilova-qobiq[data-tema="light"] [class~="text-rose-200"]:not(.jda-oq-qolsin):not(.jda-oq-qolsin *),
+        .jda-ilova-qobiq[data-tema="light"] [class~="text-rose-300"]:not(.jda-oq-qolsin):not(.jda-oq-qolsin *),
+        .jda-ilova-qobiq[data-tema="light"] [class~="text-rose-400"]:not(.jda-oq-qolsin):not(.jda-oq-qolsin *) {
           color: #be123c;
         }
-        .jda-ilova-qobiq[data-tema="light"] [class~="text-cyan-100"]:not(.jda-oq-qolsin *),
-        .jda-ilova-qobiq[data-tema="light"] [class~="text-cyan-200"]:not(.jda-oq-qolsin *),
-        .jda-ilova-qobiq[data-tema="light"] [class~="text-cyan-300"]:not(.jda-oq-qolsin *),
-        .jda-ilova-qobiq[data-tema="light"] [class~="text-sky-100"]:not(.jda-oq-qolsin *),
-        .jda-ilova-qobiq[data-tema="light"] [class~="text-sky-200"]:not(.jda-oq-qolsin *),
-        .jda-ilova-qobiq[data-tema="light"] [class~="text-sky-300"]:not(.jda-oq-qolsin *) {
+        .jda-ilova-qobiq[data-tema="light"] [class~="text-cyan-100"]:not(.jda-oq-qolsin):not(.jda-oq-qolsin *),
+        .jda-ilova-qobiq[data-tema="light"] [class~="text-cyan-200"]:not(.jda-oq-qolsin):not(.jda-oq-qolsin *),
+        .jda-ilova-qobiq[data-tema="light"] [class~="text-cyan-300"]:not(.jda-oq-qolsin):not(.jda-oq-qolsin *),
+        .jda-ilova-qobiq[data-tema="light"] [class~="text-cyan-400"]:not(.jda-oq-qolsin):not(.jda-oq-qolsin *),
+        .jda-ilova-qobiq[data-tema="light"] [class~="text-sky-100"]:not(.jda-oq-qolsin):not(.jda-oq-qolsin *),
+        .jda-ilova-qobiq[data-tema="light"] [class~="text-sky-200"]:not(.jda-oq-qolsin):not(.jda-oq-qolsin *),
+        .jda-ilova-qobiq[data-tema="light"] [class~="text-sky-300"]:not(.jda-oq-qolsin):not(.jda-oq-qolsin *),
+        .jda-ilova-qobiq[data-tema="light"] [class~="text-sky-400"]:not(.jda-oq-qolsin):not(.jda-oq-qolsin *) {
           color: #0369a1;
         }
-        .jda-ilova-qobiq[data-tema="light"] [class~="text-amber-100"]:not(.jda-oq-qolsin *),
-        .jda-ilova-qobiq[data-tema="light"] [class~="text-amber-200"]:not(.jda-oq-qolsin *),
-        .jda-ilova-qobiq[data-tema="light"] [class~="text-amber-300"]:not(.jda-oq-qolsin *),
-        .jda-ilova-qobiq[data-tema="light"] [class~="text-amber-400"]:not(.jda-oq-qolsin *),
-        .jda-ilova-qobiq[data-tema="light"] [class~="text-orange-200"]:not(.jda-oq-qolsin *) {
+        .jda-ilova-qobiq[data-tema="light"] [class~="text-amber-100"]:not(.jda-oq-qolsin):not(.jda-oq-qolsin *),
+        .jda-ilova-qobiq[data-tema="light"] [class~="text-amber-200"]:not(.jda-oq-qolsin):not(.jda-oq-qolsin *),
+        .jda-ilova-qobiq[data-tema="light"] [class~="text-amber-300"]:not(.jda-oq-qolsin):not(.jda-oq-qolsin *),
+        .jda-ilova-qobiq[data-tema="light"] [class~="text-amber-400"]:not(.jda-oq-qolsin):not(.jda-oq-qolsin *),
+        .jda-ilova-qobiq[data-tema="light"] [class~="text-orange-200"]:not(.jda-oq-qolsin):not(.jda-oq-qolsin *) {
           color: #b45309;
         }
-        .jda-ilova-qobiq[data-tema="light"] [class~="text-indigo-200"]:not(.jda-oq-qolsin *),
-        .jda-ilova-qobiq[data-tema="light"] [class~="text-indigo-300"]:not(.jda-oq-qolsin *),
-        .jda-ilova-qobiq[data-tema="light"] [class~="text-violet-300"]:not(.jda-oq-qolsin *),
-        .jda-ilova-qobiq[data-tema="light"] [class~="text-purple-300"]:not(.jda-oq-qolsin *) {
+        .jda-ilova-qobiq[data-tema="light"] [class~="text-indigo-100"]:not(.jda-oq-qolsin):not(.jda-oq-qolsin *),
+        .jda-ilova-qobiq[data-tema="light"] [class~="text-indigo-200"]:not(.jda-oq-qolsin):not(.jda-oq-qolsin *),
+        .jda-ilova-qobiq[data-tema="light"] [class~="text-indigo-300"]:not(.jda-oq-qolsin):not(.jda-oq-qolsin *),
+        .jda-ilova-qobiq[data-tema="light"] [class~="text-indigo-400"]:not(.jda-oq-qolsin):not(.jda-oq-qolsin *),
+        .jda-ilova-qobiq[data-tema="light"] [class~="text-violet-200"]:not(.jda-oq-qolsin):not(.jda-oq-qolsin *),
+        .jda-ilova-qobiq[data-tema="light"] [class~="text-violet-300"]:not(.jda-oq-qolsin):not(.jda-oq-qolsin *),
+        .jda-ilova-qobiq[data-tema="light"] [class~="text-purple-300"]:not(.jda-oq-qolsin):not(.jda-oq-qolsin *),
+        .jda-ilova-qobiq[data-tema="light"] [class~="text-purple-400"]:not(.jda-oq-qolsin):not(.jda-oq-qolsin *) {
           color: #5b21b6;
         }
-        .jda-ilova-qobiq[data-tema="light"] [class*="bg-[#11131a]"]:not(.jda-oq-qolsin),
-        .jda-ilova-qobiq[data-tema="light"] [class*="bg-[#171a24]"]:not(.jda-oq-qolsin),
-        .jda-ilova-qobiq[data-tema="light"] [class*="bg-[#12151e]"]:not(.jda-oq-qolsin),
-        .jda-ilova-qobiq[data-tema="light"] [class*="bg-[#151822]"]:not(.jda-oq-qolsin),
-        .jda-ilova-qobiq[data-tema="light"] [class*="bg-[#090b10]"]:not(.jda-oq-qolsin),
-        .jda-ilova-qobiq[data-tema="light"] [class*="bg-[#0a0c12]"]:not(.jda-oq-qolsin),
-        .jda-ilova-qobiq[data-tema="light"] [class*="bg-[#0d1018]"]:not(.jda-oq-qolsin),
-        .jda-ilova-qobiq[data-tema="light"] [class*="bg-[#050608]"]:not(.jda-oq-qolsin),
-        .jda-ilova-qobiq[data-tema="light"] [class*="bg-slate-900"]:not(.jda-oq-qolsin),
-        .jda-ilova-qobiq[data-tema="light"] [class*="bg-black/"]:not(.jda-oq-qolsin) {
+        .jda-ilova-qobiq[data-tema="light"] [class*="bg-[#11131a]"]:not(.jda-oq-qolsin):not(.jda-oq-qolsin *),
+        .jda-ilova-qobiq[data-tema="light"] [class*="bg-[#171a24]"]:not(.jda-oq-qolsin):not(.jda-oq-qolsin *),
+        .jda-ilova-qobiq[data-tema="light"] [class*="bg-[#12151e]"]:not(.jda-oq-qolsin):not(.jda-oq-qolsin *),
+        .jda-ilova-qobiq[data-tema="light"] [class*="bg-[#151822]"]:not(.jda-oq-qolsin):not(.jda-oq-qolsin *),
+        .jda-ilova-qobiq[data-tema="light"] [class*="bg-[#090b10]"]:not(.jda-oq-qolsin):not(.jda-oq-qolsin *),
+        .jda-ilova-qobiq[data-tema="light"] [class*="bg-[#0a0c12]"]:not(.jda-oq-qolsin):not(.jda-oq-qolsin *),
+        .jda-ilova-qobiq[data-tema="light"] [class*="bg-[#0d1018]"]:not(.jda-oq-qolsin):not(.jda-oq-qolsin *),
+        .jda-ilova-qobiq[data-tema="light"] [class*="bg-[#050608]"]:not(.jda-oq-qolsin):not(.jda-oq-qolsin *),
+        .jda-ilova-qobiq[data-tema="light"] [class*="bg-slate-900"]:not(.jda-oq-qolsin):not(.jda-oq-qolsin *) {
           background-color: rgba(255, 255, 255, 0.90);
+        }
+        .jda-ilova-qobiq[data-tema="light"] [class*="bg-slate-700/45"]:not(.jda-oq-qolsin):not(.jda-oq-qolsin *),
+        .jda-ilova-qobiq[data-tema="light"] [class*="bg-slate-700/60"]:not(.jda-oq-qolsin):not(.jda-oq-qolsin *) {
+          background-color: rgba(15, 23, 42, 0.08);
         }
         .jda-ilova-qobiq[data-tema="light"] [class*="bg-white/5"]:not(.jda-oq-qolsin):not(.jda-oq-qolsin *),
         .jda-ilova-qobiq[data-tema="light"] [class*="bg-white/[0.04]"]:not(.jda-oq-qolsin):not(.jda-oq-qolsin *),
         .jda-ilova-qobiq[data-tema="light"] [class*="bg-white/[0.03]"]:not(.jda-oq-qolsin):not(.jda-oq-qolsin *) {
           background-color: rgba(15, 23, 42, 0.04);
         }
-        .jda-ilova-qobiq[data-tema="light"] [class*="border-white/"]:not(.jda-oq-qolsin) {
+        .jda-ilova-qobiq[data-tema="light"] [class*="border-white/"]:not(.jda-oq-qolsin):not(.jda-oq-qolsin *) {
           border-color: rgba(15, 23, 42, 0.09);
         }
         .jda-ilova-qobiq[data-tema="light"] [class*="bg-white/10"]:not(.jda-oq-qolsin):not(.jda-oq-qolsin *) {
@@ -298,11 +309,9 @@ export default function IlovaLayout({ children }) {
         }
         .jda-ekran-kirish {
           animation: jdaEkranKirish 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
-          will-change: transform, opacity;
         }
         .jda-sheet-kirish {
           animation: jdaSheetKirish 250ms cubic-bezier(0.22, 1, 0.36, 1) both;
-          will-change: transform, opacity;
         }
         .jda-kartacha-kirish {
           animation: jdaKartachaKirish 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
@@ -532,7 +541,7 @@ export default function IlovaLayout({ children }) {
         .no-scrollbar::-webkit-scrollbar { display: none; }
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
               /* Asosiy sahifa — shisha qirralarining yorug‘lik qatlamlari */
-        .jda-ilova-fon:has([data-jda-markaz]) > .jda-markaz-foni {
+        .jda-ilova-fon[data-markaz="true"] > .jda-markaz-foni {
           --asos: #03151e;
           --suv: #006559;
           --nur: #29f8ce63;
@@ -546,7 +555,7 @@ export default function IlovaLayout({ children }) {
             radial-gradient(ellipse at 100% 100%,var(--aks),transparent 56%),
             var(--asos);
         }
-        .jda-ilova-fon[data-tema="light"]:has([data-jda-markaz]) > .jda-markaz-foni {
+        .jda-ilova-fon[data-tema="light"][data-markaz="true"] > .jda-markaz-foni {
           --asos:#f2fbfb;
           --suv:#80dccc;
           --nur:#ffffff96;
@@ -554,9 +563,9 @@ export default function IlovaLayout({ children }) {
           --soya:#07848142;
           --aks:#94bde9a3;
         }
-        .jda-ilova-fon:has([data-jda-markaz]) > .jda-markaz-foni > div { display:none; }
-        .jda-ilova-fon:has([data-jda-markaz]) > .jda-markaz-foni::before,
-        .jda-ilova-fon:has([data-jda-markaz]) > .jda-markaz-foni::after {
+        .jda-ilova-fon[data-markaz="true"] > .jda-markaz-foni > div { display:none; }
+        .jda-ilova-fon[data-markaz="true"] > .jda-markaz-foni::before,
+        .jda-ilova-fon[data-markaz="true"] > .jda-markaz-foni::after {
           content:"";
           position:absolute;
           width:135%;
@@ -569,14 +578,20 @@ export default function IlovaLayout({ children }) {
           background:linear-gradient(175deg,transparent 58%,var(--soya) 82%,var(--nur) 99%,var(--qirra));
           box-shadow:inset 0 -4px 8px var(--nur),0 10px 24px var(--soya);
         }
-        .jda-ilova-fon:has([data-jda-markaz]) > .jda-markaz-foni::after {
+        .jda-ilova-fon[data-markaz="true"] > .jda-markaz-foni::after {
           top:53%;left:4%;width:155%;height:70%;transform:rotate(150deg);
         }
-        .jda-ilova-fon[data-effekt="yengil"]:has([data-jda-markaz]) > .jda-markaz-foni::before,
-        .jda-ilova-fon[data-effekt="yengil"]:has([data-jda-markaz]) > .jda-markaz-foni::after {
+        .jda-ilova-fon[data-effekt="yengil"][data-markaz="true"] > .jda-markaz-foni::before,
+        .jda-ilova-fon[data-effekt="yengil"][data-markaz="true"] > .jda-markaz-foni::after {
           box-shadow:inset 0 -3px 5px var(--nur);
         }
       `}</style>
+      <script
+        // eslint-disable-next-line react/no-danger
+        dangerouslySetInnerHTML={{
+          __html: `(function(){if(window.__jdaBipInit)return;window.__jdaBipInit=true;window.__jdaBip=null;window.__jdaInstalled=false;window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__jdaBip=e;window.dispatchEvent(new Event('jda-bip'));});window.addEventListener('appinstalled',function(){window.__jdaBip=null;window.__jdaInstalled=true;window.dispatchEvent(new Event('jda-installed'));});})();`,
+        }}
+      />
       <IlovaUmumiyQobiq>{children}</IlovaUmumiyQobiq>
     </div>
   )

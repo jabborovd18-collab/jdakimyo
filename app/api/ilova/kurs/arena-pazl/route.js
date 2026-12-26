@@ -20,6 +20,14 @@ import {
 
 export const dynamic = 'force-dynamic'
 
+function sorovLimitModelOl() {
+  try {
+    const m = prisma.sorovLimit
+    if (m && typeof m.findUnique === 'function' && typeof m.upsert === 'function') return m
+  } catch {}
+  return null
+}
+
 const PAZL_DAQIQA_OYNA_MS = 60_000
 const PAZL_DAQIQA_MAX = 6
 const PAZL_BOSHLASH_TEZLIK = [{ soni: 20, oynaMs: 60_000, xabar: 'Juda tez pazl ochildi, biroz kuting' }]
@@ -127,6 +135,7 @@ export async function POST(request) {
         token: tana?.token,
         userId,
         yordamSoni: tana?.yordamSoni ?? 0,
+        yurishlar: tana?.yurishlar ?? null,
       })
       if (!yakun.ok) {
         return NextResponse.json(
@@ -150,6 +159,25 @@ export async function POST(request) {
           },
           { headers: ILOVA_ROBOTS_SARLAVHA },
         )
+      }
+
+      // Bir martalik token iste'moli (rid): bitta tokenni qayta ishlatishni yopamiz
+      const sorovLimit = sorovLimitModelOl()
+      if (yakun.rid && sorovLimit) {
+        try {
+          const ridIshlatildi = await tezlikOshdimiDb(`arena_pazl_rid:${userId}:${yakun.rid}`, [
+            { soni: 1, oynaMs: 7 * 24 * 60 * 60 * 1000, xabar: 'Bu pazl sessiyasi allaqachon ishlatilgan' },
+          ])
+          if (ridIshlatildi) {
+            return NextResponse.json({ error: ridIshlatildi }, { status: 400, headers: ILOVA_ROBOTS_SARLAVHA })
+          }
+        } catch (err) {
+          console.error('[arena-pazl rid]', err?.code || err?.message)
+          return NextResponse.json(
+            { error: 'Sessiya tekshiruvida vaqtinchalik xatolik' },
+            { status: 503, headers: ILOVA_ROBOTS_SARLAVHA },
+          )
+        }
       }
 
       const lpCheklov = await tezlikOshdimiDb(`arena_pazl_lp:${userId}`, PAZL_LP_TEZLIK).catch(() => null)

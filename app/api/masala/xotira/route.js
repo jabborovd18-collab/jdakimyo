@@ -11,6 +11,7 @@ import { z } from "zod";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/app/api/auth/[...nextauth]/route";
 import { authMaxfiyKaliti } from "@/lib/auth-maxfiy-kalit";
+import { doskaBloklaJavob } from "@/lib/doska-himoya";
 
 export const runtime = "nodejs";
 
@@ -98,6 +99,8 @@ async function sessiyaniOl() {
 
 export async function GET() {
   const session = await sessiyaniOl();
+  const doskaXato = doskaBloklaJavob(session, "Elektron doskada shaxsiy xotiraga ruxsat yo‘q");
+  if (doskaXato) return doskaXato;
   if (!session) {
     return NextResponse.json({ xato: "Akkauntga kirish talab qilinadi" }, { status: 401 });
   }
@@ -124,6 +127,8 @@ export async function GET() {
 
 export async function PUT(request) {
   const session = await sessiyaniOl();
+  const doskaXato = doskaBloklaJavob(session, "Elektron doskada shaxsiy xotirani o‘zgartirib bo‘lmaydi");
+  if (doskaXato) return doskaXato;
   if (!session) {
     return NextResponse.json({ xato: "Akkauntga kirish talab qilinadi" }, { status: 401 });
   }
