@@ -467,12 +467,7 @@ describe('Kimyo 0 dan — 1-chorak yakuniy nazorati', () => {
     assert.equal('tgHavola' in mijoz19, false)
     assert.equal(JSON.stringify(mijoz19).includes(tgMaxfiy), false)
     assert.equal(mijoz19.qolganUrinish, 2)
-    assert.equal(mijoz19.savollarTahlili.length, 30)
-    for (const q of mijoz19.savollarTahlili) {
-      assert.equal('togriMatn' in q, false)
-      assert.equal('togriHarf' in q, false)
-      assert.equal('izoh' in q, false)
-    }
+    assert.equal('savollarTahlili' in mijoz19, false)
 
     const togridanTahlil = mijozSavollarTahliliniTuz({
       bankSavollar: bank.savollar,
@@ -481,7 +476,7 @@ describe('Kimyo 0 dan — 1-chorak yakuniy nazorati', () => {
       javoblar: javob19,
       otdi: false,
     })
-    assert.equal('togriMatn' in togridanTahlil[0], false)
+    assert.equal(togridanTahlil.length, 0)
   })
 
   test('urinish tokeni, IP xeshi, 16 dars statistikasi, ball taqsimoti va UTF-8 BOM CSV to‘g‘ri ishlaydi', () => {

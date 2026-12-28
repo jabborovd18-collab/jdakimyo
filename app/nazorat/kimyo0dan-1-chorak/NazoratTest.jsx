@@ -958,7 +958,6 @@ export default function NazoratTest() {
     const tahlilRoyxati = Array.isArray(natija.savollarTahlili) ? natija.savollarTahlili : []
     const xatolarSoni = tahlilRoyxati.filter((s) => !s.togri).length
     const togrilarSoni = tahlilRoyxati.filter((s) => s.togri).length
-    const javoblarKorinadi = natija.otdi === true
     const limitDaqiqa = Math.max(
       1,
       Math.round((natija.vaqtLimitiSoniya || SUKUT_VAQT_SONIYA) / 60),
@@ -1143,8 +1142,8 @@ export default function NazoratTest() {
               )}
             </section>
 
-            {/* Test yakunidagi savollar tahlili */}
-            {tahlilRoyxati.length > 0 && (
+            {/* Test yakunidagi savollar tahlili — FAQAT o‘tgan o‘quvchilar uchun */}
+            {natija.otdi === true && tahlilRoyxati.length > 0 && (
               <section className={`${styles.karta} ${styles.sahifaKirish} p-5 sm:p-7 space-y-4`}>
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
@@ -1153,9 +1152,7 @@ export default function NazoratTest() {
                       <span>Savollar tahlili</span>
                     </h2>
                     <p className={`text-xs mt-0.5 ${styles.xiraMatn}`}>
-                      {javoblarKorinadi
-                        ? 'Har bir savoldagi javobingiz, to‘g‘ri javob va qisqa izoh.'
-                        : 'Har bir savolda to‘g‘ri yoki xato qilganingiz ko‘rsatilgan.'}
+                      Har bir savoldagi javobingiz, to‘g‘ri javob va qisqa izoh.
                     </p>
                   </div>
 
@@ -1179,16 +1176,6 @@ export default function NazoratTest() {
                     ))}
                   </div>
                 </div>
-
-                {!javoblarKorinadi && (
-                  <div className="flex items-start gap-2.5 rounded-2xl border border-amber-400/35 bg-amber-500/10 p-3.5 text-xs sm:text-sm text-amber-100 leading-relaxed">
-                    <Ikon nom="qulf" olcham={16} className="shrink-0 mt-0.5 text-amber-300" />
-                    <span>
-                      Qayta urinish halol bo‘lishi uchun o‘tish baliga ({natija.otishMin ?? 20}/
-                      {natija.jami}) yetmaguncha to‘g‘ri javoblar va izohlar yashirin turadi.
-                    </span>
-                  </div>
-                )}
 
                 <div className="space-y-3">
                   {filtrlanganTahlil.length === 0 ? (
@@ -1249,7 +1236,7 @@ export default function NazoratTest() {
                             </strong>
                           </div>
 
-                          {javoblarKorinadi && s.togriMatn && (
+                          {s.togriMatn && (
                             <div className="break-words text-sky-100/90 leading-relaxed">
                               <span className={styles.xiraMatn}>To‘g‘ri javob: </span>
                               <strong className="text-emerald-300">
@@ -1259,7 +1246,7 @@ export default function NazoratTest() {
                             </div>
                           )}
 
-                          {javoblarKorinadi && s.izoh && (
+                          {s.izoh && (
                             <div className="mt-2 rounded-xl border border-sky-400/20 bg-sky-950/45 px-3 py-2 text-xs leading-relaxed text-sky-100/85">
                               <strong className="text-sky-300">Izoh: </strong>
                               <BoyitilganMatn inline matn={s.izoh} />
