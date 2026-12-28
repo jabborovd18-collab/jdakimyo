@@ -1,6 +1,6 @@
 import { prisma } from '@/lib/prisma'
 import { chekloqniTekshir, kutishMatni, soravchiIp, urinishniQayd } from '@/lib/ip-cheklov'
-import { tezlikOshdimi } from '@/lib/tezlik-cheklov'
+import { tezlikOshdimiDb } from '@/lib/tezlik-cheklov'
 import { NAZORAT_ROBOTS_SARLAVHA, nazoratBoshlashBajar } from '@/lib/nazorat-test'
 
 export const dynamic = 'force-dynamic'
@@ -12,7 +12,7 @@ const BOSHLASH_TEZLIK_QOIDASI = [
 
 export async function POST(request) {
   const ip = soravchiIp(request)
-  const tezlikXato = tezlikOshdimi(`nazorat:boshlash:${ip || 'umumiy'}`, BOSHLASH_TEZLIK_QOIDASI)
+  const tezlikXato = await tezlikOshdimiDb(`nazorat:boshlash:${ip || 'umumiy'}`, BOSHLASH_TEZLIK_QOIDASI)
   if (tezlikXato) {
     return Response.json({ error: tezlikXato }, { status: 429, headers: NAZORAT_ROBOTS_SARLAVHA })
   }

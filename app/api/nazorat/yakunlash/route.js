@@ -5,8 +5,10 @@ import {
   NAZORAT_KUN_MS,
   NAZORAT_ROBOTS_SARLAVHA,
   NAZORAT_SLUG,
+  VAQT_GRACE_SONIYA,
   mijozNatijasiniTuz,
   nazoratBankiniOqi,
+  nazoratJavoblarniNormalla,
   nazoratJavoblarniTekshir,
   nazoratSozlamalari,
   nazoratTokenniOch,
@@ -45,7 +47,10 @@ export async function POST(request) {
     return jsonJavob({ error: 'Javoblar ro‘yxati yaroqsiz.' }, 400)
   }
 
-  const { otishMin, kunlikUrinish, tgHavola } = nazoratSozlamalari(process.env, jamiSavollar)
+  const { otishMin, kunlikUrinish, vaqtLimitiSoniya, tgHavola } = nazoratSozlamalari(
+    process.env,
+    jamiSavollar,
+  )
 
   const hisob = await prisma.$transaction(async (tx) => {
     const urinish = await tx.nazoratUrinish.findFirst({
@@ -60,23 +65,31 @@ export async function POST(request) {
       return { kod: 409, xato: 'Bu urinish allaqachon yakunlangan.' }
     }
 
+    const hozir = new Date()
+    const haqiqiySoniya = Math.max(
+      0,
+      Math.round((hozir.getTime() - new Date(urinish.boshlanganVaqt).getTime()) / 1000),
+    )
+
+    // Kechikib kelgan so'rovda mijoz yuborgan yangi javoblar emas, serverda saqlangani baholanadi
+    const kechikdi = haqiqiySoniya > vaqtLimitiSoniya + VAQT_GRACE_SONIYA
+    const baholanadiganJavoblar = kechikdi
+      ? nazoratJavoblarniNormalla(urinish.javoblar, jamiSavollar)
+      : tana.javoblar
+    const muddatTugagan = haqiqiySoniya >= vaqtLimitiSoniya
+    const sarflanganSoniya = Math.min(vaqtLimitiSoniya, haqiqiySoniya)
+
     const baho = nazoratniBahola({
       bankSavollar: bank.savollar,
       savolTartibi: urinish.savolTartibi,
       variantTartibi: urinish.variantTartibi,
-      javoblar: tana.javoblar,
+      javoblar: baholanadiganJavoblar,
       otishMin,
     })
 
     if (!baho) {
       return { kod: 400, xato: 'Javoblarni tekshirib bo‘lmadi.' }
     }
-
-    const hozir = new Date()
-    const sarflanganSoniya = Math.max(
-      0,
-      Math.round((hozir.getTime() - new Date(urinish.boshlanganVaqt).getTime()) / 1000),
-    )
 
     // Shartli `updateMany`: ikki parallel so'rov bir vaqtda kelsa ham faqat bittasi o'tadi.
     const yangilandi = await tx.nazoratUrinish.updateMany({
@@ -85,7 +98,7 @@ export async function POST(request) {
         holat: 'jarayonda',
       },
       data: {
-        javoblar: tana.javoblar,
+        javoblar: baholanadiganJavoblar,
         holat: 'yakunlandi',
         ball: baho.ball,
         jamiSavollar: baho.jami,
@@ -116,6 +129,7 @@ export async function POST(request) {
       natija: mijozNatijasiniTuz({
         urinish: {
           ...urinish,
+          javoblar: baholanadiganJavoblar,
           sarflanganSoniya,
           yakunlanganVaqt: hozir,
         },
@@ -123,6 +137,9 @@ export async function POST(request) {
         otishMin,
         tgHavola,
         qolganUrinish,
+        bankSavollar: bank.savollar,
+        vaqtLimitiSoniya,
+        muddatTugagan,
       }),
     }
   })

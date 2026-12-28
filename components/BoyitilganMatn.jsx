@@ -20,10 +20,19 @@ const KATEX_XAVFSIZ_OPS = {
   maxSize: 50,
 };
 
-export default function BoyitilganMatn({ matn = "", className = "", autoKimyo = true }) {
+export default function BoyitilganMatn({
+  matn = "",
+  className = "",
+  autoKimyo = true,
+  inline = false,
+}) {
   const renderedElements = useMemo(() => {
     if (!matn || typeof matn !== "string") return null;
     const tayyorMatn = autoKimyo ? kimyoMatnniLatexga(matn) : matn;
+
+    if (inline) {
+      return <InlineBoySegments matn={tayyorMatn.replace(/\n+/g, " ")} />;
+    }
 
     // Ko'p qatorli $$...$$ display bloklarini avval butun holda ajratib olamiz
     const bloklar = tayyorMatn.split(/(\$\$[\s\S]+?\$\$)/g);
@@ -75,7 +84,11 @@ export default function BoyitilganMatn({ matn = "", className = "", autoKimyo = 
     }
 
     return elementlar;
-  }, [matn, autoKimyo]);
+  }, [matn, autoKimyo, inline]);
+
+  if (inline) {
+    return <span className={`boyitilgan-matn-inline ${className}`}>{renderedElements}</span>;
+  }
 
   return <div className={`boyitilgan-matn space-y-1 ${className}`}>{renderedElements}</div>;
 }

@@ -1,0 +1,719 @@
+/* Nazorat testi — iOS Liquid Glass + Apple Spring Motion (to‘q ko‘k safir) */
+
+.sahifa {
+  --ios-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --ios-bounce: cubic-bezier(0.34, 1.45, 0.64, 1);
+
+  position: relative;
+  min-height: 100dvh;
+  width: 100%;
+  color: #edf3ff;
+  background-color: #050a18;
+  overflow-x: hidden;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+.fonQatlam {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-color: #050a18;
+  background-image: url('/nazorat/bg-9x16.jpg');
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  transform: translateZ(0);
+}
+
+@media (min-aspect-ratio: 2/3) and (max-aspect-ratio: 1/1) {
+  .fonQatlam {
+    background-image: url('/nazorat/bg-3x4.jpg');
+  }
+}
+
+@media (min-aspect-ratio: 1/1) and (max-aspect-ratio: 3/2) {
+  .fonQatlam {
+    background-image: url('/nazorat/bg-4x3.jpg');
+  }
+}
+
+@media (min-aspect-ratio: 3/2) {
+  .fonQatlam {
+    background-image: url('/nazorat/bg-16x9.jpg');
+  }
+}
+
+.fonQatlam::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 18% 12%, rgba(56, 189, 248, 0.16), transparent 46%),
+    radial-gradient(circle at 82% 88%, rgba(217, 70, 239, 0.18), transparent 50%),
+    linear-gradient(180deg, rgba(5, 10, 26, 0.54) 0%, rgba(5, 10, 26, 0.68) 52%, rgba(5, 10, 26, 0.78) 100%);
+}
+
+.kontent {
+  position: relative;
+  z-index: 1;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ─── iOS Liquid Glass Karta ─── */
+.karta {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(
+    155deg,
+    rgba(16, 28, 64, 0.72) 0%,
+    rgba(8, 15, 38, 0.80) 58%,
+    rgba(14, 20, 52, 0.76) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 28px;
+  box-shadow:
+    0 30px 76px -14px rgba(2, 6, 22, 0.72),
+    0 10px 26px -8px rgba(2, 6, 22, 0.45),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.28),
+    inset 0 -1px 0 0 rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(30px) saturate(185%) brightness(1.06);
+  -webkit-backdrop-filter: blur(30px) saturate(185%) brightness(1.06);
+}
+
+.karta::before {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.14) 0%,
+    rgba(255, 255, 255, 0.03) 26%,
+    transparent 55%,
+    rgba(217, 70, 239, 0.05) 100%
+  );
+}
+
+.karta > * {
+  position: relative;
+  z-index: 1;
+}
+
+.kichikKarta {
+  background: linear-gradient(
+    160deg,
+    rgba(22, 36, 78, 0.56) 0%,
+    rgba(10, 18, 44, 0.64) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-radius: 18px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+/* ─── Suzuvchi shisha yuqori & pastki panellar ─── */
+.yuqoriPanel {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: linear-gradient(
+    180deg,
+    rgba(8, 15, 38, 0.80) 0%,
+    rgba(6, 12, 30, 0.72) 100%
+  );
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    0 10px 30px -12px rgba(0, 0, 0, 0.55),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.05);
+  backdrop-filter: blur(28px) saturate(190%);
+  -webkit-backdrop-filter: blur(28px) saturate(190%);
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.pastkiPanel {
+  position: sticky;
+  bottom: 0;
+  z-index: 20;
+  background: linear-gradient(
+    0deg,
+    rgba(7, 13, 34, 0.86) 0%,
+    rgba(6, 12, 30, 0.76) 100%
+  );
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    0 -10px 32px -12px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(28px) saturate(190%);
+  -webkit-backdrop-filter: blur(28px) saturate(190%);
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
+}
+
+.brendMatn {
+  background: linear-gradient(90deg, #38bdf8 0%, #818cf8 55%, #e879f9 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.nishon {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  border-radius: 9999px;
+  border: 1px solid rgba(125, 211, 252, 0.36);
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.16) 0%, rgba(129, 140, 248, 0.14) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  color: #e0f2fe;
+  padding: 0.32rem 0.9rem;
+  font-size: 0.71rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.kiritish {
+  width: 100%;
+  min-height: 50px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(6, 12, 32, 0.68);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  color: #f8fbff;
+  padding: 0.78rem 1rem;
+  font-size: 0.95rem;
+  transition:
+    border-color 0.22s var(--ios-spring),
+    box-shadow 0.22s var(--ios-spring),
+    background-color 0.22s ease;
+}
+
+.kiritish::placeholder {
+  color: rgba(186, 206, 245, 0.46);
+  transition: opacity 0.16s ease;
+}
+
+.kiritish:focus::placeholder {
+  opacity: 0;
+}
+
+.kiritish:focus {
+  outline: none;
+  border-color: rgba(56, 189, 248, 0.85);
+  box-shadow:
+    0 0 0 4px rgba(56, 189, 248, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  background: rgba(8, 17, 42, 0.86);
+}
+
+/* ─── Taktil iOS tugmalar ─── */
+.asosiyTugma {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 50px;
+  border-radius: 16px;
+  padding: 0.72rem 1.3rem;
+  font-weight: 700;
+  font-size: 0.93rem;
+  color: #ffffff;
+  background: linear-gradient(135deg, #0ea5e9 0%, #4f46e5 56%, #c026d3 100%);
+  box-shadow:
+    0 12px 30px -6px rgba(56, 189, 248, 0.36),
+    inset 0 1px 0 rgba(255, 255, 255, 0.32);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  transition:
+    transform 0.2s var(--ios-spring),
+    filter 0.18s ease,
+    box-shadow 0.22s var(--ios-spring),
+    opacity 0.18s ease;
+  cursor: pointer;
+}
+
+.asosiyTugma:hover:not(:disabled) {
+  filter: brightness(1.08);
+  box-shadow:
+    0 16px 34px -6px rgba(56, 189, 248, 0.44),
+    inset 0 1px 0 rgba(255, 255, 255, 0.38);
+}
+
+.asosiyTugma:active:not(:disabled) {
+  transform: scale(0.972);
+}
+
+.asosiyTugma:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.ikkinchiTugma {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 46px;
+  border-radius: 15px;
+  padding: 0.62rem 1.05rem;
+  font-weight: 600;
+  font-size: 0.875rem;
+  color: #e8f1ff;
+  background: rgba(20, 34, 76, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  transition:
+    transform 0.2s var(--ios-spring),
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    opacity 0.18s ease;
+  cursor: pointer;
+}
+
+.ikkinchiTugma:hover:not(:disabled) {
+  background: rgba(30, 48, 102, 0.78);
+  border-color: rgba(125, 211, 252, 0.48);
+}
+
+.ikkinchiTugma:active:not(:disabled) {
+  transform: scale(0.972);
+}
+
+.ikkinchiTugma:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.yashilTugma {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 48px;
+  border-radius: 16px;
+  padding: 0.68rem 1.2rem;
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: #ffffff;
+  background: linear-gradient(135deg, #059669 0%, #10b981 100%);
+  box-shadow:
+    0 12px 26px -6px rgba(16, 185, 129, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  transition:
+    transform 0.2s var(--ios-spring),
+    filter 0.18s ease,
+    opacity 0.18s ease;
+  cursor: pointer;
+}
+
+.yashilTugma:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+.yashilTugma:active:not(:disabled) {
+  transform: scale(0.972);
+}
+
+.yashilTugma:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.tgTugma {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  min-height: 54px;
+  width: 100%;
+  border-radius: 18px;
+  padding: 0.82rem 1.25rem;
+  font-weight: 700;
+  font-size: 0.98rem;
+  color: #ffffff;
+  background: linear-gradient(135deg, #229ed9 0%, #2563eb 100%);
+  box-shadow:
+    0 16px 34px -8px rgba(34, 158, 217, 0.46),
+    inset 0 1px 0 rgba(255, 255, 255, 0.32);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  transition: transform 0.2s var(--ios-spring), filter 0.18s ease;
+  text-decoration: none;
+}
+
+.tgTugma:hover {
+  filter: brightness(1.07);
+}
+
+.tgTugma:active {
+  transform: scale(0.975);
+}
+
+/* ─── Variant kartalari (taktil iOS pill) ─── */
+.variantTugma {
+  display: flex;
+  width: 100%;
+  align-items: flex-start;
+  gap: 0.85rem;
+  min-height: 60px;
+  border-radius: 18px;
+  padding: 0.92rem 1rem;
+  text-align: left;
+  color: #eaf2ff;
+  background: linear-gradient(
+    155deg,
+    rgba(22, 36, 78, 0.56) 0%,
+    rgba(11, 20, 48, 0.68) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  transition:
+    transform 0.22s var(--ios-spring),
+    background 0.24s ease,
+    border-color 0.22s ease,
+    box-shadow 0.24s ease;
+  cursor: pointer;
+}
+
+.variantTugma:hover {
+  border-color: rgba(125, 211, 252, 0.52);
+  background: linear-gradient(
+    155deg,
+    rgba(30, 50, 104, 0.72) 0%,
+    rgba(16, 28, 66, 0.80) 100%
+  );
+}
+
+.variantTugma:active {
+  transform: scale(0.978);
+}
+
+.variantTanlangan {
+  border-color: rgba(56, 189, 248, 0.92);
+  background: linear-gradient(
+    135deg,
+    rgba(14, 165, 233, 0.28) 0%,
+    rgba(99, 102, 241, 0.24) 60%,
+    rgba(192, 38, 211, 0.22) 100%
+  );
+  box-shadow:
+    0 0 0 1px rgba(125, 211, 252, 0.42),
+    0 12px 30px -8px rgba(14, 165, 233, 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.32);
+}
+
+.variantHarf {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 2.05rem;
+  width: 2.05rem;
+  flex-shrink: 0;
+  border-radius: 11px;
+  font-size: 0.82rem;
+  font-weight: 800;
+  background: rgba(255, 255, 255, 0.09);
+  color: #cfe0ff;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  transition: transform 0.25s var(--ios-bounce), background 0.2s ease, color 0.2s ease;
+}
+
+.variantTanlangan .variantHarf {
+  background: linear-gradient(135deg, #38bdf8 0%, #818cf8 100%);
+  color: #061024;
+  border-color: transparent;
+  transform: scale(1.06);
+  box-shadow: 0 4px 12px rgba(56, 189, 248, 0.36);
+}
+
+.belgiPop {
+  animation: belgiPop 0.28s var(--ios-bounce);
+}
+
+@keyframes belgiPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.45);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* ─── iOS Segmented Control ─── */
+.segmentBar {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 4px;
+  border-radius: 14px;
+  background: rgba(4, 9, 24, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.38);
+}
+
+.segmentTugma {
+  border-radius: 10px;
+  padding: 0.42rem 0.78rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: rgba(219, 234, 254, 0.74);
+  transition:
+    transform 0.18s var(--ios-spring),
+    background 0.22s ease,
+    color 0.2s ease,
+    box-shadow 0.22s ease;
+  cursor: pointer;
+}
+
+.segmentTugma:active {
+  transform: scale(0.95);
+}
+
+.segmentFaol {
+  color: #ffffff;
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.85) 0%, rgba(99, 102, 241, 0.85) 100%);
+  box-shadow:
+    0 4px 14px -2px rgba(14, 165, 233, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.32);
+}
+
+/* ─── Taymer va progress ─── */
+.taymer {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+  border-radius: 12px;
+  padding: 0.34rem 0.72rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  font-size: 0.85rem;
+  letter-spacing: 0.02em;
+  border: 1px solid transparent;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  transition: background 0.3s ease, border-color 0.3s ease, color 0.3s ease;
+}
+
+.taymerNormal {
+  background: rgba(56, 189, 248, 0.16);
+  border-color: rgba(125, 211, 252, 0.38);
+  color: #bae6fd;
+}
+
+.taymerOgoh {
+  background: rgba(245, 158, 11, 0.2);
+  border-color: rgba(252, 211, 77, 0.48);
+  color: #fde68a;
+}
+
+.taymerShoshilinch {
+  background: rgba(239, 68, 68, 0.24);
+  border-color: rgba(248, 113, 113, 0.6);
+  color: #fecaca;
+  animation: pulsa 1.2s ease-in-out infinite;
+}
+
+@keyframes pulsa {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  }
+  50% {
+    box-shadow: 0 0 0 7px rgba(239, 68, 68, 0), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  }
+}
+
+.progressChiziq {
+  background: linear-gradient(90deg, #38bdf8 0%, #818cf8 55%, #e879f9 100%);
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.45);
+  transition: width 0.42s var(--ios-spring);
+}
+
+.xatoQuti {
+  border-radius: 16px;
+  border: 1px solid rgba(248, 113, 113, 0.45);
+  background: rgba(127, 29, 29, 0.38);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  color: #fee2e2;
+  padding: 0.78rem 0.95rem;
+  font-size: 0.875rem;
+}
+
+/* ─── Apple Spring Kirish va Savol Almashish Animatsiyalari ─── */
+.sahifaKirish {
+  animation: iosKirish 0.42s var(--ios-spring) both;
+}
+
+@keyframes iosKirish {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.savolOnga {
+  animation: savolOnga 0.3s var(--ios-spring) both;
+}
+
+.savolChapga {
+  animation: savolChapga 0.3s var(--ios-spring) both;
+}
+
+@keyframes savolOnga {
+  from {
+    opacity: 0;
+    transform: translateX(18px) scale(0.992);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes savolChapga {
+  from {
+    opacity: 0;
+    transform: translateX(-18px) scale(0.992);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+/* ─── iOS Bottom Sheet / Modal ─── */
+.modalFon {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(2, 6, 18, 0.66);
+  backdrop-filter: blur(12px) saturate(140%);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  padding: 0;
+  animation: fonPaydo 0.22s ease-out both;
+}
+
+@keyframes fonPaydo {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (min-width: 640px) {
+  .modalFon {
+    align-items: center;
+    padding: 1rem;
+  }
+}
+
+.modalOynasi {
+  width: 100%;
+  max-height: 86dvh;
+  overflow-y: auto;
+  border-radius: 28px 28px 0 0;
+  background: linear-gradient(
+    160deg,
+    rgba(16, 28, 64, 0.92) 0%,
+    rgba(8, 15, 38, 0.96) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow:
+    0 -14px 52px rgba(0, 0, 0, 0.62),
+    inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  backdrop-filter: blur(32px) saturate(185%);
+  -webkit-backdrop-filter: blur(32px) saturate(185%);
+  padding: 0.75rem 1.25rem;
+  padding-bottom: max(1.25rem, env(safe-area-inset-bottom, 0px));
+  animation: sheetKotaril 0.36s var(--ios-spring) both;
+}
+
+@keyframes sheetKotaril {
+  from {
+    opacity: 0;
+    transform: translateY(38px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (min-width: 640px) {
+  .modalOynasi {
+    max-width: 32rem;
+    border-radius: 28px;
+    padding: 1.5rem;
+    animation: modalPop 0.28s var(--ios-spring) both;
+  }
+}
+
+@keyframes modalPop {
+  from {
+    opacity: 0;
+    transform: scale(0.95) translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.sheetTutqich {
+  width: 40px;
+  height: 4px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.26);
+  margin: 0 auto 0.9rem;
+}
+
+@media (min-width: 640px) {
+  .sheetTutqich {
+    display: none;
+  }
+}
+
+.xiraMatn {
+  color: rgba(202, 220, 252, 0.72);
+}
+
+.chiziq {
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sahifaKirish,
+  .savolOnga,
+  .savolChapga,
+  .modalFon,
+  .modalOynasi,
+  .belgiPop,
+  .taymerShoshilinch {
+    animation: none !important;
+  }
+  .progressChiziq,
+  .variantTugma,
+  .variantHarf,
+  .asosiyTugma,
+  .ikkinchiTugma,
+  .yashilTugma,
+  .tgTugma {
+    transition: none !important;
+  }
+}

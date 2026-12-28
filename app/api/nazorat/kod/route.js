@@ -1,5 +1,5 @@
 import { chekloqniTekshir, kutishMatni, soravchiIp, urinishniQayd } from '@/lib/ip-cheklov'
-import { tezlikOshdimi } from '@/lib/tezlik-cheklov'
+import { tezlikOshdimiDb } from '@/lib/tezlik-cheklov'
 import {
   NAZORAT_ROBOTS_SARLAVHA,
   nazoratBankiniOqi,
@@ -15,7 +15,7 @@ const KOD_TEZLIK_QOIDASI = [
 
 export async function POST(request) {
   const ip = soravchiIp(request)
-  const tezlikXato = tezlikOshdimi(`nazorat:kod:${ip || 'umumiy'}`, KOD_TEZLIK_QOIDASI)
+  const tezlikXato = await tezlikOshdimiDb(`nazorat:kod:${ip || 'umumiy'}`, KOD_TEZLIK_QOIDASI)
   if (tezlikXato) {
     return Response.json({ error: tezlikXato }, { status: 429, headers: NAZORAT_ROBOTS_SARLAVHA })
   }
@@ -41,7 +41,10 @@ export async function POST(request) {
 
   const bank = nazoratBankiniOqi()
   const jamiSavollar = bank.savollar.length
-  const { otishMin } = nazoratSozlamalari(process.env, jamiSavollar)
+  const { otishMin, vaqtLimitiDaqiqa, vaqtLimitiSoniya } = nazoratSozlamalari(
+    process.env,
+    jamiSavollar,
+  )
 
   return Response.json(
     {
@@ -49,6 +52,8 @@ export async function POST(request) {
       jamiSavollar,
       otishMin,
       otishFoiz: Math.round((otishMin / jamiSavollar) * 100),
+      vaqtLimitiDaqiqa,
+      vaqtLimitiSoniya,
     },
     { status: 200, headers: NAZORAT_ROBOTS_SARLAVHA },
   )
