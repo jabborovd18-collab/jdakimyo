@@ -26,3 +26,24 @@ test('Mobil brauzer ilovaga kirishni qat’iy to‘sadi: faqat standalone yoki k
   assert.match(boshSahifa, /\{kompyuterQurilma && \(/)
   assert.match(boshSahifa, /android:\s*\{\s*src:\s*"\/ilova\/kurs\/yorliq\/android\.mp4\?v=ovoz2"/)
 })
+
+test('Fon qatlami (-z-10) va data-markaz chegarasi kirish, test va mashq oynalarini yopmaydi', () => {
+  const kursIlova = fs.readFileSync(path.join(ROOT, 'app/ilova/kurs/IlovaKursIlova.jsx'), 'utf8')
+  const kirishCss = fs.readFileSync(path.join(ROOT, 'app/ilova/kurs/IlovaKirishShishasi.module.css'), 'utf8')
+  const quizCss = fs.readFileSync(path.join(ROOT, 'app/ilova/kurs/IlovaQuizShishasi.module.css'), 'utf8')
+  const testCss = fs.readFileSync(path.join(ROOT, 'app/ilova/kurs/IlovaTestShishasi.module.css'), 'utf8')
+
+  assert.match(kursIlova, /jda-ilova-qobiq jda-ilova-fon relative isolate min-h-\[100dvh\]/)
+  assert.match(kursIlova, /jda-yengil-fon jda-markaz-foni pointer-events-none fixed inset-0 -z-10/)
+  assert.equal(/jda-markaz-foni pointer-events-none fixed inset-0 z-0/.test(kursIlova), false)
+  assert.match(kursIlova, /holat\?\.authenticated\s*&&\s*holat\?\.kirishRuxsati\s*&&\s*!s\.aktivTest\s*&&\s*!s\.aktivMashq/)
+
+  for (const [nom, css] of [
+    ['IlovaKirishShishasi.module.css', kirishCss],
+    ['IlovaQuizShishasi.module.css', quizCss],
+    ['IlovaTestShishasi.module.css', testCss],
+  ]) {
+    assert.match(css, /position:\s*relative;/, `${nom} position: relative bo‘lishi shart`)
+    assert.match(css, /z-index:\s*10;/, `${nom} z-index: 10 bo‘lishi shart`)
+  }
+})

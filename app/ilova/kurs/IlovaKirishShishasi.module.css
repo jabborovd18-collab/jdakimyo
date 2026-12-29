@@ -1,4 +1,6 @@
 .sahifa {
+  position: relative;
+  z-index: 10;
   width: min(100%, 490px); margin: 0 auto; padding: max(16px, env(safe-area-inset-top)) 16px max(32px,env(safe-area-inset-bottom));
   display: grid; gap: 16px; align-items: start; color: var(--ilova-text);
 }

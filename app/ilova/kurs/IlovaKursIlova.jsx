@@ -363,13 +363,22 @@ function KursIchida() {
 
   return (
     <div
-      className="jda-ilova-qobiq jda-ilova-fon relative min-h-[100dvh]"
+      className="jda-ilova-qobiq jda-ilova-fon relative isolate min-h-[100dvh]"
       data-tema={s.tema}
-      data-markaz={s.tab === 'markaz' ? 'true' : 'false'}
+      data-markaz={
+        holat?.authenticated &&
+        holat?.kirishRuxsati &&
+        !s.aktivTest &&
+        !s.aktivMashq &&
+        s.tab === 'markaz' &&
+        (FAQAT_BEPUL || !s.aktivVideolar)
+          ? 'true'
+          : 'false'
+      }
       data-effekt={effekt.yengil ? 'yengil' : 'toliq'}
     >
       {/* Yengil GPU-xavfsiz radial gradient fon (94px blur o‘rniga 60 FPS silliq kompozit) */}
-      <div aria-hidden="true" className="jda-yengil-fon jda-markaz-foni pointer-events-none fixed inset-0 z-0" />
+      <div aria-hidden="true" className="jda-yengil-fon jda-markaz-foni pointer-events-none fixed inset-0 -z-10" />
       <TarmoqXabariNazorati />
       {s.kirishKorinmoqda && !s.ornatishModal && (
         <IlovaKirishAnimatsiya ovozBilan={ovozBilan} onTugadi={kirishTugadi} />
@@ -397,13 +406,13 @@ function KursIchida() {
         onTashqiBobBajarildi={() => setTashqiAudioTalab(null)}
       >
       {s.oflayn && (
-        <div className="bg-rose-500/25 border-b border-rose-400/40 px-4 py-2 text-xs font-semibold text-rose-100 text-center">
+        <div className="relative z-10 bg-rose-500/25 border-b border-rose-400/40 px-4 py-2 text-xs font-semibold text-rose-100 text-center">
           Internet aloqasi uzildi. Natijani yuborish uchun qayta ulaning.
         </div>
       )}
 
       {s.ichkiBrauzer && !qaytish && !s.ornatishModal && (
-        <div className="bg-amber-500/20 border-b border-amber-400/30 px-4 py-2 text-xs text-amber-100 flex items-center justify-between gap-2">
+        <div className="relative z-10 bg-amber-500/20 border-b border-amber-400/30 px-4 py-2 text-xs text-amber-100 flex items-center justify-between gap-2">
           <span>
             Ilovani telefonga o‘rnatish va qulay ishlash uchun o‘ng yuqoridan{' '}
             <strong>Safari / Chrome da oching</strong>.
@@ -420,7 +429,7 @@ function KursIchida() {
       )}
 
       {s.yuklanmoqda && !holat ? (
-        <div className="mx-auto max-w-lg px-4 pt-6 space-y-4 animate-pulse">
+        <div className="relative z-10 mx-auto max-w-lg px-4 pt-6 space-y-4 animate-pulse">
           <div className="flex items-center gap-3">
             <div className="h-10 w-10 rounded-xl bg-white/10" />
             <div className="space-y-1.5 flex-1">
@@ -432,12 +441,12 @@ function KursIchida() {
           <div className="h-28 rounded-2xl bg-white/5" />
         </div>
       ) : !holat ? (
-        <main className="relative mx-auto max-w-md px-5 pt-24 text-center text-white">
+        <main className="relative z-10 mx-auto max-w-md px-5 pt-24 text-center text-white">
           <p role="status">Hisob holatini tekshirib bo‘lmadi. Qayta urinib ko‘ring.</p>
           <button type="button" className="mt-4 min-h-12 rounded-xl bg-emerald-400/15 px-5 font-bold text-emerald-300" onClick={() => window.location.reload()}>Qayta tekshirish</button>
         </main>
       ) : !holat?.authenticated && qaytish && qaytish !== 'oddiy' ? (
-        <main className="relative mx-auto flex min-h-[90dvh] max-w-md items-center px-5">
+        <main className="relative z-10 mx-auto flex min-h-[90dvh] max-w-md items-center px-5">
           <div className="jda-glass w-full rounded-[28px] p-6 text-white">
             <span className="inline-flex items-center gap-2 text-sm font-bold text-cyan-300"><Ikon nom="telegram" olcham={20} /> JDA Kimyo</span>
             <h1 className="mt-4 text-2xl font-bold">Avvalgi oynaga qayting</h1>
@@ -451,7 +460,7 @@ function KursIchida() {
       ) : !holat?.authenticated ? (
         <IlovaAuthEkrani onSuccess={s.yukla} tema={s.tema} onTemaTanla={s.temaTanla} />
       ) : !holat?.kirishRuxsati && FAQAT_BEPUL ? (
-        <main className="p-8 text-center"><p>Hisobingizga kirishni tekshiring.</p><button className="min-h-12" onClick={() => s.yukla()}>Qayta tekshirish</button></main>
+        <main className="relative z-10 p-8 text-center"><p>Hisobingizga kirishni tekshiring.</p><button className="min-h-12" onClick={() => s.yukla()}>Qayta tekshirish</button></main>
       ) : !holat?.kirishRuxsati ? (
         <IlovaReklamaSahifa
           user={holat.user}

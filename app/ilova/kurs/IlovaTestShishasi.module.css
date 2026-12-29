@@ -1,6 +1,8 @@
 /* IlovaTestShishasi.module.css — JDA Kimyo Test katalogi va Natija oynasi uchun 3D Zumrad Liquid Glass tizimi */
 
 .qobiq {
+  position: relative;
+  z-index: 10;
   --t-edge: rgba(164, 255, 236, 0.22);
   --t-edge-strong: rgba(94, 255, 210, 0.44);
   --t-edge-soft: rgba(164, 255, 236, 0.11);

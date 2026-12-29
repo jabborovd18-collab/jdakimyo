@@ -140,7 +140,7 @@ export default function IlovaMashqEkrani({ turi = 'xatolar', bepulTestlar, onOrq
   }
 
   return (
-    <div className="mx-auto max-w-lg min-h-screen flex flex-col px-4 pt-[max(16px,env(safe-area-inset-top))] pb-[max(16px,env(safe-area-inset-bottom))] space-y-4">
+    <div className="relative z-10 mx-auto max-w-lg min-h-screen flex flex-col px-4 pt-[max(16px,env(safe-area-inset-top))] pb-[max(16px,env(safe-area-inset-bottom))] space-y-4">
       <div className="flex items-center justify-between gap-2 pb-3 border-b border-white/10">
         <button
           type="button"

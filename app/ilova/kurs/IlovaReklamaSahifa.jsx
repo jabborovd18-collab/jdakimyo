@@ -26,7 +26,7 @@ export default function IlovaReklamaSahifa({ user, sozlama, faolKurslar = [], on
   }
 
   return (
-    <div className="mx-auto max-w-lg px-4 pt-6 pb-16 space-y-5">
+    <div className="relative z-10 mx-auto max-w-lg px-4 pt-6 pb-16 space-y-5">
       {/* Yuqori brend va status */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5">
