@@ -692,12 +692,18 @@ async function buyruqniBajar({ chatId, matn, username, ism }) {
         ism,
       })
     }
+    if (start[1] === 'arena' || start[1] === 'oyinlar' || start[1].startsWith('oyin_')) {
+      const slug = start[1].startsWith('oyin_') ? start[1].slice('oyin_'.length).toLowerCase() : ''
+      return arena({ chatId, slug })
+    }
     return bogla({ chatId, kod: start[1], username })
   }
 
   // Doimiy klaviaturadagi tugmalar oddiy MATN bo'lib keladi, buyruq
   // emas — shuning uchun ular buyruqlar bilan bir qatorda tekshiriladi.
   switch (matn) {
+    case TUGMALAR.oyinlar:
+      return arena({ chatId })
     case TUGMALAR.ulash:
       return kodBer({ chatId, username })
     case TUGMALAR.xabarlar:
@@ -728,6 +734,10 @@ async function buyruqniBajar({ chatId, matn, username, ism }) {
       return uzish({ chatId, matn })
     case '/ilova':
       return ilova({ chatId })
+    case '/arena':
+    case '/oyinlar':
+    case '/oyin':
+      return arena({ chatId, slug: (matn.split(/\s+/)[1] || '').toLowerCase() })
     case '/yordam':
     case '/help':
       return yordam({ chatId })
@@ -747,6 +757,22 @@ async function buyruqniBajar({ chatId, matn, username, ism }) {
  * faqat havolani beradi. Yon foyda: kanal obunachilari har
  * yangilanishdan avtomatik xabardor bo'ladi.
  */
+function arena({ chatId, slug = '' }) {
+  const tozaSlug = /^[a-z0-9-]+$/.test(String(slug || '')) ? String(slug) : ''
+  const webAppUrl = tozaSlug ? `${SAYT}/tg/oyin/${tozaSlug}` : `${SAYT}/tg`
+  return telegramYubor(
+    chatId,
+    '🎮 <b>JDA Kimyo — O‘yinlar Arenasi</b>\n\n' +
+      'Elementlar 2048, Kimyoviy pazl, RedOX Arena, Krossvord va Sirli element — barchasi to‘g‘ridan-to‘g‘ri Telegram ichida!\n\n' +
+      'Har bir g‘alaba uchun <b>LP</b> yig‘ing, Ligalarga ko‘tariling va reytingda 1-o‘rinni egallang.',
+    {
+      havolalar: [
+        { matn: tozaSlug ? '▶️ O‘yinni ochish' : '🎮 O‘yinlarni boshlash', webAppUrl },
+      ],
+    },
+  )
+}
+
 function ilova({ chatId }) {
   return telegramYubor(
     chatId,

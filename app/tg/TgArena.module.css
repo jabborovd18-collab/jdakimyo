@@ -1,0 +1,543 @@
+.sahifa {
+  max-width: 520px;
+  margin: 0 auto;
+  min-height: 100dvh;
+  padding:
+    calc(12px + var(--tg-safe-top, env(safe-area-inset-top, 0px)))
+    14px
+    calc(96px + var(--tg-safe-bottom, env(safe-area-inset-bottom, 0px)));
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.profil {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 15px;
+  flex-shrink: 0;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  font-size: 15px;
+  color: #032924;
+  background: var(--tg-cta-fill);
+  border: 1px solid var(--tg-rim);
+  box-shadow: 0 8px 18px -8px var(--tg-shadow);
+}
+
+.avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.ismBlok {
+  min-width: 0;
+}
+
+.ism {
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ligaSatr {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--tg-accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.ikonBtn {
+  width: 44px;
+  height: 44px;
+  border-radius: 15px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  border: 1px solid var(--tg-border);
+  background: var(--tg-surface);
+  color: var(--tg-text);
+  box-shadow: inset 0 1px 0 var(--tg-rim);
+  transition: transform 140ms ease;
+}
+
+.ikonBtn:active {
+  transform: scale(0.94);
+}
+
+.ligaKarta {
+  border-radius: 22px;
+  padding: 13px 15px;
+  border: 1px solid var(--tg-border);
+  background: var(--tg-surface);
+  box-shadow: inset 0 1px 0 var(--tg-rim), 0 12px 24px -16px var(--tg-shadow);
+  display: grid;
+  gap: 8px;
+}
+
+.ligaTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.ligaTop strong {
+  font-size: 18px;
+  font-weight: 900;
+  color: var(--tg-accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.ligaIzoh {
+  color: var(--tg-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.progressTrack {
+  height: 7px;
+  border-radius: 99px;
+  overflow: hidden;
+  background: rgba(120, 180, 175, 0.2);
+}
+
+.progressFill {
+  height: 100%;
+  border-radius: 99px;
+  background: var(--tg-cta-fill);
+  transition: width 350ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.pillBar {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+
+.pill {
+  min-height: 38px;
+  padding: 0 14px;
+  border-radius: 999px;
+  white-space: nowrap;
+  font-size: 12.5px;
+  font-weight: 750;
+  border: 1px solid var(--tg-border);
+  background: var(--tg-surface);
+  color: var(--tg-muted);
+  transition: transform 120ms ease, color 150ms ease, background 150ms ease;
+}
+
+.pill:active {
+  transform: scale(0.96);
+}
+
+.pill[aria-pressed='true'] {
+  background: var(--tg-cta-fill);
+  color: var(--tg-cta-ink);
+  border-color: transparent;
+  box-shadow: 0 6px 16px -6px rgba(16, 185, 129, 0.45);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 11px;
+}
+
+.karta {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 24px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  color: #f4fffd;
+  border: 1px solid color-mix(in srgb, var(--rang, #24ecc0) 40%, rgba(18, 42, 50, 0.8));
+  background:
+    radial-gradient(ellipse at 52% 0%, color-mix(in srgb, var(--rang, #24ecc0) 32%, transparent), transparent 72%),
+    linear-gradient(145deg, #102e39, #06171f);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.3), 0 12px 24px -14px rgba(0, 12, 20, 0.82);
+  transition: transform 140ms ease;
+}
+
+.karta:active {
+  transform: scale(0.975);
+}
+
+.kartaHero {
+  grid-column: 1 / -1;
+  min-height: 168px;
+  justify-content: center;
+  padding: 18px;
+  background:
+    radial-gradient(ellipse at 82% 52%, color-mix(in srgb, var(--rang, #24ecc0) 56%, transparent), transparent 60%),
+    linear-gradient(140deg, #0b4f4a, #041921);
+}
+
+.kartaHero .muqova {
+  position: absolute;
+  right: 2px;
+  top: 0;
+  width: 52%;
+  height: 100%;
+  object-fit: contain;
+  z-index: -1;
+}
+
+.muqova {
+  width: 100%;
+  height: 104px;
+  object-fit: contain;
+  align-self: center;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 3px 9px;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  color: #d6fff4;
+  margin-bottom: 6px;
+}
+
+.kartaNom {
+  font-size: 16px;
+  font-weight: 850;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+}
+
+.kartaHero .kartaNom {
+  font-size: 24px;
+  max-width: 56%;
+}
+
+.kartaTavsif {
+  font-size: 11.5px;
+  color: #cde8ea;
+  margin-top: 4px;
+  line-height: 1.3;
+}
+
+.kartaHero .kartaTavsif {
+  max-width: 54%;
+}
+
+.kartaFoot {
+  margin-top: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 800;
+  padding: 6px 11px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #d8fff5;
+}
+
+.kartaHero .kartaFoot {
+  background: linear-gradient(160deg, #c9fff4, #41f4bf 52%, #0cc490);
+  color: #032821;
+  font-size: 13px;
+  padding: 9px 16px;
+  border-radius: 14px;
+  box-shadow: 0 6px 16px rgba(16, 185, 129, 0.35);
+}
+
+.pwaHavola {
+  margin-top: 4px;
+  border-radius: 18px;
+  padding: 12px 14px;
+  border: 1px solid var(--tg-border);
+  background: var(--tg-surface);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12.5px;
+  color: var(--tg-muted);
+}
+
+.pwaHavola strong {
+  color: var(--tg-text);
+  font-size: 13px;
+  display: block;
+}
+
+/* ═══ Reyting bo‘limi ═══ */
+.turToggle {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 4px;
+  padding: 4px;
+  border-radius: 18px;
+  border: 1px solid var(--tg-border);
+  background: var(--tg-surface);
+}
+
+.turToggle button {
+  min-height: 40px;
+  border-radius: 14px;
+  font-size: 13px;
+  font-weight: 750;
+  color: var(--tg-muted);
+}
+
+.turToggle button[aria-pressed='true'] {
+  background: var(--tg-cta-fill);
+  color: var(--tg-cta-ink);
+}
+
+.shohsupa {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: end;
+  gap: 8px;
+  padding: 16px 10px 12px;
+  border-radius: 24px;
+  border: 1px solid var(--tg-border);
+  background: var(--tg-surface);
+}
+
+.podiumUstun {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+  padding: 10px 6px;
+  border-radius: 18px;
+  border: 1px solid var(--tg-border);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.podium1 {
+  padding-top: 16px;
+  padding-bottom: 16px;
+  border-color: rgba(251, 191, 36, 0.5);
+  background: radial-gradient(ellipse at 50% 0%, rgba(251, 191, 36, 0.2), transparent 70%);
+}
+
+.podiumAvatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-weight: 900;
+  font-size: 14px;
+  overflow: hidden;
+  background: rgba(16, 185, 129, 0.22);
+  border: 2px solid var(--tg-border);
+}
+
+.podium1 .podiumAvatar {
+  width: 54px;
+  height: 54px;
+  border-color: #fbbf24;
+}
+
+.podiumAvatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.podiumIsm {
+  font-size: 12px;
+  font-weight: 800;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.podiumBall {
+  font-size: 12px;
+  font-weight: 900;
+  color: var(--tg-accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.royxat {
+  display: grid;
+  gap: 7px;
+}
+
+.qator {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 18px;
+  border: 1px solid var(--tg-border);
+  background: var(--tg-surface);
+}
+
+.qatorMen {
+  border-color: var(--tg-accent);
+  box-shadow: 0 0 0 1px var(--tg-accent);
+}
+
+.orin {
+  width: 28px;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 900;
+  color: var(--tg-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.qatorAvatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  overflow: hidden;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  font-size: 12px;
+  background: rgba(16, 185, 129, 0.2);
+}
+
+.qatorAvatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.qatorIsm {
+  flex: 1;
+  min-width: 0;
+  font-size: 13.5px;
+  font-weight: 750;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.qatorBall {
+  font-size: 13.5px;
+  font-weight: 900;
+  color: var(--tg-accent);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* ═══ Pastki navigatsiya ═══ */
+.nav {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: max(10px, var(--tg-safe-bottom, env(safe-area-inset-bottom, 0px)));
+  max-width: 496px;
+  margin: 0 auto;
+  z-index: 40;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+  padding: 6px;
+  border-radius: 24px;
+  border: 1px solid var(--tg-border);
+  background: var(--tg-surface-solid);
+  box-shadow: inset 0 1px 0 var(--tg-rim), 0 16px 34px -10px var(--tg-shadow);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+
+.nav button {
+  min-height: 48px;
+  border-radius: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--tg-muted);
+  transition: transform 120ms ease, background 150ms ease, color 150ms ease;
+}
+
+.nav button:active {
+  transform: scale(0.96);
+}
+
+.nav button[aria-current='page'] {
+  background: var(--tg-cta-fill);
+  color: var(--tg-cta-ink);
+  box-shadow: 0 6px 16px -6px rgba(16, 185, 129, 0.5);
+}
+
+.markazHolat {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 28px;
+  text-align: center;
+  gap: 14px;
+}
+
+.markazKarta {
+  width: 100%;
+  max-width: 380px;
+  border-radius: 28px;
+  padding: 26px 22px;
+  border: 1px solid var(--tg-border);
+  background: var(--tg-surface);
+  box-shadow: inset 0 1px 0 var(--tg-rim), 0 18px 40px -16px var(--tg-shadow);
+  display: grid;
+  gap: 12px;
+  justify-items: center;
+}
+
+.asosiyBtn {
+  width: 100%;
+  min-height: 50px;
+  border-radius: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 14.5px;
+  font-weight: 850;
+  background: var(--tg-cta-fill);
+  color: var(--tg-cta-ink);
+  box-shadow: 0 8px 20px -8px rgba(16, 185, 129, 0.55);
+}

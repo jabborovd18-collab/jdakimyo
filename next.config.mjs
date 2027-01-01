@@ -220,6 +220,17 @@ const nextConfig = {
           { key: 'Cache-Control', value: 'no-cache, no-store, must-revalidate' },
         ],
       },
+      {
+        // Telegram Mini App (/tg) — barcha rasmiy Telegram veb/mobil WebView’larida ochilishi uchun
+        source: '/tg/:path*',
+        headers: [
+          {
+            key: 'Content-Security-Policy',
+            value: cspYasa("'self' https://web.telegram.org https://webk.telegram.org https://webz.telegram.org https://*.telegram.org"),
+          },
+          { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+        ],
+      },
     ]
   },
 };

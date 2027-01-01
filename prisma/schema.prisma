@@ -211,6 +211,7 @@ model User {
   ilovaArenaProfil      IlovaArenaProfil?
   ilovaArena2048        IlovaArena2048?
   ilovaArenaLpJurnallar IlovaArenaLpJurnal[]
+  arenaOyinHolatlari    IlovaArenaOyinHolat[]
   ilovaQurilmalar       IlovaQurilma[]
 
   // ─── Shaxsiy chat ───
@@ -3177,6 +3178,32 @@ model IlovaArenaRedox {
   createdAt   DateTime @default(now())
 
   @@index([faol, daraja, tartib])
+}
+
+// ─── Modular / Plugin Arena O'yinlari uchun universal holat va reyting jadvali ───
+model IlovaArenaOyinHolat {
+  id            String    @id @default(cuid())
+  userId        String
+  oyinSlug      String
+  engYuqoriBall Int       @default(0)
+  mavsumBall    Int       @default(0)
+  mavsumKod     String    @default("2027-01")
+  daraja        Int       @default(1)
+  oynalganSoni  Int       @default(0)
+  galabaSoni    Int       @default(0)
+  joriyHolat    Json?
+  yutuqlar      Json?
+  statistika    Json?
+  oxirgiOyinAt  DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, oyinSlug])
+  @@index([oyinSlug, engYuqoriBall(sort: Desc), updatedAt, userId])
+  @@index([oyinSlug, mavsumKod, mavsumBall(sort: Desc), updatedAt, userId])
+  @@index([userId, updatedAt(sort: Desc)])
 }
 
 model IlovaQurilma {
