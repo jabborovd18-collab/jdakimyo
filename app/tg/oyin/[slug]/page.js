@@ -127,7 +127,12 @@ function TgOyinIchki() {
       fonRasm={oyin.fonRasm}
       sfx={sfx}
       onOrqaga={orqaga}
-      onUlashish={() => tg.shareDeepLink(`oyin_${oyin.slug}`, `${oyin.nomi} o‘yinida bellashamiz!`)}
+      onUlashish={() =>
+        tg.shareDeepLink(`oyin_${oyin.slug}`, `${oyin.nomi} o‘yinida bellashamiz!`, {
+          tur: 'oyin',
+          oyinSlug: oyin.slug,
+        })
+      }
     >
       {yuklashXato ? (
         <div className={css.markazHolat}>

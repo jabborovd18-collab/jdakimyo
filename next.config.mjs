@@ -26,6 +26,11 @@ const nextConfig = {
       './public/fonts/**/*',
       './public/images/hamkorlik/**/*',
     ],
+    '/api/tg/storis/rasm': [
+      './public/fonts/storis/**/*',
+      './public/ilova/arena/share/jda-logo-lockup.png',
+      './public/ilova/arena/share/storis-lab.jpg',
+    ],
   },
   async redirects() {
     return [

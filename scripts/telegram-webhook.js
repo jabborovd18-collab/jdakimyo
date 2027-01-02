@@ -30,7 +30,7 @@ if (fs.existsSync(envYol)) {
 
 const {
   webhookQoy, webhookHolati, telegramSozlanganmi,
-  menyuTugmasiQoy, buyruqlarniQoy, tavsifQoy,
+  menyuTugmasiQoy, buyruqlarniQoy, tavsifQoy, TG_ARENA_URL,
 } = esmRequire('lib/telegram.js', [
   'webhookQoy',
   'webhookHolati',
@@ -38,17 +38,21 @@ const {
   'menyuTugmasiQoy',
   'buyruqlarniQoy',
   'tavsifQoy',
+  'TG_ARENA_URL',
 ])
 
 const SAYT = process.env.SAYT_MANZIL || 'https://www.jdakimyo.uz'
 
 /** "/" bosilganda chiqadigan ro'yxat */
 const BUYRUQLAR = [
+  { command: 'arena', description: 'Kimyo o‘yinlari arenasi' },
+  { command: 'rekord', description: 'Arena rekordlaringiz' },
+  { command: 'xabarlar', description: 'Oxirgi bildirishnomalar' },
   { command: 'kod', description: 'Sayt hisobini ulash' },
   { command: 'sertifikatlar', description: 'Rasmiy sertifikatlar' },
-  { command: 'xabarlar', description: 'Oxirgi bildirishnomalar' },
-  { command: 'holat', description: "Hisob ma'lumotlari" },
-  { command: 'sozlama', description: "Xabar oqimini yoqish/o'chirish" },
+  { command: 'holat', description: 'Hisob ma’lumotlari' },
+  { command: 'ilova', description: 'Mobil ilovani o‘rnatish' },
+  { command: 'sozlama', description: 'Xabar oqimini yoqish/o‘chirish' },
   { command: 'uzish', description: 'Hisobni uzish' },
   { command: 'yordam', description: 'Yordam' },
 ]
@@ -95,17 +99,15 @@ async function main() {
     // MENYU TUGMASI — yozuv maydoni yonida turadi va saytni Telegram
     // ichida ochadi. Sukut bo'yicha u yerda "/" bo'ladi; nomlangan
     // tugma botni saytga kirish nuqtasiga aylantiradi.
-    const menyu = await menyuTugmasiQoy('Platforma', SAYT)
-    console.log(menyu.ok ? 'Menyu tugmasi: Platforma' : `Menyu tugmasi XATO: ${menyu.sabab}`)
+    const menyu = await menyuTugmasiQoy('O‘yinlar', TG_ARENA_URL)
+    console.log(menyu.ok ? 'Menyu tugmasi: O‘yinlar' : `Menyu tugmasi XATO: ${menyu.sabab}`)
 
     const buyruqlar = await buyruqlarniQoy(BUYRUQLAR)
     console.log(buyruqlar.ok ? `Buyruqlar: ${BUYRUQLAR.length} ta` : `Buyruqlar XATO: ${buyruqlar.sabab}`)
 
     await tavsifQoy({
-      tavsif:
-        "JDA KIMYO — o'zbek tilida kompleks birikmalar kimyosi platformasi. " +
-        'Bot saytdagi bildirishnomalarni yetkazadi va platformani ochadi.',
-      qisqa: 'JDA KIMYO bildirishnomalari',
+      tavsif: 'JDA KIMYO — kimyo o‘yinlari arenasi va sayt bildirishnomalari boti.',
+      qisqa: 'JDA KIMYO o‘yinlari va bildirishnomalari',
     })
     console.log('Tavsif yozildi')
     return

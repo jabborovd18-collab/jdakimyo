@@ -1,0 +1,152 @@
+import { describe, test } from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
+import { register } from 'node:module'
+
+register(new URL('./helpers/ilova-loader-hooks.mjs', import.meta.url))
+
+const { ulashishKartaYasa, tgLaunchUrlYasa, SHARE_BANNERLAR } = await import('../lib/tg-ulashish.js')
+
+const ROOT = path.resolve(import.meta.dirname, '..')
+
+describe('Telegram rasmli + tugmali ulashish kartalari (Shashka uslubi)', () => {
+  test('tgLaunchUrlYasa start, startapp va shortName variantlarini to‘g‘ri yasaydi', () => {
+    assert.equal(
+      tgLaunchUrlYasa('chal_AB12CD', { useStartApp: false, botNomi: 'jdakimyouzbot', shortName: '' }),
+      'https://t.me/jdakimyouzbot?start=chal_AB12CD',
+    )
+    assert.equal(
+      tgLaunchUrlYasa('oyin_formula-sprint', { useStartApp: true, botNomi: 'jdakimyouzbot', shortName: '' }),
+      'https://t.me/jdakimyouzbot?startapp=oyin_formula-sprint',
+    )
+    assert.equal(
+      tgLaunchUrlYasa('arena', { useStartApp: false, botNomi: 'jdakimyouzbot', shortName: 'arena' }),
+      'https://t.me/jdakimyouzbot/arena?startapp=arena',
+    )
+    // Zararli belgilar tozalanadi
+    assert.equal(
+      tgLaunchUrlYasa('chal_AB12&x=1', { useStartApp: false, botNomi: '@jdakimyouzbot', shortName: '' }),
+      'https://t.me/jdakimyouzbot?start=chal_AB12x1',
+    )
+  })
+
+  test('ulashishKartaYasa 4 turda ham to‘liq InlineQueryResultPhoto va inline tugma qaytaradi', () => {
+    const cases = [
+      {
+        tur: 'arena',
+        ijrochiIsm: 'Diyorbek Jabborov',
+        jamiLp: 4120,
+        ligaNomi: 'Olmos',
+        expectedStart: 'start=arena',
+        expectedBtn: 'O‘ynash',
+        expectedBanner: SHARE_BANNERLAR.arena,
+      },
+      {
+        tur: 'ref',
+        ijrochiIsm: 'Ali',
+        jamiLp: 120,
+        ligaNomi: 'Kumush',
+        refKod: '987654321',
+        bonusLp: 3,
+        expectedStart: 'start=ref_987654321',
+        expectedBtn: 'O‘ynash',
+        expectedBanner: SHARE_BANNERLAR.ref,
+      },
+      {
+        tur: 'oyin',
+        oyinSlug: '2048',
+        oyinNomi: 'Elementlar 2048',
+        ijrochiIsm: 'Madina',
+        jamiLp: 55,
+        ligaNomi: 'Bronza',
+        rekordBall: 16384,
+        expectedStart: 'start=oyin_2048',
+        expectedBtn: 'O‘ynash',
+        expectedBanner: SHARE_BANNERLAR['2048'],
+      },
+      {
+        tur: 'chal',
+        oyinSlug: 'formula-sprint',
+        oyinNomi: 'Formula Sprint',
+        chalKod: 'ab23cd45',
+        chalBall: 145,
+        chalTogri: 9,
+        ijrochiIsm: 'Sardor',
+        expectedStart: 'start=chal_AB23CD45',
+        expectedBtn: 'Bellashuvni boshlash',
+        expectedBanner: SHARE_BANNERLAR['formula-sprint'],
+      },
+    ]
+
+    for (const c of cases) {
+      const karta = ulashishKartaYasa({ ...c, useStartApp: false, botNomi: 'jdakimyouzbot', shortName: '' })
+      const r = karta.result
+      assert.equal(r.type, 'photo')
+      assert.equal(r.photo_width, 1280)
+      assert.equal(r.photo_height, 720)
+      assert.equal(r.photo_url, c.expectedBanner)
+      assert.equal(r.thumbnail_url, c.expectedBanner)
+      assert.match(r.photo_url, /^https:\/\/.*\.jpg$/)
+      assert.equal(r.parse_mode, 'HTML')
+      assert.ok(r.caption.length > 20 && r.caption.length <= 1024)
+      const btn = r.reply_markup?.inline_keyboard?.[0]?.[0]
+      assert.ok(btn, `${c.tur}: inline tugma yo‘q`)
+      assert.equal(btn.text, c.expectedBtn)
+      assert.ok(btn.url.includes(c.expectedStart), `${c.tur}: url xato -> ${btn.url}`)
+    }
+  })
+
+  test('HTML injection escape qilinadi va rekord 0 bo‘lsa liga + LP chiqadi', () => {
+    const karta = ulashishKartaYasa({
+      tur: 'oyin',
+      oyinSlug: 'kimyo-haqiqat',
+      oyinNomi: 'Kimyo Haqiqat',
+      ijrochiIsm: '<script>alert(1)</script> & <b>X</b>',
+      jamiLp: 35,
+      ligaNomi: 'Bronza',
+      rekordBall: 0,
+      useStartApp: false,
+      botNomi: 'jdakimyouzbot',
+      shortName: '',
+    })
+    assert.equal(karta.result.caption.includes('<script>'), false)
+    assert.ok(karta.result.caption.includes('&lt;script&gt;'))
+    assert.ok(karta.result.caption.includes('&amp;'))
+    assert.equal(karta.result.caption.includes('Rekord: 0'), false)
+    assert.ok(karta.result.caption.includes('35 LP · Bronza'))
+  })
+
+  test('barcha 4 ta 16:9 JPEG banner public/ilova/arena/share/ ichida mavjud va haqiqiy JPEG', () => {
+    const dir = path.join(ROOT, 'public', 'ilova', 'arena', 'share')
+    for (const file of ['arena.jpg', 'formula-sprint.jpg', 'kimyo-haqiqat.jpg', '2048.jpg']) {
+      const full = path.join(dir, file)
+      assert.ok(fs.existsSync(full), `Banner topilmadi: ${file}`)
+      const buf = fs.readFileSync(full)
+      assert.ok(buf.length > 10_000 && buf.length < 300_000, `${file} hajmi kutilmagan: ${buf.length}`)
+      assert.equal(buf[0], 0xff, `${file} JPEG magic byte 0 xato`)
+      assert.equal(buf[1], 0xd8, `${file} JPEG magic byte 1 xato`)
+      assert.equal(buf[2], 0xff, `${file} JPEG magic byte 2 xato`)
+    }
+  })
+
+  test('API route, lib/telegram va webhook barcha kerakli himoya va inline hooklarga ega', () => {
+    const apiSrc = fs.readFileSync(path.join(ROOT, 'app', 'api', 'tg', 'ulashish', 'route.js'), 'utf8')
+    assert.match(apiSrc, /TG_API_HEADERS/)
+    assert.match(apiSrc, /ilovaSessiyaOl/)
+    assert.match(apiSrc, /tezlikOshdimiDb/)
+    assert.match(apiSrc, /isBanned/)
+    assert.match(apiSrc, /tayyorUlashishYarat/)
+
+    const tgSrc = fs.readFileSync(path.join(ROOT, 'lib', 'telegram.js'), 'utf8')
+    assert.match(tgSrc, /export async function tayyorUlashishYarat/)
+    assert.match(tgSrc, /export async function inlineJavobBer/)
+    assert.match(tgSrc, /export async function botImkoniyatlariOl/)
+    assert.match(tgSrc, /'inline_query'/)
+
+    const whSrc = fs.readFileSync(path.join(ROOT, 'app', 'api', 'telegram', 'webhook', 'route.js'), 'utf8')
+    assert.match(whSrc, /yangilik\?\.inline_query/)
+    assert.match(whSrc, /inlineSorovniBajar/)
+    assert.match(whSrc, /inlineJavobBer/)
+  })
+})

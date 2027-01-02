@@ -39,7 +39,7 @@ export default function TgLayout({ children }) {
             radial-gradient(ellipse 85% 45% at 50% 0%, rgba(16, 185, 129, 0.16), transparent 62%),
             linear-gradient(180deg, rgba(2, 15, 22, 0.70) 0%, rgba(3, 20, 29, 0.42) 48%, rgba(2, 13, 20, 0.62) 100%);
           --tg-bg-filter: none;
-          --tg-glass-blur: blur(18px) saturate(145%);
+          --tg-glass-blur: blur(12px) saturate(135%);
           --tg-surface: linear-gradient(154deg, rgba(11, 46, 56, 0.66), rgba(4, 21, 30, 0.80));
           --tg-surface-solid: rgba(6, 26, 35, 0.84);
           --tg-border: rgba(170, 255, 240, 0.30);

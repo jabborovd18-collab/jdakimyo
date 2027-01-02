@@ -119,9 +119,8 @@ export default function PulNazoratiPage() {
 
       {/* v4 eslatma */}
       <div className="v3-panel-karta border-sky-400/35 bg-sky-400/10 p-3.5 text-xs text-sky-200 leading-relaxed">
-        <strong>Telegram bot valyuta tizimi:</strong> v4 da sayt ichidagi do&apos;kon va sandiqlar olib
-        tashlangan; foydalanuvchi balanslari (<code>coins</code> / <code>gems</code>) va sarflash taqiqi
-        bevosita Telegram bot pullik xizmatlari (<code>/api/bot/tanga</code>) uchun ishlatiladi.
+        <strong>Valyuta tizimi:</strong> foydalanuvchi balanslari (<code>coins</code> / <code>gems</code> /{' '}
+        <code>stars</code>) va sarflash taqiqi sayt ichidagi faoliyat va administrator boshqaruvi uchun ishlatiladi.
       </div>
 
       {/* Hisoblar */}

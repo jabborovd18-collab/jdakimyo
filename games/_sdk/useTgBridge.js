@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { ilovaFetch } from '@/lib/ilova-fetch'
 
 function tgWebAppOl() {
   if (typeof window === 'undefined') return null
@@ -38,6 +39,8 @@ export function useTgBridge({ tema = 'dark' } = {}) {
     tgUser: null,
   })
   const backCbRef = useRef(null)
+  const shareBusyRef = useRef(false)
+  const storyBusyRef = useRef(false)
 
   useEffect(() => {
     const tg = tgWebAppOl()
@@ -146,18 +149,94 @@ export function useTgBridge({ tema = 'dark' } = {}) {
     }
   }, [])
 
-  const shareDeepLink = useCallback((startParam, text = 'JDA Kimyo o‘yinida bellashamiz!') => {
-    const bot = (process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME || 'jdakimyouzbot').replace(/^@/, '')
-    const appUrl = startParam
-      ? `https://t.me/${bot}?start=${encodeURIComponent(startParam)}`
-      : `https://t.me/${bot}`
-    const shareUrl = `https://t.me/share/url?url=${encodeURIComponent(appUrl)}&text=${encodeURIComponent(text)}`
-    const tg = tgWebAppOl()
-    if (tg?.openTelegramLink) {
-      try { tg.openTelegramLink(shareUrl); return } catch {}
-    }
-    if (typeof window !== 'undefined') window.open(shareUrl, '_blank', 'noopener,noreferrer')
-  }, [])
+  const shareDeepLink = useCallback(
+    async (startParam, text = 'JDA Kimyo o‘yinida bellashamiz!', opts = {}) => {
+      if (shareBusyRef.current) return { ok: false, band: true }
+      shareBusyRef.current = true
+      try {
+        const bot = (process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME || 'jdakimyouzbot').replace(/^@/, '')
+        const cleanParam = String(startParam || 'arena').trim()
+        const defUrl = cleanParam
+          ? `https://t.me/${bot}?start=${encodeURIComponent(cleanParam)}`
+          : `https://t.me/${bot}`
+
+        const tg = tgWebAppOl()
+        let launchUrl = defUrl
+        let fallbackText = text
+
+        // 1-bosqich: Shashka uslubidagi rasmli + "O‘ynash" tugmali native shareMessage
+        if (tg?.initData && typeof tg.shareMessage === 'function') {
+          try {
+            let tur = opts?.tur || 'arena'
+            let oyinSlug = opts?.oyinSlug || ''
+            let chalKod = opts?.chalKod || ''
+            if (!opts?.tur) {
+              if (cleanParam.startsWith('chal_')) {
+                tur = 'chal'
+                chalKod = cleanParam.slice('chal_'.length).trim().toUpperCase()
+              } else if (cleanParam.startsWith('oyin_')) {
+                tur = 'oyin'
+                oyinSlug = cleanParam.slice('oyin_'.length).trim().toLowerCase()
+              } else if (cleanParam.startsWith('ref_')) {
+                tur = 'ref'
+              }
+            }
+
+            const res = await ilovaFetch('/api/tg/ulashish', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                tur,
+                ...(oyinSlug ? { oyinSlug } : {}),
+                ...(chalKod ? { chalKod } : {}),
+              }),
+              timeoutMs: 5000,
+            })
+            const json = await res.json().catch(() => null)
+            if (json?.launchUrl) launchUrl = json.launchUrl
+            if (json?.fallbackText) fallbackText = json.fallbackText
+
+            if (res.ok && json?.ok && json?.preparedId) {
+              const shareOk = await new Promise((resolve) => {
+                let done = false
+                const finish = (ok) => {
+                  if (done) return
+                  done = true
+                  resolve(Boolean(ok))
+                }
+                const timer = setTimeout(() => finish(true), 4000)
+                try {
+                  tg.shareMessage(json.preparedId, () => {
+                    clearTimeout(timer)
+                    finish(true)
+                  })
+                } catch {
+                  clearTimeout(timer)
+                  finish(false)
+                }
+              })
+              if (shareOk) return { ok: true, mode: 'prepared' }
+            }
+          } catch {
+            // Tarmoq sekin yoki inline rejim hali o‘chiq — klassik fallbackga o‘tamiz
+          }
+        }
+
+        const shareUrl = `https://t.me/share/url?url=${encodeURIComponent(launchUrl)}&text=${encodeURIComponent(fallbackText)}`
+        if (tg?.openTelegramLink) {
+          try {
+            tg.openTelegramLink(shareUrl)
+            return { ok: true, mode: 'url' }
+          } catch {}
+        }
+        if (typeof window !== 'undefined') window.open(shareUrl, '_blank', 'noopener,noreferrer')
+        return { ok: true, mode: 'window' }
+      } finally {
+        shareBusyRef.current = false
+      }
+    },
+    [],
+  )
 
   const openExternal = useCallback((url) => {
     const tg = tgWebAppOl()
@@ -166,6 +245,53 @@ export function useTgBridge({ tema = 'dark' } = {}) {
     }
     if (typeof window !== 'undefined') window.open(url, '_blank', 'noopener,noreferrer')
   }, [])
+
+  const shareToStory = useCallback(
+    async (opts = {}) => {
+      if (storyBusyRef.current) return { ok: false, band: true }
+      storyBusyRef.current = true
+      try {
+        const res = await ilovaFetch('/api/tg/storis', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            tur: opts?.tur === 'natija' ? 'natija' : 'profil',
+            ...(opts?.oyinSlug ? { oyinSlug: opts.oyinSlug } : {}),
+            ...(opts?.sessiyaId ? { sessiyaId: opts.sessiyaId } : {}),
+            ...(opts?.chalKod ? { chalKod: opts.chalKod } : {}),
+          }),
+          timeoutMs: 6500,
+        })
+        const json = await res.json().catch(() => null)
+        if (!res.ok || !json?.ok || !json?.mediaUrl) {
+          return { ok: false, error: json?.error || 'Storis kartasini tayyorlab bo‘lmadi' }
+        }
+
+        const tg = tgWebAppOl()
+        if (tg?.initData && typeof tg.shareToStory === 'function') {
+          try {
+            const isPremium = Boolean(tg.initDataUnsafe?.user?.is_premium)
+            const params = {
+              ...(json.text ? { text: json.text } : {}),
+              ...(isPremium && json.widgetLink?.url ? { widget_link: json.widgetLink } : {}),
+            }
+            tg.shareToStory(json.mediaUrl, params)
+            return { ok: true, mode: 'story', mediaUrl: json.mediaUrl }
+          } catch {
+            // Telegram mijozida storis mavjud emas yoki rad etildi — PNG ochamiz
+          }
+        }
+
+        openExternal(json.mediaUrl)
+        return { ok: true, mode: 'preview', mediaUrl: json.mediaUrl }
+      } catch {
+        return { ok: false, error: 'Internet xatosi' }
+      } finally {
+        storyBusyRef.current = false
+      }
+    },
+    [openExternal],
+  )
 
   const setClosingConfirmation = useCallback((enabled = false) => {
     const tg = tgWebAppOl()
@@ -182,6 +308,7 @@ export function useTgBridge({ tema = 'dark' } = {}) {
     setBackButton,
     setClosingConfirmation,
     shareDeepLink,
+    shareToStory,
     openExternal,
   }
 }

@@ -62,7 +62,6 @@ export default function AdminTelegramPage() {
 
   const w = holat?.webhook
   const h = holat?.holat
-  const k = holat?.kopruk
 
   return (
     <div className="p-6 max-w-3xl">
@@ -146,36 +145,6 @@ export default function AdminTelegramPage() {
             ) : (
               <div className="mt-3 text-sm text-green-400">Xato yo'q</div>
             )}
-          </>
-        )}
-      </div>
-
-      {/* PDF xizmati — Render'dagi Python bot bilan bog'lanish.
-          Foydalanuvchiga ko'rinadigan xabar ataylab umumiy, sabab esa
-          bir nechta bo'lishi mumkin. Shu yerda aniq aytiladi. */}
-      <div className="v3-panel-karta p-5 mb-5">
-        <h2 className="text-sm font-bold text-yellow-300 mb-3">
-          PDF xizmati (ko&apos;prik)
-        </h2>
-        {!k ? (
-          <div className="text-sm text-[var(--v3-xira)]">Holat olinmadi.</div>
-        ) : (
-          <>
-            <Qator
-              nom="Manzil"
-              matn={k.manzil || 'qo\'yilmagan'}
-              holat={Boolean(k.manzil)}
-            />
-            <Qator nom="Holat" matn={k.holat} holat={k.holat === 'ishlayapti'} />
-            <div
-              className={`mt-3 rounded-xl p-3 text-xs ${
-                k.holat === 'ishlayapti'
-                  ? 'bg-green-950/40 border border-green-800/50 text-green-200'
-                  : 'bg-red-950/40 border border-red-800/50 text-red-200'
-              }`}
-            >
-              {k.izoh}
-            </div>
           </>
         )}
       </div>
@@ -376,7 +345,7 @@ function Statistika() {
         const data = await res.json()
         if (!bekor) setD(data)
       } catch {
-        if (!bekor) setD({ success: false, sabab: 'ulanmadi' })
+        if (!bekor) setD({ success: false })
       } finally {
         if (!bekor) setYuklanmoqda(false)
       }
@@ -390,24 +359,10 @@ function Statistika() {
     return <div className="text-sm text-[var(--v3-xira)]">Yuklanmoqda...</div>
   }
 
-  if (d?.sozlanmagan) {
-    return (
-      <div className="v3-panel-karta p-5 text-sm text-[var(--v3-xira)]">
-        Ko&apos;prik sozlanmagan — statistika Python botdan olinadi.
-        Sozlamalar bo&apos;limiga qarang.
-      </div>
-    )
-  }
-
   if (!d?.success) {
-    const izoh = {
-      'kalit-mos-emas': 'Kalitlar mos emas — Sozlamalar bo\'limiga qarang.',
-      uxlayapti: 'Servis uyg\'onmadi. Bir daqiqadan keyin sahifani yangilang.',
-      ulanmadi: 'Botga ulanib bo\'lmadi.',
-    }[d?.sabab] || 'Statistika olinmadi.'
     return (
       <div className="bg-red-950/40 border border-red-800/50 rounded-2xl p-5 text-sm text-red-200">
-        {izoh}
+        Statistika olinmadi.
       </div>
     )
   }
@@ -415,9 +370,12 @@ function Statistika() {
   const h = d.hisobot || {}
 
   return (
-    <div className="grid grid-cols-2 gap-3">
-      <Karta nom="Botdan foydalanganlar" qiymat={h.foydalanuvchilar} belgi="👥" />
-      <Karta nom="Bloklangan" qiymat={h.bloklangan} belgi="🚫" />
+    <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+      <Karta nom="Ulanganlar" qiymat={h.ulanganlar} belgi="👥" />
+      <Karta nom="Xabar oladiganlar" qiymat={h.xabarlarYoqilgan} belgi="🔔" />
+      <Karta nom="O‘chirgan / Bloklagan" qiymat={h.bloklangan} belgi="🚫" />
+      <Karta nom="Faol guruhlar" qiymat={h.faolGuruhlar} belgi="💬" />
+      <Karta nom="Arena o‘yinchilari" qiymat={h.arenaOyinchilar} belgi="🎮" />
     </div>
   )
 }

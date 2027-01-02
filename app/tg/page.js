@@ -27,6 +27,7 @@ import {
   TgQidiruvIkon,
   TgQulfIkon,
   TgSovgaIkon,
+  TgStorisIkon,
   TgTemaIkon,
   TgTojIkon,
   TgTopshiriqIkon,
@@ -692,6 +693,9 @@ function ProfilBolimi({
   const [qidirmoqda, setQidirmoqda] = useState(false)
   const [dostBandId, setDostBandId] = useState('')
   const [dostXato, setDostXato] = useState('')
+  const [ulashishBand, setUlashishBand] = useState(false)
+  const [storisBand, setStorisBand] = useState(false)
+  const [storisXato, setStorisXato] = useState('')
   const botNom = (process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME || 'jdakimyouzbot').replace(/^@/, '')
   const refHavola = referal?.refKod ? `https://t.me/${botNom}?start=ref_${referal.refKod}` : `https://t.me/${botNom}`
 
@@ -874,16 +878,47 @@ function ProfilBolimi({
           </div>
         </div>
 
-        {user?.userId && (
+        <div style={{ display: 'grid', gap: 8 }}>
+          {user?.userId && (
+            <button
+              type="button"
+              className={css.previewBtn}
+              onClick={() => { sfx.tugma(); tg.haptic.select(); onPreviewOch(user.userId) }}
+            >
+              <TgKozIkon olcham={16} className="text-[var(--tg-accent)]" />
+              Boshqalarga qanday ko‘rinadi
+            </button>
+          )}
           <button
             type="button"
+            disabled={storisBand}
             className={css.previewBtn}
-            onClick={() => { sfx.tugma(); tg.haptic.select(); onPreviewOch(user.userId) }}
+            onClick={async () => {
+              if (storisBand) return
+              setStorisBand(true)
+              setStorisXato('')
+              try {
+                sfx.tugma()
+                tg.haptic.tap()
+                const res = await tg.shareToStory?.({ tur: 'profil' })
+                if (res && !res.ok && !res.band) {
+                  setStorisXato(res.error || 'Storis tayyorlanmadi')
+                  setTimeout(() => setStorisXato(''), 3000)
+                }
+              } finally {
+                setStorisBand(false)
+              }
+            }}
           >
-            <TgKozIkon olcham={16} className="text-[var(--tg-accent)]" />
-            Boshqalarga qanday ko‘rinadi
+            <TgStorisIkon olcham={16} className="text-[var(--tg-accent)]" />
+            {storisBand ? 'Tayyorlanmoqda…' : 'Natijamni storisga joylash'}
           </button>
-        )}
+          {storisXato && (
+            <p role="alert" className={css.ligaIzoh} style={{ textAlign: 'center', color: '#fb7185' }}>
+              {storisXato}
+            </p>
+          )}
+        </div>
       </section>
 
       {/* Do‘stlar */}
@@ -1157,18 +1192,26 @@ function ProfilBolimi({
         <div className={css.refBtnRow}>
           <button
             type="button"
+            disabled={ulashishBand}
             className={css.asosiyBtn}
-            onClick={() => {
-              sfx.tugma()
-              tg.haptic.tap()
-              tg.shareDeepLink(
-                `ref_${referal?.refKod || user?.userId || ''}`,
-                'JDA Kimyo o‘yinlar arenasiga kir! Birinchi o‘yiningni yakunla va ikkalamiz +3 LP olaylik.',
-              )
+            onClick={async () => {
+              if (ulashishBand) return
+              setUlashishBand(true)
+              try {
+                sfx.tugma()
+                tg.haptic.tap()
+                await tg.shareDeepLink(
+                  `ref_${referal?.refKod || user?.userId || ''}`,
+                  'JDA Kimyo o‘yinlar arenasiga kir! Birinchi o‘yiningni yakunla va ikkalamiz +3 LP olaylik.',
+                  { tur: 'ref' },
+                )
+              } finally {
+                setUlashishBand(false)
+              }
             }}
           >
             <Ikon nom="ulashish" olcham={17} />
-            Taklif yuborish
+            {ulashishBand ? 'Tayyorlanmoqda…' : 'Taklif yuborish'}
           </button>
           <button type="button" onClick={nusxala} className={css.nusxaBtn} aria-label="Havolani nusxalash">
             <TgNusxaIkon nusxalandi={nusxalandi} olcham={17} />
@@ -1291,6 +1334,9 @@ export default function TgArenaHub() {
   } = useTgMiniApp()
   const [kategoriya, setKategoriya] = useState('hammasi')
   const [claimBand, setClaimBand] = useState('')
+  const [hubUlashishBand, setHubUlashishBand] = useState(false)
+  const [hubStorisBand, setHubStorisBand] = useState(false)
+  const [hubXato, setHubXato] = useState('')
   const [modalState, setModalState] = useState({ id: '', previewBegona: false })
   const modalUserId = modalState.id
 
@@ -1575,6 +1621,8 @@ export default function TgArenaHub() {
                     width={224}
                     height={176}
                     alt=""
+                    priority={hero}
+                    loading={hero ? 'eager' : 'lazy'}
                     className={css.muqova}
                   />
                   {oyin.badge && <span className={css.badge}>{oyin.badge}</span>}
@@ -1588,6 +1636,75 @@ export default function TgArenaHub() {
               )
             })}
           </section>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 8 }}>
+            <button
+              type="button"
+              disabled={hubUlashishBand}
+              className={css.pwaHavola}
+              style={{ marginTop: 0 }}
+              onClick={async () => {
+                if (hubUlashishBand) return
+                setHubUlashishBand(true)
+                setHubXato('')
+                try {
+                  sfx.tugma()
+                  tg.haptic.tap()
+                  const res = await tg.shareDeepLink('arena', 'JDA Kimyo o‘yinlar arenasida men bilan bellash!', {
+                    tur: 'arena',
+                  })
+                  if (res && !res.ok && !res.band) {
+                    setHubXato('Ulashishda xatolik yuz berdi')
+                    setTimeout(() => setHubXato(''), 3000)
+                  }
+                } finally {
+                  setHubUlashishBand(false)
+                }
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                <TgBellashuvIkon olcham={20} className="text-[var(--tg-accent)] shrink-0" />
+                <div style={{ minWidth: 0 }}>
+                  <strong style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {hubUlashishBand ? 'Tayyorlanmoqda…' : 'Do‘stni chaqirish'}
+                  </strong>
+                  <span>Rasmli karta bilan</span>
+                </div>
+              </div>
+              <Ikon nom="ulashish" olcham={17} />
+            </button>
+            <button
+              type="button"
+              disabled={hubStorisBand}
+              className={css.pwaHavola}
+              style={{ marginTop: 0, paddingLeft: 14, paddingRight: 14 }}
+              aria-label="Natijamni storisga joylash"
+              onClick={async () => {
+                if (hubStorisBand) return
+                setHubStorisBand(true)
+                setHubXato('')
+                try {
+                  sfx.tugma()
+                  tg.haptic.tap()
+                  const res = await tg.shareToStory?.({ tur: 'profil' })
+                  if (res && !res.ok && !res.band) {
+                    setHubXato(res.error || 'Storis tayyorlanmadi')
+                    setTimeout(() => setHubXato(''), 3000)
+                  }
+                } finally {
+                  setHubStorisBand(false)
+                }
+              }}
+            >
+              <TgStorisIkon olcham={20} className="text-[var(--tg-accent)]" />
+              <strong style={{ fontSize: 13 }}>{hubStorisBand ? '…' : 'Storis'}</strong>
+            </button>
+          </div>
+          {hubXato && (
+            <p role="alert" className={css.ligaIzoh} style={{ textAlign: 'center', color: '#fb7185' }}>
+              {hubXato}
+            </p>
+          )}
 
           <button
             type="button"

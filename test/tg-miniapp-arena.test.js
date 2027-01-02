@@ -208,4 +208,33 @@ describe('Telegram Mini App (/tg) arxitekturasi va xavfsizligi', () => {
       false,
     )
   })
+
+  test('Telegram bot tozalangan: faqat o‘yinlar va sayt bildirishnomalari (0 PDF/Prezentatsiya/Quiz/AI/Ko‘prik)', () => {
+    const tgSrc = fs.readFileSync(path.join(ROOT, 'lib/telegram.js'), 'utf8')
+    assert.match(tgSrc, /Kimyo O‘yinlari/)
+    assert.match(tgSrc, /Xabarlar/)
+    assert.match(tgSrc, /Hisobni ulash/)
+    assert.match(tgSrc, /Holat/)
+    assert.match(tgSrc, /Yordam/)
+    assert.doesNotMatch(tgSrc, /BOT_TUGMALARI|aiKlaviatura|PDF yaratish|Prezentatsiya|Quiz yaratish|telegramOchir|telegramRasmBase64Yukla/)
+
+    const wh = fs.readFileSync(path.join(ROOT, 'app/api/telegram/webhook/route.js'), 'utf8')
+    assert.doesNotMatch(wh, /koprukka|BOT_ISHCHI_URL|telegram-ai-handler|Prezentatsiya|Quiz yaratish|PDF yaratish/)
+
+    const kopruk = fs.readFileSync(path.join(ROOT, 'lib/telegram-kopruk.js'), 'utf8')
+    assert.doesNotMatch(kopruk, /BOT_ISHCHI_URL|BOT_KOPRUK_SIR|koprukkaUzat|kopruTekshir/)
+
+    const hisobot = fs.readFileSync(path.join(ROOT, 'app/api/admin/telegram/hisobot/route.js'), 'utf8')
+    assert.doesNotMatch(hisobot, /BOT_ISHCHI_URL|BOT_KOPRUK_SIR/)
+    assert.match(hisobot, /telegramUlanish\.count/)
+
+    for (const dead of [
+      'lib/telegram-ai-handler.js',
+      'lib/telegram-yonaltirish.js',
+      'lib/bot-tanga.js',
+      'app/api/bot/tanga/route.js',
+    ]) {
+      assert.equal(fs.existsSync(path.join(ROOT, dead)), false, `${dead} o‘chirilgan bo‘lishi kerak`)
+    }
+  })
 })

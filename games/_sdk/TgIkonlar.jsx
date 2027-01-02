@@ -11,7 +11,7 @@ import { useId } from 'react'
 export function TgOlovIkon({ faol = true, olcham = 18, className = '' }) {
   const gradId = useId().replace(/:/g, '')
   return (
-    <svg width={olcham} height={olcham} viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
+    <svg width={olcham} height={olcham} viewBox="0 0 24 24" fill="none" aria-hidden="true" style={{ flexShrink: 0 }} className={`shrink-0 ${className}`.trim()}>
       <defs>
         <linearGradient id={gradId} x1="12" y1="2" x2="12" y2="22" gradientUnits="userSpaceOnUse">
           <stop offset="0%" stopColor={faol ? '#fde68a' : '#cbd5e1'} />
@@ -36,7 +36,7 @@ export function TgOlovIkon({ faol = true, olcham = 18, className = '' }) {
 export function TgTojIkon({ olcham = 20, className = '' }) {
   const gradId = useId().replace(/:/g, '')
   return (
-    <svg width={olcham} height={olcham} viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
+    <svg width={olcham} height={olcham} viewBox="0 0 24 24" fill="none" aria-hidden="true" style={{ flexShrink: 0 }} className={`shrink-0 ${className}`.trim()}>
       <defs>
         <linearGradient id={gradId} x1="2" y1="4" x2="22" y2="21" gradientUnits="userSpaceOnUse">
           <stop offset="0%" stopColor="#fef9c3" />
@@ -64,7 +64,7 @@ export function TgMedalIkon({ orin = 2, olcham = 20, className = '' }) {
       ? { a: '#fed7aa', b: '#fb923c', c: '#9a3412', dot: '#fef3c7' }
       : { a: '#f8fafc', b: '#cbd5e1', c: '#64748b', dot: '#ffffff' }
   return (
-    <svg width={olcham} height={olcham} viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
+    <svg width={olcham} height={olcham} viewBox="0 0 24 24" fill="none" aria-hidden="true" style={{ flexShrink: 0 }} className={`shrink-0 ${className}`.trim()}>
       <defs>
         <linearGradient id={gradId} x1="5" y1="2" x2="19" y2="22" gradientUnits="userSpaceOnUse">
           <stop offset="0%" stopColor={pal.a} />
@@ -82,7 +82,7 @@ export function TgMedalIkon({ orin = 2, olcham = 20, className = '' }) {
 
 export function TgChaqmoqIkon({ olcham = 18, className = '' }) {
   return (
-    <svg width={olcham} height={olcham} viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
+    <svg width={olcham} height={olcham} viewBox="0 0 24 24" fill="none" aria-hidden="true" style={{ flexShrink: 0 }} className={`shrink-0 ${className}`.trim()}>
       <path
         d="M13.6 2 4.8 13.1h6L10 22l9.2-11.2h-6L13.6 2Z"
         fill="currentColor"
@@ -97,7 +97,7 @@ export function TgChaqmoqIkon({ olcham = 18, className = '' }) {
 
 export function TgOvozIkon({ yoqiq = true, olcham = 18, className = '' }) {
   return (
-    <svg width={olcham} height={olcham} viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
+    <svg width={olcham} height={olcham} viewBox="0 0 24 24" fill="none" aria-hidden="true" style={{ flexShrink: 0 }} className={`shrink-0 ${className}`.trim()}>
       <path
         d="M11 5.5 6.8 9H4a1 1 0 0 0-1 1v4a1 1 0 0 0 1 1h2.8L11 18.5a.8.8 0 0 0 1.3-.6V6.1A.8.8 0 0 0 11 5.5Z"
         fill="currentColor"
@@ -121,7 +121,7 @@ export function TgOvozIkon({ yoqiq = true, olcham = 18, className = '' }) {
 export function TgTopshiriqIkon({ tur = '', bajarildi = false, olcham = 18, className = '' }) {
   if (bajarildi) {
     return (
-      <svg width={olcham} height={olcham} viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
+      <svg width={olcham} height={olcham} viewBox="0 0 24 24" fill="none" aria-hidden="true" style={{ flexShrink: 0 }} className={`shrink-0 ${className}`.trim()}>
         <circle cx="12" cy="12" r="9" fill="currentColor" fillOpacity="0.24" stroke="currentColor" strokeWidth="1.9" />
         <path d="m8.2 12.2 2.5 2.5 5.2-5.4" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
@@ -132,7 +132,7 @@ export function TgTopshiriqIkon({ tur = '', bajarildi = false, olcham = 18, clas
   }
   if (tur === 'arena_2lp') {
     return (
-      <svg width={olcham} height={olcham} viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
+      <svg width={olcham} height={olcham} viewBox="0 0 24 24" fill="none" aria-hidden="true" style={{ flexShrink: 0 }} className={`shrink-0 ${className}`.trim()}>
         <path
           d="M12 2.8 19.6 10 12 21.2 4.4 10 12 2.8Z"
           fill="currentColor"
@@ -147,7 +147,7 @@ export function TgTopshiriqIkon({ tur = '', bajarildi = false, olcham = 18, clas
   }
   if (tur === 'ikki_oyin') {
     return (
-      <svg width={olcham} height={olcham} viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
+      <svg width={olcham} height={olcham} viewBox="0 0 24 24" fill="none" aria-hidden="true" style={{ flexShrink: 0 }} className={`shrink-0 ${className}`.trim()}>
         <rect x="3.5" y="3.5" width="7.2" height="7.2" rx="2" fill="currentColor" fillOpacity="0.2" stroke="currentColor" strokeWidth="1.85" />
         <rect x="13.3" y="3.5" width="7.2" height="7.2" rx="2" fill="currentColor" fillOpacity="0.12" stroke="currentColor" strokeWidth="1.85" />
         <rect x="3.5" y="13.3" width="7.2" height="7.2" rx="2" fill="currentColor" fillOpacity="0.12" stroke="currentColor" strokeWidth="1.85" />
@@ -156,7 +156,7 @@ export function TgTopshiriqIkon({ tur = '', bajarildi = false, olcham = 18, clas
     )
   }
   return (
-    <svg width={olcham} height={olcham} viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
+    <svg width={olcham} height={olcham} viewBox="0 0 24 24" fill="none" aria-hidden="true" style={{ flexShrink: 0 }} className={`shrink-0 ${className}`.trim()}>
       <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.85" />
       <circle cx="12" cy="12" r="4.5" stroke="currentColor" strokeWidth="1.6" strokeOpacity="0.72" />
       <circle cx="12" cy="12" r="1.6" fill="currentColor" />
@@ -166,7 +166,7 @@ export function TgTopshiriqIkon({ tur = '', bajarildi = false, olcham = 18, clas
 
 export function TgProfilIkon({ olcham = 19, className = '' }) {
   return (
-    <svg width={olcham} height={olcham} viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
+    <svg width={olcham} height={olcham} viewBox="0 0 24 24" fill="none" aria-hidden="true" style={{ flexShrink: 0 }} className={`shrink-0 ${className}`.trim()}>
       <circle cx="12" cy="8.2" r="3.9" fill="currentColor" fillOpacity="0.18" stroke="currentColor" strokeWidth="1.85" />
       <path d="M4.6 19.6a7.4 7.4 0 0 1 14.8 0" fill="currentColor" fillOpacity="0.12" stroke="currentColor" strokeWidth="1.85" strokeLinecap="round" />
     </svg>
@@ -175,7 +175,7 @@ export function TgProfilIkon({ olcham = 19, className = '' }) {
 
 export function TgOyinIkon({ olcham = 19, className = '' }) {
   return (
-    <svg width={olcham} height={olcham} viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
+    <svg width={olcham} height={olcham} viewBox="0 0 24 24" fill="none" aria-hidden="true" style={{ flexShrink: 0 }} className={`shrink-0 ${className}`.trim()}>
       <rect x="2.6" y="6.8" width="18.8" height="10.8" rx="5.2" fill="currentColor" fillOpacity="0.16" stroke="currentColor" strokeWidth="1.85" />
       <path d="M8 10v4.4M5.8 12.2h4.4" stroke="currentColor" strokeWidth="1.85" strokeLinecap="round" />
       <circle cx="15.4" cy="11" r="1.05" fill="currentColor" />
@@ -186,7 +186,7 @@ export function TgOyinIkon({ olcham = 19, className = '' }) {
 
 export function TgKubokIkon({ olcham = 19, className = '' }) {
   return (
-    <svg width={olcham} height={olcham} viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
+    <svg width={olcham} height={olcham} viewBox="0 0 24 24" fill="none" aria-hidden="true" style={{ flexShrink: 0 }} className={`shrink-0 ${className}`.trim()}>
       <path
         d="M7 4h10v5a5 5 0 0 1-10 0V4Z"
         fill="currentColor"
@@ -203,7 +203,7 @@ export function TgKubokIkon({ olcham = 19, className = '' }) {
 export function TgTemaIkon({ yorug = false, olcham = 18, className = '' }) {
   if (yorug) {
     return (
-      <svg width={olcham} height={olcham} viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
+      <svg width={olcham} height={olcham} viewBox="0 0 24 24" fill="none" aria-hidden="true" style={{ flexShrink: 0 }} className={`shrink-0 ${className}`.trim()}>
         <path
           d="M20.6 13.3A8.6 8.6 0 1 1 10.7 3.4a6.7 6.7 0 0 0 9.9 9.9Z"
           fill="currentColor"
@@ -217,7 +217,7 @@ export function TgTemaIkon({ yorug = false, olcham = 18, className = '' }) {
     )
   }
   return (
-    <svg width={olcham} height={olcham} viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
+    <svg width={olcham} height={olcham} viewBox="0 0 24 24" fill="none" aria-hidden="true" style={{ flexShrink: 0 }} className={`shrink-0 ${className}`.trim()}>
       <circle cx="12" cy="12" r="4.1" fill="currentColor" fillOpacity="0.18" stroke="currentColor" strokeWidth="1.85" />
       <path d="M12 2.6v2.1M12 19.3v2.1M4.9 4.9l1.5 1.5M17.6 17.6l1.5 1.5M2.6 12h2.1M19.3 12h2.1M6.4 17.6l-1.5 1.5M19.1 4.9l-1.5 1.5" stroke="currentColor" strokeWidth="1.85" strokeLinecap="round" />
     </svg>
@@ -226,7 +226,7 @@ export function TgTemaIkon({ yorug = false, olcham = 18, className = '' }) {
 
 export function TgKalendarIkon({ olcham = 15, className = '' }) {
   return (
-    <svg width={olcham} height={olcham} viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
+    <svg width={olcham} height={olcham} viewBox="0 0 24 24" fill="none" aria-hidden="true" style={{ flexShrink: 0 }} className={`shrink-0 ${className}`.trim()}>
       <rect x="3.5" y="5" width="17" height="15.5" rx="3" fill="currentColor" fillOpacity="0.14" stroke="currentColor" strokeWidth="1.85" />
       <path d="M3.5 9.6h17M8.2 3.2v3.6M15.8 3.2v3.6" stroke="currentColor" strokeWidth="1.85" strokeLinecap="round" />
       <circle cx="12" cy="15" r="1.4" fill="currentColor" />
@@ -236,7 +236,7 @@ export function TgKalendarIkon({ olcham = 15, className = '' }) {
 
 export function TgKozIkon({ olcham = 16, className = '' }) {
   return (
-    <svg width={olcham} height={olcham} viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
+    <svg width={olcham} height={olcham} viewBox="0 0 24 24" fill="none" aria-hidden="true" style={{ flexShrink: 0 }} className={`shrink-0 ${className}`.trim()}>
       <path
         d="M2.5 12S6.2 5.6 12 5.6 21.5 12 21.5 12s-3.7 6.4-9.5 6.4S2.5 12 2.5 12Z"
         fill="currentColor"
@@ -252,7 +252,7 @@ export function TgKozIkon({ olcham = 16, className = '' }) {
 
 export function TgDostlarIkon({ olcham = 18, className = '' }) {
   return (
-    <svg width={olcham} height={olcham} viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
+    <svg width={olcham} height={olcham} viewBox="0 0 24 24" fill="none" aria-hidden="true" style={{ flexShrink: 0 }} className={`shrink-0 ${className}`.trim()}>
       <circle cx="9.2" cy="8.2" r="3.4" stroke="currentColor" strokeWidth="1.85" fill="currentColor" fillOpacity="0.16" />
       <path d="M3.2 18.8a6 6 0 0 1 12 0" stroke="currentColor" strokeWidth="1.85" strokeLinecap="round" />
       <path d="M16.5 6.8a2.8 2.8 0 0 1 0 5.4" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
@@ -263,7 +263,7 @@ export function TgDostlarIkon({ olcham = 18, className = '' }) {
 
 export function TgSovgaIkon({ olcham = 18, className = '' }) {
   return (
-    <svg width={olcham} height={olcham} viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
+    <svg width={olcham} height={olcham} viewBox="0 0 24 24" fill="none" aria-hidden="true" style={{ flexShrink: 0 }} className={`shrink-0 ${className}`.trim()}>
       <rect x="3.5" y="10" width="17" height="10.5" rx="2.5" stroke="currentColor" strokeWidth="1.85" fill="currentColor" fillOpacity="0.15" />
       <path d="M2.8 7.5A1.5 1.5 0 0 1 4.3 6h15.4a1.5 1.5 0 0 1 1.5 1.5V10H2.8V7.5Z" stroke="currentColor" strokeWidth="1.85" />
       <path d="M12 6v14.5" stroke="currentColor" strokeWidth="1.85" />
@@ -275,13 +275,13 @@ export function TgSovgaIkon({ olcham = 18, className = '' }) {
 export function TgNusxaIkon({ nusxalandi = false, olcham = 17, className = '' }) {
   if (nusxalandi) {
     return (
-      <svg width={olcham} height={olcham} viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
+      <svg width={olcham} height={olcham} viewBox="0 0 24 24" fill="none" aria-hidden="true" style={{ flexShrink: 0 }} className={`shrink-0 ${className}`.trim()}>
         <path d="m5 12.5 4.4 4.4L19 7.2" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
     )
   }
   return (
-    <svg width={olcham} height={olcham} viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
+    <svg width={olcham} height={olcham} viewBox="0 0 24 24" fill="none" aria-hidden="true" style={{ flexShrink: 0 }} className={`shrink-0 ${className}`.trim()}>
       <rect x="9" y="9" width="11" height="11" rx="2.5" stroke="currentColor" strokeWidth="1.85" fill="currentColor" fillOpacity="0.12" />
       <path d="M15 9V6.5A2.5 2.5 0 0 0 12.5 4h-6A2.5 2.5 0 0 0 4 6.5v6A2.5 2.5 0 0 0 6.5 15H9" stroke="currentColor" strokeWidth="1.85" strokeLinecap="round" />
     </svg>
@@ -290,7 +290,7 @@ export function TgNusxaIkon({ nusxalandi = false, olcham = 17, className = '' })
 
 export function TgKolbaIkon({ olcham = 18, className = '' }) {
   return (
-    <svg width={olcham} height={olcham} viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
+    <svg width={olcham} height={olcham} viewBox="0 0 24 24" fill="none" aria-hidden="true" style={{ flexShrink: 0 }} className={`shrink-0 ${className}`.trim()}>
       <path d="M9 3h6M10 3v5.4L5.2 17a3 3 0 0 0 2.7 4.3h8.2a3 3 0 0 0 2.7-4.3L14 8.4V3" stroke="currentColor" strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round" />
       <path d="M7.6 15.2h8.8l1.6 3.1a1.2 1.2 0 0 1-1.1 1.7H7.1A1.2 1.2 0 0 1 6 18.3l1.6-3.1Z" fill="currentColor" fillOpacity="0.28" />
       <circle cx="11" cy="17.2" r="1" fill="currentColor" />
@@ -316,7 +316,7 @@ export function TgNishonIkon({ kod, ochiq = false, olcham = 28, className = '' }
   const uniqueId = useId().replace(/:/g, '')
   const gradId = `tgNishon_${uniqueId}_${kod}`
   return (
-    <svg width={olcham} height={olcham} viewBox="0 0 36 36" fill="none" aria-hidden="true" className={className}>
+    <svg width={olcham} height={olcham} viewBox="0 0 36 36" fill="none" aria-hidden="true" style={{ flexShrink: 0 }} className={`shrink-0 ${className}`.trim()}>
       <defs>
         <linearGradient id={gradId} x1="6" y1="4" x2="30" y2="32" gradientUnits="userSpaceOnUse">
           <stop offset="0%" stopColor={rang.a} />
@@ -385,7 +385,7 @@ export function TgNishonIkon({ kod, ochiq = false, olcham = 28, className = '' }
 export function TgYurakIkon({ faol = true, olcham = 20, className = '' }) {
   const gradId = useId().replace(/:/g, '')
   return (
-    <svg width={olcham} height={olcham} viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
+    <svg width={olcham} height={olcham} viewBox="0 0 24 24" fill="none" aria-hidden="true" style={{ flexShrink: 0 }} className={`shrink-0 ${className}`.trim()}>
       <defs>
         <linearGradient id={gradId} x1="4" y1="4" x2="20" y2="21" gradientUnits="userSpaceOnUse">
           <stop offset="0%" stopColor={faol ? '#fda4af' : '#94a3b8'} />
@@ -419,7 +419,7 @@ export function TgLigaIkon({ kod = 'bronza', olcham = 24, className = '' }) {
             : { a: '#fed7aa', b: '#fb923c', c: '#9a3412' }
 
   return (
-    <svg width={olcham} height={olcham} viewBox="0 0 28 28" fill="none" aria-hidden="true" className={className}>
+    <svg width={olcham} height={olcham} viewBox="0 0 28 28" fill="none" aria-hidden="true" style={{ flexShrink: 0 }} className={`shrink-0 ${className}`.trim()}>
       <defs>
         <linearGradient id={gradId} x1="4" y1="2" x2="24" y2="26" gradientUnits="userSpaceOnUse">
           <stop offset="0%" stopColor={palitra.a} />
@@ -442,7 +442,7 @@ export function TgLigaIkon({ kod = 'bronza', olcham = 24, className = '' }) {
 
 export function TgTasdiqIkon({ olcham = 20, className = '' }) {
   return (
-    <svg width={olcham} height={olcham} viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
+    <svg width={olcham} height={olcham} viewBox="0 0 24 24" fill="none" aria-hidden="true" style={{ flexShrink: 0 }} className={`shrink-0 ${className}`.trim()}>
       <path d="m4.5 12.6 4.8 4.8L19.5 6.8" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   )
@@ -450,7 +450,7 @@ export function TgTasdiqIkon({ olcham = 20, className = '' }) {
 
 export function TgXatoIkon({ olcham = 20, className = '' }) {
   return (
-    <svg width={olcham} height={olcham} viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
+    <svg width={olcham} height={olcham} viewBox="0 0 24 24" fill="none" aria-hidden="true" style={{ flexShrink: 0 }} className={`shrink-0 ${className}`.trim()}>
       <path d="M6.5 6.5 17.5 17.5m0-11L6.5 17.5" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
     </svg>
   )
@@ -458,7 +458,7 @@ export function TgXatoIkon({ olcham = 20, className = '' }) {
 
 export function TgBellashuvIkon({ olcham = 18, className = '' }) {
   return (
-    <svg width={olcham} height={olcham} viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
+    <svg width={olcham} height={olcham} viewBox="0 0 24 24" fill="none" aria-hidden="true" style={{ flexShrink: 0 }} className={`shrink-0 ${className}`.trim()}>
       {/* Kesishgan qilichlar — simmetrik va aniq */}
       <path
         d="M5 19 19 5M14.5 5H19v4.5M5.5 15l3.5 3.5"
@@ -480,7 +480,7 @@ export function TgBellashuvIkon({ olcham = 18, className = '' }) {
 
 export function TgSoatIkon({ olcham = 15, className = '' }) {
   return (
-    <svg width={olcham} height={olcham} viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
+    <svg width={olcham} height={olcham} viewBox="0 0 24 24" fill="none" aria-hidden="true" style={{ flexShrink: 0 }} className={`shrink-0 ${className}`.trim()}>
       <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.85" fill="currentColor" fillOpacity="0.12" />
       <path d="M12 7v5l3.5 2" stroke="currentColor" strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
@@ -489,7 +489,7 @@ export function TgSoatIkon({ olcham = 15, className = '' }) {
 
 export function TgQulfIkon({ yopiq = true, olcham = 18, className = '' }) {
   return (
-    <svg width={olcham} height={olcham} viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
+    <svg width={olcham} height={olcham} viewBox="0 0 24 24" fill="none" aria-hidden="true" style={{ flexShrink: 0 }} className={`shrink-0 ${className}`.trim()}>
       <rect x="4.5" y="10.5" width="15" height="10" rx="3" fill="currentColor" fillOpacity="0.16" stroke="currentColor" strokeWidth="1.85" />
       {yopiq ? (
         <path d="M8 10.5V7.8a4 4 0 0 1 8 0v2.7" stroke="currentColor" strokeWidth="1.85" strokeLinecap="round" />
@@ -503,7 +503,7 @@ export function TgQulfIkon({ yopiq = true, olcham = 18, className = '' }) {
 
 export function TgQidiruvIkon({ olcham = 18, className = '' }) {
   return (
-    <svg width={olcham} height={olcham} viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
+    <svg width={olcham} height={olcham} viewBox="0 0 24 24" fill="none" aria-hidden="true" style={{ flexShrink: 0 }} className={`shrink-0 ${className}`.trim()}>
       <circle cx="11" cy="11" r="6.5" stroke="currentColor" strokeWidth="1.9" fill="currentColor" fillOpacity="0.1" />
       <path d="m16 16 4 4" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" />
     </svg>
@@ -512,10 +512,39 @@ export function TgQidiruvIkon({ olcham = 18, className = '' }) {
 
 export function TgDostQoshIkon({ olcham = 18, className = '' }) {
   return (
-    <svg width={olcham} height={olcham} viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
+    <svg width={olcham} height={olcham} viewBox="0 0 24 24" fill="none" aria-hidden="true" style={{ flexShrink: 0 }} className={`shrink-0 ${className}`.trim()}>
       <circle cx="9.5" cy="8.5" r="3.6" fill="currentColor" fillOpacity="0.16" stroke="currentColor" strokeWidth="1.85" />
       <path d="M3.2 19.5c.8-3.4 3.3-5.2 6.3-5.2s5.5 1.8 6.3 5.2" stroke="currentColor" strokeWidth="1.85" strokeLinecap="round" />
       <path d="M18.5 8.5v6m-3-3h6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+export function TgStorisIkon({ olcham = 18, className = '' }) {
+  const gradId = useId().replace(/:/g, '')
+  return (
+    <svg width={olcham} height={olcham} viewBox="0 0 24 24" fill="none" aria-hidden="true" style={{ flexShrink: 0 }} className={`shrink-0 ${className}`.trim()}>
+      <defs>
+        <linearGradient id={gradId} x1="3" y1="3" x2="21" y2="21" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#10b981" />
+          <stop offset="100%" stopColor="#0284c7" />
+        </linearGradient>
+      </defs>
+      <circle
+        cx="12"
+        cy="12"
+        r="9"
+        stroke={`url(#${gradId})`}
+        strokeWidth="2"
+        strokeDasharray="16 4.5"
+        strokeLinecap="round"
+      />
+      <path
+        d="M12 8.2v7.6M8.2 12h7.6"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
     </svg>
   )
 }

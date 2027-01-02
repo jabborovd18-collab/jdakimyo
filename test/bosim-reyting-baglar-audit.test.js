@@ -13,7 +13,6 @@ import { kimyoMatnniLatexga } from '../lib/kimyo-matn-format.js'
 import { arenaLpQosh } from '../lib/ilova-arena-lp.js'
 import { toshkentUtcKun } from '../lib/faoliyat.js'
 import { xavfsizHref, xavfsizHttpUrl, xavfsizHavolaRoyxatiTekshir } from '../lib/xavfsiz-havola.js'
-import { quizNarxi, taqdimotNarxi } from '../lib/bot-tanga.js'
 import { oflaynKalit } from '../lib/ilova-audio-kesh.js'
 
 const ROOT = process.cwd()
@@ -173,14 +172,6 @@ describe('Bosim, Reyting va Kutilmagan baglar auditi — regressiya', () => {
     assert.equal(xavfsizHttpUrl('/relative'), '')
     assert.equal(xavfsizHavolaRoyxatiTekshir([{ url: 'javascript:alert(1)' }]).ok, false)
     assert.equal(xavfsizHavolaRoyxatiTekshir([{ url: 'https://blob.vercel-storage.com/a.pdf', name: 'a.pdf' }]).ok, true)
-
-    // Bot tanga validatsiyasi (NaN, manfiy, kasr va cheksiz sonlar rad etiladi)
-    assert.equal(quizNarxi(-5), 0)
-    assert.equal(quizNarxi(1.5), 0)
-    assert.equal(quizNarxi(99999), 0)
-    assert.equal(quizNarxi(10), 20)
-    assert.equal(taqdimotNarxi(Infinity), 0)
-    assert.equal(taqdimotNarxi(10), 40)
 
     // Audio oflayn kalit normalizatsiyasi
     assert.equal(oflaynKalit('a1', ''), 'a1:standart')

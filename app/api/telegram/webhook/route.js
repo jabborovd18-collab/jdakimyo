@@ -19,8 +19,12 @@ import { vaqtBoyichaTeng, tasodifiyKod } from '@/lib/xavfsiz'
 export const maxDuration = 60;
 import {
   telegramYubor, tgHimoyala, telegramSozlanganmi, TUGMALAR, sarlavhaBelgisi,
-  tugmaJavobi, xabarniTahrirla, guruhAdminmi,
+  tugmaJavobi, xabarniTahrirla, guruhAdminmi, inlineJavobBer, botImkoniyatlariOl,
 } from '@/lib/telegram'
+import { ulashishKartaYasa } from '@/lib/tg-ulashish'
+import { tozala as maxfiylikTozala } from '@/lib/maxfiylik'
+import { faolOyinlar, oyinTop } from '@/games/registry'
+import { arenaProfilFormatla } from '@/lib/ilova-arena-lp'
 import {
   TUGMA,
   guruhSozlamaAlmashtir,
@@ -31,20 +35,12 @@ import {
 } from '@/lib/telegram-yangilik'
 import { bugungiIqtibos, iqtibosMatni } from '@/lib/iqtibos'
 import { xabarYubor } from '@/lib/bildirishnoma'
-import { koprukkaUzat, kopruSozlanganmi, saytniki } from '@/lib/telegram-kopruk'
-import { guruhAiChaqirildimi } from '@/lib/telegram-yonaltirish'
+import { saytniki } from '@/lib/telegram-kopruk'
 import {
   sertifikatEgasiniTekshir,
   sertifikatRoyxatiXabari,
   sertifikatTelegramgaYubor,
 } from '@/lib/telegram-sertifikat'
-import {
-  aiRejimdami,
-  aiRejimniBoshla,
-  aiRejimniTugat,
-  shaxsiyAiXabariniBajar,
-  guruhAiXabariniBajar,
-} from '@/lib/telegram-ai-handler'
 import {
   ilovaTelegramBekorQil,
   ilovaTelegramTaklifYubor,
@@ -124,34 +120,23 @@ export async function POST(request) {
       return NextResponse.json({ ok: true })
     }
 
+    if (yangilik?.inline_query) {
+      await inlineSorovniBajar(yangilik.inline_query).catch((e) =>
+        console.error('[Telegram inline_query]', e?.message),
+      )
+      return NextResponse.json({ ok: true })
+    }
+
     if (yangilik?.callback_query) {
       const cb = yangilik.callback_query
-      const cbChat = cb.message?.chat
 
-      // SAYT O'ZI ISHLAYDIGAN TUGMALAR. `sayt:` old qo'shimchasi
-      // bo'lgani ko'prikka uzatilmaydi: yangilik tarqatish va guruh
-      // sozlamalari saytning bazasida yashaydi.
+      // Sayt tugmalari (`sayt:`) — qolgan eski tugmalar (quiz, prezentatsiya, pdf) endi faol emas.
       if (String(cb.data || '').startsWith('sayt:')) {
         await saytTugmasi(cb).catch((e) => console.error('[Sayt tugmasi]', e.message))
         return NextResponse.json({ ok: true })
       }
 
-      // Eski quiz tugmalarini bosganda Telegram yuklanish holatida qolmasin.
-      if (/^(quiz|qb|oq):/.test(String(cb.data || ''))) {
-        await tugmaJavobi(cb.id, 'Telegram testlari yopildi.', true)
-        return NextResponse.json({ ok: true })
-      }
-
-      if (String(cb.data || '').startsWith('tqd:')) {
-        await tugmaJavobi(cb.id, 'Prezentatsiya yaratish o‘chirildi.', true)
-        return NextResponse.json({ ok: true })
-      }
-
-      if (cbChat?.type !== 'private') {
-        return NextResponse.json({ ok: true })
-      }
-
-      await koprukka(yangilik, cbChat?.id)
+      await tugmaJavobi(cb.id, 'Bu tugma endi faol emas.', false)
       return NextResponse.json({ ok: true })
     }
 
@@ -167,18 +152,6 @@ export async function POST(request) {
     // chiqarib yuboriladi.
     if (xabar.chat?.type === 'group' || xabar.chat?.type === 'supergroup') {
       const guruhMatn = (xabar.text || xabar.caption || '').trim()
-      // Guruhda reply tasodifiy AI xarajatini boshlamasin. Faqat
-      // aniq @teg odamning AI ni ataylab chaqirganini bildiradi.
-      const botTegQilindi = guruhAiChaqirildimi(guruhMatn, BOT_NOMI)
-
-      if (botTegQilindi) {
-        await guruhAiXabariniBajar({
-          chatId: String(chatId),
-          xabar,
-          botUsername: BOT_NOMI,
-        }).catch((e) => console.error('[Guruh AI xatosi]', e.message))
-        return NextResponse.json({ ok: true })
-      }
 
       if (/^\/iqtibos(@\w+)?$/.test(guruhMatn)) {
         await guruhgaIqtibos(String(chatId))
@@ -217,53 +190,13 @@ export async function POST(request) {
 
     const matn = (xabar.text || xabar.caption || '').trim()
 
-    // Avvalgi xabarlardagi klaviatura va tarqatilgan havolalar saqlanib qolishi mumkin.
-    if (
-      matn === '🧩 Quiz yaratish' ||
-      /^\/(newquiz|myquiz|quizes|quizfile|quizstats|quiz|test|natija)(?:@\w+)?(?:\s|$)/i.test(matn) ||
-      /^\/start(?:@\w+)?\s+q_/i.test(matn)
-    ) {
-      await telegramYubor(String(chatId), 'Telegram testlari yopildi.', { klaviatura: true })
-      return NextResponse.json({ ok: true })
-    }
-
-    if (matn === '🎓 Prezentatsiya') {
-      await telegramYubor(String(chatId), 'Prezentatsiya yaratish o‘chirildi.', { klaviatura: true })
-      return NextResponse.json({ ok: true })
-    }
-
-    // 1. AI REJIMINI BOSHLASH TUGMASI YOKI /ai BUYRUG'I
-    if (matn === TUGMALAR.ai || matn === '/ai') {
-      await aiRejimniBoshla(String(chatId), xabar.from?.first_name)
-      return NextResponse.json({ ok: true })
-    }
-
-    // 2. AI REJIMIDAN CHIQISH TUGMASI YOKI /chiqish BUYRUG'I
-    if (matn === '🚪 AI rejimidan chiqish' || matn === '/chiqish') {
-      await aiRejimniTugat(String(chatId))
-      return NextResponse.json({ ok: true })
-    }
-
-    // 3. AGAR FOYDALANUVCHI AI REJIMIDA BO'LSA (/start deep-linklar bundan mustasno!)
-    if (aiRejimdami(String(chatId)) && !/^\/start(?:@\w+)?(?:\s|$)/i.test(matn)) {
-      await shaxsiyAiXabariniBajar({
-        chatId: String(chatId),
-        xabar,
-        username: xabar.from?.username,
-        ism: xabar.from?.first_name,
-      }).catch((e) => console.error('[Shaxsiy AI xatosi]', e.message))
-      return NextResponse.json({ ok: true })
-    }
-
-    // MATNSIZ XABAR (va AI rejimida bo'lmagan holatda) — Python botga uzatiladi
-    if (!xabar.text) {
-      await koprukka(yangilik, chatId)
-      return NextResponse.json({ ok: true })
-    }
-
-    // Sayt o'ziniki bo'lmagan HAMMA narsani Python botga uzatadi
-    if (!saytniki(matn, Object.values(TUGMALAR))) {
-      await koprukka(yangilik, chatId)
+    if (!xabar.text || !saytniki(matn, Object.values(TUGMALAR))) {
+      await telegramYubor(
+        String(chatId),
+        'Men JDA Kimyo o‘yinlari va sayt bildirishnomalari botiman.\n\n' +
+          'Pastdagi tugmalardan foydalaning yoki /yordam yozing.',
+        { klaviatura: true },
+      )
       return NextResponse.json({ ok: true })
     }
 
@@ -278,46 +211,6 @@ export async function POST(request) {
   }
 
   return NextResponse.json({ ok: true })
-}
-
-/**
- * Yangilikni Python botga (PDF xizmati) uzatadi.
- *
- * Muvaffaqiyatli bo'lsa BU YERDA hech narsa yozilmaydi — javobni
- * Python bot o'zi yozadi. Faqat uzatib bo'lmagan holatda foydalanuvchi
- * sababini biladi: aks holda bot butunlay jim qolib, odam "buzilibdi"
- * deb o'ylardi.
- */
-async function koprukka(yangilik, chatId) {
-  const id = chatId ? String(chatId) : ''
-
-  // Javob yozib bo'lmaydigan yangiliklar ham bor (`poll_answer` da
-  // chat yo'q). Ular jimgina uzatiladi.
-  const javobBer = (matn, qoshimcha) =>
-    id ? telegramYubor(id, matn, qoshimcha) : undefined
-
-  if (!kopruSozlanganmi()) {
-    return javobBer(
-      'Bunday buyruq yo\'q. Pastdagi tugmalardan foydalaning yoki /yordam yozing.',
-      { klaviatura: true }
-    )
-  }
-
-  const natija = await koprukkaUzat(yangilik)
-  if (natija.ok) return
-
-  if (natija.sabab === 'uxlayapti') {
-    return javobBer(
-      '⏳ Xizmat uyg\'onmoqda — bir daqiqadan keyin qayta yuboring.\n\n' +
-        'Bu uzoq vaqt foydalanilmaganda bir marta sodir bo\'ladi.',
-      { klaviatura: true }
-    )
-  }
-
-  return javobBer(
-    '⚠️ PDF xizmati hozir ishlamayapti. Birozdan keyin urinib ko\'ring.',
-    { klaviatura: true }
-  )
 }
 
 /**
@@ -529,6 +422,201 @@ async function guruhgaIqtibos(chatId) {
   return telegramYubor(chatId, iqtibosMatni(iqtibos, tgHimoyala), {
     havola: { matn: 'JDA KIMYO', url: SAYT },
   })
+}
+
+/**
+ * `@jdakimyouzbot` inline rejim so‘rovini qayta ishlaydi:
+ * Shashka uslubidagi 16:9 rasmli + "O‘ynash" tugmali kartalar qaytaradi.
+ */
+async function inlineSorovniBajar(iq) {
+  if (!iq?.id) return
+  const tgUserId = String(iq.from?.id || '').trim()
+  if (!tgUserId) {
+    await inlineJavobBer(iq.id, [], { cacheTime: 5 })
+    return
+  }
+
+  const cheklov = await tezlikOshdimiDb(
+    `tg-inline:${tgUserId}`,
+    [{ soni: 40, oynaMs: 60_000, xabar: 'Limit' }],
+    prisma,
+  )
+  if (cheklov) {
+    await inlineJavobBer(iq.id, [], { cacheTime: 5 })
+    return
+  }
+
+  const [imkon, ulangan] = await Promise.all([
+    botImkoniyatlariOl(),
+    prisma.telegramUlanish.findUnique({
+      where: { chatId: tgUserId },
+      select: {
+        user: {
+          select: {
+            id: true,
+            userId: true,
+            fullName: true,
+            username: true,
+            isBanned: true,
+          },
+        },
+      },
+    }).catch(() => null),
+  ])
+
+  const user = ulangan?.user || null
+  if (user?.isBanned) {
+    await inlineJavobBer(iq.id, [], { cacheTime: 5 })
+    return
+  }
+
+  let profil = { jamiLp: 0, ligaNomi: 'Bronza' }
+  const rekordlar = {}
+  if (user?.id) {
+    const [profilRow, row2048, modullar] = await Promise.all([
+      prisma.ilovaArenaProfil.findUnique({ where: { userId: user.id } }).catch(() => null),
+      prisma.ilovaArena2048.findUnique({
+        where: { userId: user.id },
+        select: { engYuqoriBall: true },
+      }).catch(() => null),
+      prisma.ilovaArenaOyinHolat.findMany({
+        where: { userId: user.id },
+        select: { oyinSlug: true, engYuqoriBall: true },
+      }).catch(() => []),
+    ])
+    profil = arenaProfilFormatla(profilRow)
+    rekordlar['2048'] = row2048?.engYuqoriBall || 0
+    for (const m of modullar || []) {
+      rekordlar[m.oyinSlug] = m.engYuqoriBall || 0
+    }
+  }
+
+  const ijrochiIsm =
+    user?.fullName ||
+    user?.username ||
+    [iq.from?.first_name, iq.from?.last_name].filter(Boolean).join(' ') ||
+    'O‘quvchi'
+  const umumiy = {
+    ijrochiIsm,
+    jamiLp: profil.jamiLp || 0,
+    ligaNomi: profil.ligaNomi || 'Bronza',
+    useStartApp: imkon.hasMainWebApp,
+    botNomi: imkon.username,
+  }
+
+  const rawQ = String(iq.query || '').trim()
+  const qLower = rawQ.toLowerCase()
+  const results = []
+  const qoshildi = new Set()
+
+  const qosh = (karta) => {
+    if (results.length >= 6 || !karta?.result) return
+    if (qoshildi.has(karta.result.id)) return
+    qoshildi.add(karta.result.id)
+    results.push(karta.result)
+  }
+
+  // `chal_<kod>` bo‘lsa aynan shu bellashuv kartasini 1-o‘ringa qo‘yamiz
+  const chalMatch = rawQ.match(/^chal_([A-Za-z2-9]{6,12})$/i)
+  if (chalMatch) {
+    const chalKod = chalMatch[1].toUpperCase()
+    const chal = await prisma.ilovaArenaBellashuv.findUnique({
+      where: { kod: chalKod },
+      select: {
+        kod: true,
+        oyinSlug: true,
+        yaratuvchiBall: true,
+        yaratuvchiTogri: true,
+        holat: true,
+        tugaydiAt: true,
+        yaratuvchi: { select: { id: true, fullName: true, username: true, privacySettings: true } },
+      },
+    }).catch(() => null)
+    if (chal && chal.holat === 'ochiq' && chal.tugaydiAt >= new Date()) {
+      const chalOyin = oyinTop(chal.oyinSlug)
+      const ozi = Boolean(user?.id && chal.yaratuvchi?.id === user.id)
+      const yopiq = !ozi && maxfiylikTozala(chal.yaratuvchi?.privacySettings).profil === 'hech-kim'
+      qosh(
+        ulashishKartaYasa({
+          ...umumiy,
+          tur: 'chal',
+          oyinSlug: chal.oyinSlug,
+          oyinNomi: chalOyin?.nomi || '',
+          chalKod: chal.kod,
+          chalBall: chal.yaratuvchiBall,
+          chalTogri: chal.yaratuvchiTogri,
+          ijrochiIsm: yopiq
+            ? 'Maxfiy o‘quvchi'
+            : chal.yaratuvchi?.fullName || chal.yaratuvchi?.username || ijrochiIsm,
+          idSuffix: chal.kod,
+        }),
+      )
+    }
+  }
+
+  // Agar foydalanuvchi aniq o‘yin nomi yoki slugi yozgan bo‘lsa — uni oldinga chiqaramiz
+  const barchaOyinlar = faolOyinlar()
+  const qClean = qLower.startsWith('oyin_') ? qLower.slice(5) : qLower
+  if (qClean && !chalMatch) {
+    const mos = barchaOyinlar.find(
+      (o) =>
+        o.slug === qClean ||
+        o.nomi.toLowerCase().includes(qClean) ||
+        o.qisqaNom.toLowerCase().includes(qClean),
+    )
+    if (mos) {
+      qosh(
+        ulashishKartaYasa({
+          ...umumiy,
+          tur: 'oyin',
+          oyinSlug: mos.slug,
+          oyinNomi: mos.nomi,
+          rekordBall: rekordlar[mos.slug] || 0,
+          idSuffix: `${tgUserId.slice(-5)}_${mos.slug}`,
+        }),
+      )
+    }
+  }
+
+  // Umumiy Arena kartasi
+  qosh(
+    ulashishKartaYasa({
+      ...umumiy,
+      tur: 'arena',
+      idSuffix: `${tgUserId.slice(-5)}_arena`,
+    }),
+  )
+
+  // Asosiy 3 ta o‘yin kartasi (alohida 16:9 bannerlari bor)
+  for (const slug of ['formula-sprint', 'kimyo-haqiqat', '2048']) {
+    const o = oyinTop(slug)
+    if (!o) continue
+    qosh(
+      ulashishKartaYasa({
+        ...umumiy,
+        tur: 'oyin',
+        oyinSlug: o.slug,
+        oyinNomi: o.nomi,
+        rekordBall: rekordlar[o.slug] || 0,
+        idSuffix: `${tgUserId.slice(-5)}_${o.slug}`,
+      }),
+    )
+  }
+
+  // Referal kartasi (faqat ulangan foydalanuvchilar uchun)
+  if (user?.userId) {
+    qosh(
+      ulashishKartaYasa({
+        ...umumiy,
+        tur: 'ref',
+        refKod: String(user.userId),
+        bonusLp: 3,
+        idSuffix: `${tgUserId.slice(-5)}_ref`,
+      }),
+    )
+  }
+
+  await inlineJavobBer(iq.id, results, { cacheTime: 10, isPersonal: true })
 }
 
 /**
@@ -1061,9 +1149,10 @@ async function salomlash({ chatId, ism }) {
     await telegramYubor(
       chatId,
       `${salom}\n\n` +
-        'JDA KIMYO hisobingiz ulangan. Saytdagi bildirishnomalarni shu yerga yuboramiz.\n\n' +
-        'Oxirgi bildirishnomalar uchun <b>Xabarlar</b> tugmasini bosing. ' +
-        'Bildirishnomalarni <code>/sozlama</code> orqali boshqaring.',
+        'JDA KIMYO hisobingiz ulangan. Saytdagi bildirishnomalar shu yerga keladi, kimyo o‘yinlari esa <b>Kimyo O‘yinlari</b> tugmasida!\n\n' +
+        'Oxirgi xabarlar: /xabarlar\n' +
+        'Rekordlaringiz: /rekord\n' +
+        'Bildirishnomalar sozlamasi: /sozlama',
       { klaviatura: true }
     )
     return
@@ -1072,13 +1161,14 @@ async function salomlash({ chatId, ism }) {
   await telegramYubor(
     chatId,
     `${salom}\n\n` +
-      'JDA KIMYO botiga xush kelibsiz! Saytdagi bildirishnomalar va sertifikatlarni Telegram orqali oling.\n\n' +
-      'Hisobni ulash uchun <code>/kod</code> yozing va kodni saytdagi <b>Sozlamalar → Telegram</b> bo‘limiga kiriting.',
+      'JDA KIMYO — kimyo o‘yinlari arenasi va sayt bildirishnomalari botiga xush kelibsiz!\n\n' +
+      '• <b>Kimyo o‘yinlari</b> — 7 ta o‘yin, reyting va bellashuvlar (/arena)\n' +
+      '• <b>Sayt bildirishnomalari</b> — muhim xabarlar va sertifikatlar (/kod orqali ulang)',
     {
       havolalar: [
-        { matn: '🌐 Saytda ro\'yxatdan o\'tish', url: `${SAYT}/register` },
-        { matn: '📢 Rasmiy kanal', url: RASMIY_KANAL },
-        { matn: '📱 Mobil ilova', url: ILOVA_KANALI },
+        { matn: 'O‘yinlarni boshlash', webAppUrl: `${SAYT}/tg` },
+        { matn: 'Saytda ro‘yxatdan o‘tish', url: `${SAYT}/register` },
+        { matn: 'Rasmiy kanal', url: RASMIY_KANAL },
       ],
     }
   )
@@ -1313,23 +1403,19 @@ async function sertifikatlarRoyxati({ chatId }) {
 function yordam(p) {
   return telegramYubor(
     p.chatId,
-    '<b>JDA KIMYO boti</b> — jdakimyo.uz ning rasmiy boti\n\n' +
-      'Saytdagi bildirishnomalar va sertifikatlarni olish uchun <code>/kod</code> orqali hisobni ulang.\n\n' +
-      '<b>Buyruqlar</b>\n' +
-      '/kod — hisobni ulash uchun kod olish\n' +
+    '<b>JDA KIMYO boti</b> — kimyo o‘yinlari va sayt bildirishnomalari\n\n' +
+      '<b>O‘yinlar</b>\n' +
+      '/arena — 7 ta kimyo o‘yinini ochish\n' +
+      '/rekord — Arena LP, liga va rekordlaringiz\n\n' +
+      '<b>Bildirishnomalar va hisob</b>\n' +
+      '/kod — sayt hisobini ulash uchun kod olish\n' +
       '/xabarlar — oxirgi bildirishnomalar\n' +
-      '/sertifikatlar — rasmiy sertifikatlaringiz (PDF)\n' +
+      '/sertifikatlar — rasmiy sertifikatlaringiz\n' +
       '/holat — tanga, ball va sozlamalar\n' +
-      '/ilova — mobil ilovani yuklab olish\n' +
-      '/sozlama — xabar oqimini yoqish yoki o\'chirish\n' +
+      '/ilova — mobil ilovani o‘rnatish\n' +
+      '/sozlama — xabar oqimini yoqish yoki o‘chirish\n' +
       '/uzish — hisobni uzish\n\n' +
-      '<b>📑 PDF yaratish</b> (bepul)\n' +
-      'Rasmlarni ketma-ket yuboring, keyin tugmani bosing.\n\n' +
-      `Yangiliklar va darslar: <a href="${RASMIY_KANAL}">rasmiy kanal</a>\n` +
-      'Saytni yozuv maydoni yonidagi <b>Platforma</b> tugmasi orqali oching.',
-    // Havola MATN ichida, tugmada emas: /yordam ning ikkinchi vazifasi —
-    // yo'qolgan klaviaturani qaytarish, u esa inline tugma bilan bir
-    // xabarda bo'la olmaydi.
+      `Yangiliklar va darslar: <a href="${RASMIY_KANAL}">rasmiy kanal</a>`,
     { klaviatura: true }
   )
 }

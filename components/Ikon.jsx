@@ -751,6 +751,7 @@ export default function Ikon({ nom, olcham = 20, qalin = 1.6, className = '', ..
       focusable="false"
       className={className}
       {...qolgan}
+      style={{ flexShrink: 0, ...qolgan.style }}
     >
       {yol}
     </svg>

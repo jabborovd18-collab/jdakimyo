@@ -14,6 +14,38 @@ import { useSfx } from '@/games/_sdk/useSfx'
 import { oyinTop } from '@/games/registry'
 
 const TgMiniAppCtx = createContext(null)
+const HUB_CACHE_TTL_MS = 10 * 60_000
+
+function hubCacheKey(tgUserId) {
+  return `jda_tg_hub_v1:${tgUserId || 'anon'}`
+}
+
+function hubCacheOqi(tgUserId) {
+  if (typeof window === 'undefined' || !tgUserId) return null
+  try {
+    const raw = sessionStorage.getItem(hubCacheKey(tgUserId))
+    if (!raw) return null
+    const parsed = JSON.parse(raw)
+    if (!parsed?.data || !parsed.ts || Date.now() - parsed.ts > HUB_CACHE_TTL_MS) return null
+    return parsed.data
+  } catch {
+    return null
+  }
+}
+
+function hubCacheYoz(tgUserId, data) {
+  if (typeof window === 'undefined' || !tgUserId || !data) return
+  try {
+    sessionStorage.setItem(hubCacheKey(tgUserId), JSON.stringify({ ts: Date.now(), data }))
+  } catch {}
+}
+
+function hubCacheOchir(tgUserId) {
+  if (typeof window === 'undefined') return
+  try {
+    if (tgUserId) sessionStorage.removeItem(hubCacheKey(tgUserId))
+  } catch {}
+}
 
 export function useTgMiniApp() {
   return useContext(TgMiniAppCtx)
@@ -93,13 +125,7 @@ export default function TgMiniAppProvider({ children }) {
     })
   }, [tg.haptic, sfx])
 
-  const hubYuklash = useCallback(async () => {
-    const res = await ilovaFetch('/api/tg/hub', { cache: 'no-store', timeoutMs: 14000, retry: 1 })
-    if (res.status === 401) return { ok: false, unauth: true }
-    const data = await res.json().catch(() => null)
-    if (!res.ok || !data?.ok) {
-      return { ok: false, error: data?.error || 'Ma’lumotlarni yuklab bo‘lmadi' }
-    }
+  const hubDataQolla = useCallback((data) => {
     setUser(data.user || null)
     setArenaProfil(data.arenaProfil || null)
     setOyinlar(Array.isArray(data.oyinlar) ? data.oyinlar : [])
@@ -118,8 +144,20 @@ export default function TgMiniAppProvider({ children }) {
       })
     }
     if (data.maxfiylik) setMaxfiylik(data.maxfiylik)
-    return { ok: true }
   }, [])
+
+  const hubYuklash = useCallback(async () => {
+    const res = await ilovaFetch('/api/tg/hub', { cache: 'no-store', timeoutMs: 14000, retry: 1 })
+    if (res.status === 401) return { ok: false, unauth: true }
+    const data = await res.json().catch(() => null)
+    if (!res.ok || !data?.ok) {
+      return { ok: false, error: data?.error || 'Ma’lumotlarni yuklab bo‘lmadi' }
+    }
+    hubDataQolla(data)
+    const cacheId = ilovaTgIdOl() || data.user?.userId || ''
+    if (cacheId) hubCacheYoz(cacheId, data)
+    return { ok: true }
+  }, [hubDataQolla])
 
   const tokenYangila = useCallback(async (rawInitOverride = '') => {
     const rawInit = rawInitOverride || (typeof window !== 'undefined' ? String(window.Telegram?.WebApp?.initData || '') : '')
@@ -156,17 +194,36 @@ export default function TgMiniAppProvider({ children }) {
         : ''
       const saqlanganTgId = ilovaTgIdOl()
 
-      // Ko‘p akkauntli Telegram almashish himoyasi: boshqa TG akkaunt bo‘lsa eski token darhol tozalanadi!
+      // Ko‘p akkauntli Telegram almashish himoyasi: boshqa TG akkaunt bo‘lsa eski token va kesh darhol tozalanadi!
       if (joriyTgId && saqlanganTgId && joriyTgId !== saqlanganTgId) {
+        hubCacheOchir(saqlanganTgId)
         ilovaBearerOrnat('')
         ilovaTgIdOrnat('')
       }
 
       const mavjudBearer = ilovaBearerOl()
+      const effCacheId = joriyTgId || saqlanganTgId
+      const keshHub = mavjudBearer && effCacheId ? hubCacheOqi(effCacheId) : null
       let hub = null
-      if (mavjudBearer) {
+
+      // 0ms Instant Boot: kesh mavjud bo‘lsa UI darhol ochiladi, bazadan fon rejimida yangilanadi!
+      if (keshHub) {
+        hubDataQolla(keshHub)
+        setHolat('tayyor')
+        hubYuklash().then(async (bg) => {
+          if (bg.ok) return
+          if (bg.unauth && rawInit) {
+            hubCacheOchir(effCacheId)
+            ilovaBearerOrnat('')
+            const authNat = await tokenYangila(rawInit)
+            if (authNat.ok) await hubYuklash()
+          }
+        }).catch(() => {})
+        hub = { ok: true }
+      } else if (mavjudBearer) {
         hub = await hubYuklash()
         if (!hub.ok && hub.unauth) {
+          hubCacheOchir(effCacheId)
           ilovaBearerOrnat('')
           ilovaTgIdOrnat('')
           hub = null
@@ -229,7 +286,7 @@ export default function TgMiniAppProvider({ children }) {
       setXato('Internet aloqasini tekshiring va qayta urinib ko‘ring.')
       setHolat('xato')
     }
-  }, [hubYuklash, tokenYangila, router])
+  }, [hubDataQolla, hubYuklash, tokenYangila, router])
 
   useEffect(() => {
     if (bootDoneRef.current) return

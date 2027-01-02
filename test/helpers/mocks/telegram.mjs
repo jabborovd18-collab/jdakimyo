@@ -17,7 +17,6 @@ export function ulanishOlikmi(natija) {
 }
 
 export const TUGMALAR = {}
-export const BOT_TUGMALARI = {}
 export const CHEGARA = {}
 
 export async function telegramYubor(chatId, matn, qoshimcha = {}) {
@@ -35,7 +34,6 @@ export async function tugmalarBilanYubor(chatId, matn, qatorlar) {
   return { ok: true, result: { message_id: 1 } }
 }
 
-export async function telegramOchir() { return { ok: true } }
 export async function telegramHujjatYubor() { return { ok: true } }
 export async function tugmaJavobi(callbackId, matn, ogohlantirish = false) {
   mockState.sentTelegram.push({ turi: 'callback', callbackId, matn, ogohlantirish })
@@ -45,9 +43,7 @@ export async function xabarniTahrirla(chatId, xabarId, matn, qatorlar) {
   mockState.sentTelegram.push({ turi: 'tahrir', chatId, xabarId, matn, qatorlar })
   return { ok: true }
 }
-export async function telegramRasmBase64Yukla() { return null }
 export function sarlavhaBelgisi(_icon, sarlavha) { return sarlavha }
-export function aiKlaviatura() { return {} }
 export function doimiyKlaviatura() { return {} }
 export async function menyuTugmasiQoy() { return { ok: true } }
 export async function buyruqlarniQoy() { return { ok: true } }
@@ -57,3 +53,14 @@ export async function nusxaYubor() { return { ok: true } }
 export async function guruhAzolari() { return { ok: true, result: [] } }
 export async function guruhAdminmi() { return true }
 export async function webhookHolati() { return { ok: true } }
+export async function tayyorUlashishYarat(payload) {
+  mockState.sentTelegram.push({ turi: 'prepared_inline', payload })
+  return { ok: true, natija: { id: 'mock_prepared_1', expiration_date: Math.floor(Date.now() / 1000) + 3600 } }
+}
+export async function inlineJavobBer(inlineQueryId, results, opts = {}) {
+  mockState.sentTelegram.push({ turi: 'inline_answer', inlineQueryId, results, opts })
+  return { ok: true }
+}
+export async function botImkoniyatlariOl() {
+  return { supportsInlineQueries: true, hasMainWebApp: false, username: 'jdakimyouzbot' }
+}

@@ -6,6 +6,7 @@ import Ikon from '@/components/Ikon'
 import {
   TgBellashuvIkon,
   TgChaqmoqIkon,
+  TgStorisIkon,
   TgTojIkon,
   TgTopshiriqIkon,
 } from '@/games/_sdk/TgIkonlar'
@@ -49,6 +50,7 @@ export default function FormulaSprintOyin({
   const [natija, setNatija] = useState(null)
   const [chalNatija, setChalNatija] = useState(null)
   const [chalBand, setChalBand] = useState(false)
+  const [storisBand, setStorisBand] = useState(false)
 
   const tugashMsRef = useRef(0)
   const yakunBandRef = useRef(false)
@@ -278,13 +280,35 @@ export default function FormulaSprintOyin({
       const json = await res.json().catch(() => null)
       if (res.ok && json?.ok && json.bellashuv?.kod) {
         sfx?.mukofot?.()
-        tg?.shareDeepLink?.(
+        await tg?.shareDeepLink?.(
           `chal_${json.bellashuv.kod}`,
           `Formula Sprint’da ${natija?.ball ?? ball} ball to‘pladim! Aynan shu savollarda mendan o‘ta olasanmi?`,
+          { tur: 'chal', oyinSlug: 'formula-sprint', chalKod: json.bellashuv.kod },
         )
       }
     } finally {
       setChalBand(false)
+    }
+  }
+
+  const storisgaJoyla = async () => {
+    if (storisBand) return
+    setStorisBand(true)
+    setXato('')
+    try {
+      sfx?.tugma?.()
+      tg?.haptic?.tap?.()
+      const res = await tg?.shareToStory?.({
+        tur: 'natija',
+        oyinSlug: 'formula-sprint',
+        sessiyaId,
+        chalKod: chalNatija?.kod || '',
+      })
+      if (res && !res.ok && !res.band) {
+        setXato(res.error || 'Storis tayyorlanmadi')
+      }
+    } finally {
+      setStorisBand(false)
     }
   }
 
@@ -414,6 +438,12 @@ export default function FormulaSprintOyin({
             <button type="button" disabled={chalBand} onClick={bellashuvYarat} className={css.ikkinchiBtn}>
               <TgBellashuvIkon olcham={17} />
               {chalBand ? 'Yaratilmoqda…' : 'Do‘st bilan bellashish'}
+            </button>
+          )}
+          {natija && (
+            <button type="button" disabled={storisBand} onClick={storisgaJoyla} className={css.ikkinchiBtn}>
+              <TgStorisIkon olcham={17} />
+              {storisBand ? 'Tayyorlanmoqda…' : 'Storisga joylash'}
             </button>
           )}
           {onReytingOch && (

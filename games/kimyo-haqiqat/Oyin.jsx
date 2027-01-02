@@ -6,6 +6,7 @@ import Ikon from '@/components/Ikon'
 import {
   TgBellashuvIkon,
   TgChaqmoqIkon,
+  TgStorisIkon,
   TgTasdiqIkon,
   TgTojIkon,
   TgTopshiriqIkon,
@@ -55,6 +56,7 @@ export default function KimyoHaqiqatOyin({
   const [natija, setNatija] = useState(null)
   const [chalNatija, setChalNatija] = useState(null)
   const [chalBand, setChalBand] = useState(false)
+  const [storisBand, setStorisBand] = useState(false)
 
   const tokenRef = useRef('')
   const deadlineRef = useRef(0)
@@ -294,13 +296,35 @@ export default function KimyoHaqiqatOyin({
       const json = await res.json().catch(() => null)
       if (res.ok && json?.ok && json.bellashuv?.kod) {
         sfx?.mukofot?.()
-        tg?.shareDeepLink?.(
+        await tg?.shareDeepLink?.(
           `chal_${json.bellashuv.kod}`,
           `Kimyo Haqiqat’da ${natija?.ball ?? ball} ball to‘pladim! Aynan shu faktlarda mendan o‘ta olasanmi?`,
+          { tur: 'chal', oyinSlug: 'kimyo-haqiqat', chalKod: json.bellashuv.kod },
         )
       }
     } finally {
       setChalBand(false)
+    }
+  }
+
+  const storisgaJoyla = async () => {
+    if (storisBand) return
+    setStorisBand(true)
+    setXato('')
+    try {
+      sfx?.tugma?.()
+      tg?.haptic?.tap?.()
+      const res = await tg?.shareToStory?.({
+        tur: 'natija',
+        oyinSlug: 'kimyo-haqiqat',
+        sessiyaId,
+        chalKod: chalNatija?.kod || '',
+      })
+      if (res && !res.ok && !res.band) {
+        setXato(res.error || 'Storis tayyorlanmadi')
+      }
+    } finally {
+      setStorisBand(false)
     }
   }
 
@@ -430,6 +454,12 @@ export default function KimyoHaqiqatOyin({
             <button type="button" disabled={chalBand} onClick={bellashuvYarat} className={css.ikkinchiBtn}>
               <TgBellashuvIkon olcham={17} />
               {chalBand ? 'Yaratilmoqda…' : 'Do‘st bilan bellashish'}
+            </button>
+          )}
+          {natija && (
+            <button type="button" disabled={storisBand} onClick={storisgaJoyla} className={css.ikkinchiBtn}>
+              <TgStorisIkon olcham={17} />
+              {storisBand ? 'Tayyorlanmoqda…' : 'Storisga joylash'}
             </button>
           )}
           {onReytingOch && (

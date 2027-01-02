@@ -15,21 +15,22 @@
 // bir-biriga mos kelmasligi mumkin emas.
 import { NextResponse } from 'next/server'
 import { checkAdminAuth } from '@/lib/admin-auth'
-import { kopruTekshir, kopruIzohi } from '@/lib/telegram-kopruk'
 import {
   telegramSozlanganmi, webhookQoy, webhookHolati,
-  menyuTugmasiQoy, buyruqlarniQoy, tavsifQoy,
+  menyuTugmasiQoy, buyruqlarniQoy, tavsifQoy, TG_ARENA_URL,
 } from '@/lib/telegram'
 
 const SAYT = 'https://www.jdakimyo.uz'
 
 const BUYRUQLAR = [
+  { command: 'arena', description: 'Kimyo o‘yinlari arenasi' },
+  { command: 'rekord', description: 'Arena rekordlaringiz' },
+  { command: 'xabarlar', description: 'Oxirgi bildirishnomalar' },
   { command: 'kod', description: 'Sayt hisobini ulash' },
   { command: 'sertifikatlar', description: 'Rasmiy sertifikatlar' },
-  { command: 'xabarlar', description: 'Oxirgi bildirishnomalar' },
-  { command: 'holat', description: "Hisob ma'lumotlari" },
-  { command: 'ilova', description: 'Mobil ilovani yuklab olish' },
-  { command: 'sozlama', description: "Xabar oqimini yoqish/o'chirish" },
+  { command: 'holat', description: 'Hisob ma’lumotlari' },
+  { command: 'ilova', description: 'Mobil ilovani o‘rnatish' },
+  { command: 'sozlama', description: 'Xabar oqimini yoqish/o‘chirish' },
   { command: 'uzish', description: 'Hisobni uzish' },
   { command: 'yordam', description: 'Yordam' },
 ]
@@ -53,14 +54,8 @@ export async function GET() {
     kutilganManzil: `${SAYT}/api/telegram/webhook`,
   }
 
-  // PDF xizmatining holati. Foydalanuvchiga ko'rinadigan xabar
-  // ataylab umumiy, sabab esa bir nechta bo'lishi mumkin — shu yerda
-  // aniq aytiladi.
-  const koprukNatija = await kopruTekshir()
-  const kopruk = { ...koprukNatija, izoh: kopruIzohi(koprukNatija) }
-
   if (!holat.tokenBor) {
-    return NextResponse.json({ success: true, holat, kopruk, webhook: null })
+    return NextResponse.json({ success: true, holat, webhook: null })
   }
 
   const javob = await webhookHolati()
@@ -69,7 +64,6 @@ export async function GET() {
   return NextResponse.json({
     success: true,
     holat,
-    kopruk,
     webhook: w
       ? {
           manzil: w.url || null,
@@ -110,7 +104,7 @@ export async function POST() {
   const w = await webhookQoy(url, process.env.TELEGRAM_WEBHOOK_SIR)
   qadamlar.push({ nom: 'webhook', ok: w.ok, sabab: w.sabab || null })
 
-  const m = await menyuTugmasiQoy('Platforma', SAYT)
+  const m = await menyuTugmasiQoy('O‘yinlar', TG_ARENA_URL)
   qadamlar.push({ nom: 'menyu tugmasi', ok: m.ok, sabab: m.sabab || null })
 
   const b = await buyruqlarniQoy(BUYRUQLAR)
@@ -118,9 +112,8 @@ export async function POST() {
 
   await tavsifQoy({
     tavsif:
-      "JDA KIMYO — o'zbek tilida oliy kimyo platformasi. " +
-      'Saytdagi bildirishnomalar va sertifikatlarni Telegram orqali oling.',
-    qisqa: 'JDA KIMYO bildirishnomalari',
+      'JDA KIMYO — kimyo o‘yinlari arenasi va sayt bildirishnomalari boti.',
+    qisqa: 'JDA KIMYO o‘yinlari va bildirishnomalari',
   })
   qadamlar.push({ nom: 'tavsif', ok: true, sabab: null })
 
