@@ -31,7 +31,7 @@ describe('Telegram rasmli + tugmali ulashish kartalari (Shashka uslubi)', () => 
     )
   })
 
-  test('ulashishKartaYasa 4 turda ham to‘liq InlineQueryResultPhoto va inline tugma qaytaradi', () => {
+  test('ulashishKartaYasa 4 turda ham to‘liq InlineQueryResultArticle va inline tugma qaytaradi', () => {
     const cases = [
       {
         tur: 'arena',
@@ -41,6 +41,7 @@ describe('Telegram rasmli + tugmali ulashish kartalari (Shashka uslubi)', () => 
         expectedStart: 'start=arena',
         expectedBtn: 'O‘ynash',
         expectedBanner: SHARE_BANNERLAR.arena,
+        expectedTitle: 'Do‘stni chaqirish — Kimyo Arenasi',
       },
       {
         tur: 'ref',
@@ -52,6 +53,7 @@ describe('Telegram rasmli + tugmali ulashish kartalari (Shashka uslubi)', () => 
         expectedStart: 'start=ref_987654321',
         expectedBtn: 'O‘ynash',
         expectedBanner: SHARE_BANNERLAR.ref,
+        expectedTitle: 'Do‘stni taklif qilish (+3 LP)',
       },
       {
         tur: 'oyin',
@@ -64,6 +66,7 @@ describe('Telegram rasmli + tugmali ulashish kartalari (Shashka uslubi)', () => 
         expectedStart: 'start=oyin_2048',
         expectedBtn: 'O‘ynash',
         expectedBanner: SHARE_BANNERLAR['2048'],
+        expectedTitle: 'Elementlar 2048 — Do‘stni chaqirish',
       },
       {
         tur: 'chal',
@@ -76,20 +79,28 @@ describe('Telegram rasmli + tugmali ulashish kartalari (Shashka uslubi)', () => 
         expectedStart: 'start=chal_AB23CD45',
         expectedBtn: 'Bellashuvni boshlash',
         expectedBanner: SHARE_BANNERLAR['formula-sprint'],
+        expectedTitle: 'Formula Sprint — Bellashuvga chaqirish',
       },
     ]
 
     for (const c of cases) {
       const karta = ulashishKartaYasa({ ...c, useStartApp: false, botNomi: 'jdakimyouzbot', shortName: '' })
       const r = karta.result
-      assert.equal(r.type, 'photo')
-      assert.equal(r.photo_width, 1280)
-      assert.equal(r.photo_height, 720)
-      assert.equal(r.photo_url, c.expectedBanner)
+      assert.equal(r.type, 'article')
+      assert.equal(r.title, c.expectedTitle)
+      assert.ok(r.description.length > 10 && r.description.length <= 128)
       assert.equal(r.thumbnail_url, c.expectedBanner)
-      assert.match(r.photo_url, /^https:\/\/.*\.jpg$/)
-      assert.equal(r.parse_mode, 'HTML')
-      assert.ok(r.caption.length > 20 && r.caption.length <= 1024)
+      assert.equal(r.thumbnail_width, 1280)
+      assert.equal(r.thumbnail_height, 720)
+      assert.match(r.thumbnail_url, /^https:\/\/.*\.jpg$/)
+      const imc = r.input_message_content
+      assert.ok(imc, `${c.tur}: input_message_content yo‘q`)
+      assert.equal(imc.parse_mode, 'HTML')
+      assert.ok(imc.message_text.length > 20 && imc.message_text.length <= 1024)
+      assert.equal(imc.link_preview_options?.is_disabled, false)
+      assert.equal(imc.link_preview_options?.url, c.expectedBanner)
+      assert.equal(imc.link_preview_options?.prefer_large_media, true)
+      assert.equal(imc.link_preview_options?.show_above_text, true)
       const btn = r.reply_markup?.inline_keyboard?.[0]?.[0]
       assert.ok(btn, `${c.tur}: inline tugma yo‘q`)
       assert.equal(btn.text, c.expectedBtn)
@@ -110,11 +121,12 @@ describe('Telegram rasmli + tugmali ulashish kartalari (Shashka uslubi)', () => 
       botNomi: 'jdakimyouzbot',
       shortName: '',
     })
-    assert.equal(karta.result.caption.includes('<script>'), false)
-    assert.ok(karta.result.caption.includes('&lt;script&gt;'))
-    assert.ok(karta.result.caption.includes('&amp;'))
-    assert.equal(karta.result.caption.includes('Rekord: 0'), false)
-    assert.ok(karta.result.caption.includes('35 LP · Bronza'))
+    const txt = karta.result.input_message_content.message_text
+    assert.equal(txt.includes('<script>'), false)
+    assert.ok(txt.includes('&lt;script&gt;'))
+    assert.ok(txt.includes('&amp;'))
+    assert.equal(txt.includes('Rekord: 0'), false)
+    assert.ok(txt.includes('35 LP · Bronza'))
   })
 
   test('barcha 4 ta 16:9 JPEG banner public/ilova/arena/share/ ichida mavjud va haqiqiy JPEG', () => {
