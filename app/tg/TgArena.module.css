@@ -1,5 +1,5 @@
 .sahifa {
-  max-width: 520px;
+  max-width: 600px;
   margin: 0 auto;
   min-height: 100dvh;
   padding:
@@ -1640,7 +1640,7 @@
 
 @media (min-width: 1040px) {
   .sahifa {
-    max-width: 1020px;
+    max-width: 1080px;
     padding-left: 28px;
     padding-right: 28px;
     gap: 16px;

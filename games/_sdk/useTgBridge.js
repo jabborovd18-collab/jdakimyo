@@ -38,6 +38,8 @@ export function useTgBridge({ tema = 'dark' } = {}) {
     startParam: '',
     platform: 'unknown',
     tgUser: null,
+    isFullscreen: false,
+    canFullscreen: false,
   })
   const backCbRef = useRef(null)
   const shareBusyRef = useRef(false)
@@ -49,12 +51,15 @@ export function useTgBridge({ tema = 'dark' } = {}) {
 
     const initData = String(tg.initData || '')
     const isTelegram = Boolean(initData)
+    const canFullscreen = Boolean(isTelegram && typeof tg.requestFullscreen === 'function')
     setTgInfo({
       isTelegram,
       initData,
       startParam: String(tg.initDataUnsafe?.start_param || ''),
       platform: String(tg.platform || 'unknown'),
       tgUser: tg.initDataUnsafe?.user || null,
+      isFullscreen: Boolean(tg.isFullscreen),
+      canFullscreen,
     })
 
     if (!isTelegram) return undefined
@@ -63,21 +68,28 @@ export function useTgBridge({ tema = 'dark' } = {}) {
     try { tg.expand?.() } catch {}
     try { tg.disableVerticalSwipes?.() } catch {}
 
-    const plat = String(tg.platform || '').toLowerCase()
-    if (plat === 'ios' || plat === 'android') {
-      try {
-        if (typeof tg.requestFullscreen === 'function' && !tg.isFullscreen) {
-          tg.requestFullscreen()
-        }
-      } catch {}
-    }
+    // Barcha platformalarda (iOS, Android, Telegram Desktop, macOS, Web) to‘liq ekranga o‘tish
+    try {
+      if (typeof tg.requestFullscreen === 'function' && !tg.isFullscreen) {
+        tg.requestFullscreen()
+      }
+    } catch {}
 
     safeAreaYangila(tg)
     const onSafeArea = () => safeAreaYangila(tg)
+    const onFullscreen = () => {
+      setTgInfo((old) => ({ ...old, isFullscreen: Boolean(tgWebAppOl()?.isFullscreen) }))
+      safeAreaYangila(tg)
+    }
+    const onFullscreenFailed = () => {
+      setTgInfo((old) => ({ ...old, isFullscreen: false }))
+    }
     try {
       tg.onEvent?.('safeAreaChanged', onSafeArea)
       tg.onEvent?.('contentSafeAreaChanged', onSafeArea)
       tg.onEvent?.('viewportChanged', onSafeArea)
+      tg.onEvent?.('fullscreenChanged', onFullscreen)
+      tg.onEvent?.('fullscreenFailed', onFullscreenFailed)
     } catch {}
 
     return () => {
@@ -85,6 +97,8 @@ export function useTgBridge({ tema = 'dark' } = {}) {
         tg.offEvent?.('safeAreaChanged', onSafeArea)
         tg.offEvent?.('contentSafeAreaChanged', onSafeArea)
         tg.offEvent?.('viewportChanged', onSafeArea)
+        tg.offEvent?.('fullscreenChanged', onFullscreen)
+        tg.offEvent?.('fullscreenFailed', onFullscreenFailed)
       } catch {}
     }
   }, [])
@@ -309,11 +323,27 @@ export function useTgBridge({ tema = 'dark' } = {}) {
     } catch {}
   }, [])
 
+  const toggleFullscreen = useCallback(() => {
+    const tg = tgWebAppOl()
+    if (!tg || !tg.initData) return
+    try {
+      if (tg.isFullscreen && typeof tg.exitFullscreen === 'function') {
+        tg.exitFullscreen()
+      } else if (typeof tg.requestFullscreen === 'function') {
+        tg.expand?.()
+        tg.requestFullscreen()
+      } else {
+        tg.expand?.()
+      }
+    } catch {}
+  }, [])
+
   return {
     ...tgInfo,
     haptic,
     setBackButton,
     setClosingConfirmation,
+    toggleFullscreen,
     shareDeepLink,
     shareToStory,
     openExternal,

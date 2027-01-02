@@ -12,6 +12,7 @@ import {
   TgChaqmoqIkon,
   TgDostlarIkon,
   TgDostQoshIkon,
+  TgEkranIkon,
   TgKalendarIkon,
   TgKolbaIkon,
   TgKozIkon,
@@ -1506,6 +1507,16 @@ export default function TgArenaHub() {
           >
             <TgOvozIkon yoqiq={sfx.yoqiq} olcham={18} />
           </button>
+          {tg.canFullscreen && !['ios', 'android'].includes(String(tg.platform || '').toLowerCase()) && (
+            <button
+              type="button"
+              className={css.ikonBtn}
+              aria-label={tg.isFullscreen ? 'Kichik oynaga qaytish' : 'To‘liq ekran'}
+              onClick={() => { sfx.tugma(); tg.toggleFullscreen?.() }}
+            >
+              <TgEkranIkon toliq={tg.isFullscreen} olcham={18} />
+            </button>
+          )}
           <button
             type="button"
             className={css.ikonBtn}

@@ -182,6 +182,13 @@ describe('Telegram rasmli + tugmali ulashish kartalari (Shashka uslubi)', () => 
     assert.match(bridgeSrc, /setBottomBarColor/)
     assert.match(bridgeSrc, /jda-tg-safe-area/)
     assert.match(bridgeSrc, /cancelled:\s*sent\s*===\s*false/)
+    assert.match(bridgeSrc, /fullscreenChanged/)
+    assert.match(bridgeSrc, /toggleFullscreen/)
+    assert.equal(/if\s*\(plat === 'ios' \|\| plat === 'android'\)/.test(bridgeSrc), false, 'Desktop fullscreen cheklovi olib tashlangan bo‘lishi kerak')
+
+    const ikonSrc = fs.readFileSync(path.join(ROOT, 'games', '_sdk', 'TgIkonlar.jsx'), 'utf8')
+    assert.match(ikonSrc, /export function TgEkranIkon\b/)
+    assert.equal(/<text\b/.test(ikonSrc), false)
 
     const runnerSrc = fs.readFileSync(path.join(ROOT, 'games', '_sdk', 'LegacyArenaRunner.jsx'), 'utf8')
     assert.match(runnerSrc, /jda-safe-area/)

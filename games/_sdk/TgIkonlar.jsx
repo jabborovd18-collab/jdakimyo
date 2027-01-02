@@ -569,3 +569,27 @@ export function TgStorisIkon({ olcham = 18, className = '' }) {
     </svg>
   )
 }
+
+export function TgEkranIkon({ toliq = false, olcham = 18, className = '' }) {
+  return (
+    <svg width={olcham} height={olcham} viewBox="0 0 24 24" fill="none" aria-hidden="true" style={{ flexShrink: 0 }} className={`shrink-0 ${className}`.trim()}>
+      {toliq ? (
+        <path
+          d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"
+          stroke="currentColor"
+          strokeWidth="1.9"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      ) : (
+        <path
+          d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"
+          stroke="currentColor"
+          strokeWidth="1.9"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      )}
+    </svg>
+  )
+}
