@@ -127,5 +127,15 @@ describe('Telegram Storis (WebApp.shareToStory) — imzoli token va xavfsizlik',
     const bridgeSrc = fs.readFileSync(path.join(ROOT, 'games', '_sdk', 'useTgBridge.js'), 'utf8')
     assert.match(bridgeSrc, /is_premium/)
     assert.match(bridgeSrc, /widget_link/)
+
+    // 7-liga: zumrad va alximik ruxsat etilgan
+    const zumTok = storisTokenYasa({ tur: 'profil', ligaKod: 'zumrad', ligaNomi: 'Zumrad', kattaSon: '3100' })
+    assert.equal(storisTokenTekshir(zumTok).data.ligaKod, 'zumrad')
+    const alxTok = storisTokenYasa({ tur: 'profil', ligaKod: 'alximik', ligaNomi: 'Alximik', kattaSon: '6200' })
+    assert.equal(storisTokenTekshir(alxTok).data.ligaKod, 'alximik')
+
+    // pazl va redox server endpointda qo'llab-quvvatlanadi
+    const postSrc = fs.readFileSync(path.join(ROOT, 'app', 'api', 'tg', 'storis', 'route.js'), 'utf8')
+    assert.match(postSrc, /oyinSlug === 'pazl' \|\| oyinSlug === 'redox'/)
   })
 })

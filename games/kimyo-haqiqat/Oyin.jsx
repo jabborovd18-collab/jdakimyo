@@ -320,13 +320,46 @@ export default function KimyoHaqiqatOyin({
         sessiyaId,
         chalKod: chalNatija?.kod || '',
       })
-      if (res && !res.ok && !res.band) {
+      if (res?.izoh) {
+        setXato(res.izoh)
+      } else if (res && !res.ok && !res.band) {
         setXato(res.error || 'Storis tayyorlanmadi')
       }
     } finally {
       setStorisBand(false)
     }
   }
+
+  // Klaviatura boshqaruvi (Kompyuter / Planshet: ← / A / N = Yolg‘on, → / D / Y = To‘g‘ri, Enter)
+  const boshlaRef = useRef(boshla)
+  boshlaRef.current = boshla
+  const javobRef = useRef(javobYubor)
+  javobRef.current = javobYubor
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined
+    const onKey = (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return
+      const tag = e.target?.tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
+      const k = String(e.key || '').toLowerCase()
+      if ((bosqich === 'bosh' || bosqich === 'tugash') && k === 'enter' && !yuklanmoqda) {
+        e.preventDefault()
+        boshlaRef.current?.()
+        return
+      }
+      if (bosqich === 'oyin' && !band && !javobHolat && oyinToken) {
+        if (k === 'arrowleft' || k === 'a' || k === 'n') {
+          e.preventDefault()
+          javobRef.current?.(false)
+        } else if (k === 'arrowright' || k === 'd' || k === 'y') {
+          e.preventDefault()
+          javobRef.current?.(true)
+        }
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [bosqich, band, javobHolat, oyinToken, yuklanmoqda])
 
   if (bosqich === 'bosh') {
     return (
@@ -524,20 +557,24 @@ export default function KimyoHaqiqatOyin({
             <button
               type="button"
               disabled={band || Boolean(javobHolat) || !oyinToken}
+              aria-busy={band && !javobHolat}
               onClick={() => javobYubor(false)}
               className={css.yolgBtn}
             >
               <TgXatoIkon olcham={20} />
-              Yolg‘on
+              <span>Yolg‘on</span>
+              <span className={css.kbdHint} aria-hidden="true">A / ←</span>
             </button>
             <button
               type="button"
               disabled={band || Boolean(javobHolat) || !oyinToken}
+              aria-busy={band && !javobHolat}
               onClick={() => javobYubor(true)}
               className={css.togriBtn}
             >
               <TgTasdiqIkon olcham={20} />
-              To‘g‘ri
+              <span>To‘g‘ri</span>
+              <span className={css.kbdHint} aria-hidden="true">D / →</span>
             </button>
           </div>
         </>

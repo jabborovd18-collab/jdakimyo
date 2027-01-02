@@ -3,6 +3,7 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { ilovaSessiyaOl } from '@/lib/ilova-sessiya'
+import { tezlikOshdimiDb } from '@/lib/tezlik-cheklov'
 import { isAdminRole } from '@/lib/roles'
 import { TG_API_HEADERS } from '@/games/server-handlers'
 import { oyinBoyichaReytingOl, umumiyArenaReytingOl } from '@/games/reyting'
@@ -22,6 +23,15 @@ export async function GET(request) {
     })
     if (!user || user.isBanned) {
       return NextResponse.json({ error: 'Kirish cheklangan' }, { status: 403, headers: TG_API_HEADERS })
+    }
+
+    const cheklov = await tezlikOshdimiDb(
+      `tg-reyting:${user.id}`,
+      [{ soni: 60, oynaMs: 60_000, xabar: 'Juda tez so‘rov yuborildi, biroz kuting' }],
+      prisma,
+    )
+    if (cheklov) {
+      return NextResponse.json({ error: cheklov }, { status: 429, headers: TG_API_HEADERS })
     }
 
     const { searchParams } = new URL(request.url)

@@ -113,6 +113,7 @@ function TgOyinIchki() {
         hisob={user?.id || user?.userId || 'tg'}
         tema={tema}
         tg={{ ...tg, onAuthRetry: async () => (await tokenYangila()).ok }}
+        sfx={sfx}
         onYopish={orqaga}
         onArenaProfilYangilandi={profilYangila}
       />

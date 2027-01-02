@@ -160,5 +160,44 @@ describe('Telegram rasmli + tugmali ulashish kartalari (Shashka uslubi)', () => 
     assert.match(whSrc, /yangilik\?\.inline_query/)
     assert.match(whSrc, /inlineSorovniBajar/)
     assert.match(whSrc, /inlineJavobBer/)
+    assert.match(whSrc, /INLINE_ALIAS/)
+    assert.match(whSrc, /reytingQatoriniTozala/)
+  })
+
+  test('barcha 7 ta o‘yin inline kartalari, LP birligi va edge-to-edge safe-area ko‘prigi', () => {
+    for (const slug of ['pazl', 'redox', 'krossvord', 'sirli-element']) {
+      const k = ulashishKartaYasa({
+        tur: 'oyin',
+        oyinSlug: slug,
+        rekordBall: 12,
+        rekordBirlik: 'LP',
+        botNomi: 'jdakimyouzbot',
+        shortName: '',
+      })
+      assert.ok(k.result.description.includes('12 LP'), `${slug}: LP birligi ko‘rinmadi`)
+      assert.ok(k.launchUrl.includes(`oyin_${slug}`))
+    }
+
+    const bridgeSrc = fs.readFileSync(path.join(ROOT, 'games', '_sdk', 'useTgBridge.js'), 'utf8')
+    assert.match(bridgeSrc, /setBottomBarColor/)
+    assert.match(bridgeSrc, /jda-tg-safe-area/)
+    assert.match(bridgeSrc, /cancelled:\s*sent\s*===\s*false/)
+
+    const runnerSrc = fs.readFileSync(path.join(ROOT, 'games', '_sdk', 'LegacyArenaRunner.jsx'), 'utf8')
+    assert.match(runnerSrc, /jda-safe-area/)
+    assert.equal(runnerSrc.includes('paddingTop:'), false, 'LegacyArenaRunner tashqi paddingTop olib tashlangan bo‘lishi kerak')
+
+    const provSrc = fs.readFileSync(path.join(ROOT, 'app', 'tg', 'TgMiniAppProvider.jsx'), 'utf8')
+    assert.match(provSrc, /allaqachonOyinda/)
+
+    const questSrc = fs.readFileSync(path.join(ROOT, 'app', 'api', 'tg', 'quest', 'route.js'), 'utf8')
+    assert.match(questSrc, /tezlikOshdimiDb/)
+
+    const reytingSrc = fs.readFileSync(path.join(ROOT, 'app', 'api', 'tg', 'reyting', 'route.js'), 'utf8')
+    assert.match(reytingSrc, /tezlikOshdimiDb/)
+
+    const arenaSrc = fs.readFileSync(path.join(ROOT, 'app', 'ilova', 'kurs', 'arenaOyinlar.js'), 'utf8')
+    assert.match(arenaSrc, /jda-safe-area/)
+    assert.match(arenaSrc, /#jboard\{touch-action:none/)
   })
 })

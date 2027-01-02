@@ -3,6 +3,7 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { ilovaSessiyaOl } from '@/lib/ilova-sessiya'
+import { tezlikOshdimiDb } from '@/lib/tezlik-cheklov'
 import { TG_API_HEADERS } from '@/games/server-handlers'
 import { kunlikTopshiriqOl } from '@/games/progress'
 
@@ -20,6 +21,15 @@ export async function POST(request) {
     })
     if (!user || user.isBanned) {
       return NextResponse.json({ error: 'Kirish cheklangan' }, { status: 403, headers: TG_API_HEADERS })
+    }
+
+    const cheklov = await tezlikOshdimiDb(
+      `tg-quest:${user.id}`,
+      [{ soni: 20, oynaMs: 60_000, xabar: 'Juda tez urinish, biroz kuting' }],
+      prisma,
+    )
+    if (cheklov) {
+      return NextResponse.json({ error: cheklov }, { status: 429, headers: TG_API_HEADERS })
     }
 
     const body = await request.json().catch(() => null)

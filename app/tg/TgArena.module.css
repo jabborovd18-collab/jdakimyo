@@ -5,7 +5,7 @@
   padding:
     calc(12px + var(--tg-safe-top, env(safe-area-inset-top, 0px)))
     13px
-    calc(102px + var(--tg-safe-bottom, env(safe-area-inset-bottom, 0px)));
+    calc(108px + var(--tg-safe-bottom, env(safe-area-inset-bottom, 0px)));
   display: flex;
   flex-direction: column;
   gap: 13px;
@@ -964,6 +964,10 @@
   flex-shrink: 0;
 }
 
+.modalSheet[data-liga="alximik"],
+.profilHero[data-liga="alximik"] { --liga-glow: rgba(192, 132, 252, 0.3); --liga-ring: #c084fc; }
+.modalSheet[data-liga="zumrad"],
+.profilHero[data-liga="zumrad"] { --liga-glow: rgba(16, 185, 129, 0.32); --liga-ring: #10b981; }
 .modalSheet[data-liga="olmos"],
 .profilHero[data-liga="olmos"] { --liga-glow: rgba(56, 189, 248, 0.28); --liga-ring: #38bdf8; }
 .modalSheet[data-liga="platina"],
@@ -1562,4 +1566,103 @@
   place-items: center;
   line-height: 1;
   border: 1.5px solid var(--tg-surface-solid);
+}
+
+/* ═══ Planshet (720px–1039px) va Kompyuter (>=1040px) responsive + hover/focus ═══ */
+@media (pointer: coarse) {
+  .karta,
+  .qator,
+  .questItem,
+  .pill {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+.sahifa button:focus-visible,
+.nav button:focus-visible {
+  outline: 2px solid var(--tg-accent);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .karta:hover {
+    transform: translateY(-2px);
+    box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.42), 0 18px 34px -14px rgba(0, 18, 28, 0.88);
+  }
+  .ikonBtn:hover,
+  .streakChip:hover,
+  .pwaHavola:hover,
+  .qatorBtn:hover {
+    border-color: rgba(52, 245, 197, 0.48);
+  }
+  .pill:hover {
+    color: var(--tg-text);
+  }
+}
+
+@media (min-width: 720px) {
+  .sahifa {
+    max-width: 760px;
+    padding-left: 22px;
+    padding-right: 22px;
+  }
+  .grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 13px;
+  }
+  .kartaHero {
+    grid-column: 1 / -1;
+    min-height: 176px;
+  }
+  .achGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .questList {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .questItem {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .questClaimBtn,
+  .questTag {
+    align-self: stretch;
+    justify-content: center;
+  }
+  .nav {
+    max-width: 560px;
+  }
+  .modalSheet {
+    max-width: 560px;
+  }
+}
+
+@media (min-width: 1040px) {
+  .sahifa {
+    max-width: 1020px;
+    padding-left: 28px;
+    padding-right: 28px;
+    gap: 16px;
+  }
+  .grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+  }
+  .kartaHero {
+    grid-column: span 2;
+    min-height: 196px;
+  }
+  .muqova {
+    height: 112px;
+  }
+  .nav {
+    max-width: 520px;
+  }
+  .profilOyinGrid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .profilOyinChip:last-child:nth-child(odd) {
+    grid-column: auto;
+  }
 }

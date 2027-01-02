@@ -99,6 +99,10 @@ export function useSfx() {
       yoqiq,
       almashtir,
       tugma: () => notaChal(480, { davom: 0.055, tur: 'sine', balandlik: 0.032, freqOxiri: 620 }),
+      birlashish: () => {
+        notaChal(380, { davom: 0.08, tur: 'sine', balandlik: 0.055, freqOxiri: 640 })
+        notaChal(760, { davom: 0.09, tur: 'triangle', balandlik: 0.035, kechikish: 0.04 })
+      },
       togri: (combo = 1) => {
         const qadam = Math.min(8, Math.max(0, Number(combo) - 1))
         const asos = 523.25 * Math.pow(1.06, qadam)

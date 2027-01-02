@@ -20,6 +20,8 @@ const {
   toshkentKunChegarasi,
   kechagiToshkentKuni,
   KUNLIK_TOPSHIRIQLAR_SHABLON,
+  KUNLIK_TOPSHIRIQLAR_HAVZA,
+  kunlikTopshiriqlarTanla,
 } = await import('@/games/progress')
 
 const { REFERAL_BONUS_LP } = await import('@/games/referal')
@@ -143,6 +145,13 @@ describe('Toshkent vaqti (UTC+5), kunlik topshiriqlar va referal konstantlari', 
     assert.equal(kechagiToshkentKuni(t), '2027-01-01')
 
     assert.equal(KUNLIK_TOPSHIRIQLAR_SHABLON.length, 3)
+    assert.equal(KUNLIK_TOPSHIRIQLAR_HAVZA.length, 12)
+    assert.equal(new Set(KUNLIK_TOPSHIRIQLAR_HAVZA.map((t) => t.id)).size, 12)
+    const d1 = kunlikTopshiriqlarTanla('2027-01-02')
+    const d1Again = kunlikTopshiriqlarTanla('2027-01-02')
+    assert.equal(d1.length, 3)
+    assert.deepEqual(d1, d1Again)
+    assert.equal(new Set(d1.map((t) => t.guruh)).size, 3)
     assert.equal(REFERAL_BONUS_LP, 3)
   })
 

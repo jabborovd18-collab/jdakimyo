@@ -11,8 +11,12 @@ import { arenaLpQosh, arenaProfilFormatla, toshkentSanaKaliti } from '@/lib/ilov
 import { tezlikOshdimiDb } from '@/lib/tezlik-cheklov'
 import {
   PAZL_MAX_VAQT_MS,
+  PAZL_NAMUNA_LIMIT,
+  PAZL_OLCHAM_LP,
   PAZL_YORDAM_LIMIT,
+  pazlOlchamLpOl,
   pazlParamTekshir,
+  pazlRasmOlinganLp,
   pazlTokenYarat,
   pazlYakunTekshir,
   pazlYechilganlarAjrat,
@@ -125,6 +129,8 @@ export async function POST(request) {
           rasm: param.rasm,
           olcham: param.olcham,
           yordamLimit: PAZL_YORDAM_LIMIT[param.olcham],
+          namunaLimit: PAZL_NAMUNA_LIMIT,
+          lpMukofot: PAZL_OLCHAM_LP[param.olcham] || 1,
           vaqtLimitSoniya: Math.round((PAZL_MAX_VAQT_MS[param.olcham] || 300_000) / 1000),
         },
         { headers: ILOVA_ROBOTS_SARLAVHA },
@@ -137,6 +143,7 @@ export async function POST(request) {
         userId,
         yordamSoni: tana?.yordamSoni ?? 0,
         yurishlar: tana?.yurishlar ?? null,
+        xatoSoni: tana?.xatoSoni ?? 0,
       })
       if (!yakun.ok) {
         return NextResponse.json(
@@ -145,17 +152,27 @@ export async function POST(request) {
         )
       }
 
-      const noyobKalit = `${userId}:pazl:${yakun.rasm}`
-      const oldingi = await prisma.ilovaArenaLpJurnal.findUnique({ where: { noyobKalit } })
+      const barchaPazlJurnal = await prisma.ilovaArenaLpJurnal.findMany({
+        where: { userId, oyin: 'pazl' },
+        select: { noyobKalit: true, meta: true, miqdor: true },
+      })
+      const olinganLp = pazlRasmOlinganLp(barchaPazlJurnal, yakun.rasm)
+      const maqsadLp = pazlOlchamLpOl(yakun.olcham)
+      const farqLp = Math.max(0, maqsadLp - olinganLp)
+      const noyobKalit =
+        yakun.olcham === 3 ? `${userId}:pazl:${yakun.rasm}` : `${userId}:pazl:${yakun.rasm}:${yakun.olcham}`
+      const kalitMavjud = barchaPazlJurnal.some((j) => j.noyobKalit === noyobKalit)
 
-      if (oldingi) {
+      if (farqLp === 0 || kalitMavjud) {
         const profilRow = await prisma.ilovaArenaProfil.findUnique({ where: { userId } })
         return NextResponse.json(
           {
             ok: true,
             rasm: yakun.rasm,
+            olcham: yakun.olcham,
             qoshildi: 0,
             dublikat: true,
+            yulduz: yakun.yulduz,
             arenaProfil: arenaProfilFormatla(profilRow),
           },
           { headers: ILOVA_ROBOTS_SARLAVHA },
@@ -216,13 +233,16 @@ export async function POST(request) {
             userId,
             oyin: 'pazl',
             sabab: 'oyin_yakun',
-            miqdor: 1,
+            miqdor: farqLp,
             takroriy: false,
             noyobKalit,
             meta: {
               kalit: yakun.rasm,
               olcham: yakun.olcham,
               yordamSoni: yakun.yordamSoni,
+              xatoSoni: yakun.xatoSoni,
+              yulduz: yakun.yulduz,
+              otganMs: yakun.otganMs,
             },
           }),
         { maxWait: 10_000, timeout: 25_000 },
@@ -232,8 +252,10 @@ export async function POST(request) {
         {
           ok: true,
           rasm: yakun.rasm,
+          olcham: yakun.olcham,
           qoshildi: lpRes.qoshildi,
           dublikat: lpRes.dublikat,
+          yulduz: yakun.yulduz,
           arenaProfil: lpRes.profil,
         },
         { headers: ILOVA_ROBOTS_SARLAVHA },

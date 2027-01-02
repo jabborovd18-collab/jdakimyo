@@ -135,6 +135,32 @@ export async function POST(request) {
       }
       startParam = 'oyin_2048'
       tugmaMatn = 'O‘ynash'
+    } else if (tur === 'natija' && (oyinSlug === 'pazl' || oyinSlug === 'redox')) {
+      const lpAgg = await prisma.ilovaArenaLpJurnal.aggregate({
+        where: { userId: user.id, oyin: oyinSlug },
+        _sum: { miqdor: true },
+        _count: { _all: true },
+      })
+      const oyinLp = Math.max(0, Number(lpAgg?._sum?.miqdor) || 0)
+      const soni = Math.max(0, Number(lpAgg?._count?._all) || 0)
+      payload = {
+        tur: 'natija',
+        oyinSlug,
+        sarlavha: oyinSlug === 'pazl' ? 'KIMYOVIY PAZL' : 'REDOX ARENA',
+        kattaSon: sonFormatla(oyinLp),
+        birlik: 'LP',
+        ism,
+        ligaNomi,
+        ligaKod,
+        yangiRekord: false,
+        statlar: [
+          { qiymat: String(soni), yorliq: oyinSlug === 'pazl' ? 'Rasm' : 'Reaksiya' },
+          { qiymat: `${sonFormatla(jamiLp)} LP`, yorliq: 'Jami' },
+          { qiymat: ligaNomi, yorliq: 'Liga' },
+        ],
+      }
+      startParam = `oyin_${oyinSlug}`
+      tugmaMatn = 'O‘ynash'
     } else {
       const [r2048, modullar] = await Promise.all([
         prisma.ilovaArena2048.findUnique({

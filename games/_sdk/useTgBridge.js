@@ -21,6 +21,7 @@ function safeAreaYangila(tg) {
   if (stableH > 200) {
     root.style.setProperty('--tg-viewport-h', `${stableH}px`)
   }
+  try { window.dispatchEvent(new CustomEvent('jda-tg-safe-area')) } catch {}
 }
 
 /**
@@ -88,13 +89,14 @@ export function useTgBridge({ tema = 'dark' } = {}) {
     }
   }, [])
 
-  // Ranglarni joriy temaga moslash
+  // Ranglarni joriy temaga moslash (edge-to-edge fullscreen: status bar + bottom bar)
   useEffect(() => {
     const tg = tgWebAppOl()
     if (!tg || !tg.initData) return
-    const rang = tema === 'light' ? '#eaf6fa' : '#04090d'
+    const rang = tema === 'light' ? '#e7f6fa' : '#041319'
     try { tg.setHeaderColor?.(rang) } catch {}
     try { tg.setBackgroundColor?.(rang) } catch {}
+    try { tg.setBottomBarColor?.(rang) } catch {}
   }, [tema])
 
   const haptic = useMemo(
@@ -197,25 +199,25 @@ export function useTgBridge({ tema = 'dark' } = {}) {
             if (json?.fallbackText) fallbackText = json.fallbackText
 
             if (res.ok && json?.ok && json?.preparedId) {
-              const shareOk = await new Promise((resolve) => {
+              const shareRes = await new Promise((resolve) => {
                 let done = false
-                const finish = (ok) => {
+                const finish = (val) => {
                   if (done) return
                   done = true
-                  resolve(Boolean(ok))
+                  resolve(val)
                 }
-                const timer = setTimeout(() => finish(true), 4000)
+                const timer = setTimeout(() => finish({ ok: true, mode: 'prepared', cancelled: false }), 15_000)
                 try {
-                  tg.shareMessage(json.preparedId, () => {
+                  tg.shareMessage(json.preparedId, (sent) => {
                     clearTimeout(timer)
-                    finish(true)
+                    finish({ ok: true, mode: 'prepared', cancelled: sent === false })
                   })
                 } catch {
                   clearTimeout(timer)
-                  finish(false)
+                  finish(null)
                 }
               })
-              if (shareOk) return { ok: true, mode: 'prepared' }
+              if (shareRes) return shareRes
             }
           } catch {
             // Tarmoq sekin yoki inline rejim hali o‘chiq — klassik fallbackga o‘tamiz
@@ -283,7 +285,12 @@ export function useTgBridge({ tema = 'dark' } = {}) {
         }
 
         openExternal(json.mediaUrl)
-        return { ok: true, mode: 'preview', mediaUrl: json.mediaUrl }
+        return {
+          ok: true,
+          mode: 'preview',
+          mediaUrl: json.mediaUrl,
+          izoh: 'Storis faqat mobil Telegramda ochiladi — tayyor 9:16 rasm ochildi, saqlab joylashingiz mumkin.',
+        }
       } catch {
         return { ok: false, error: 'Internet xatosi' }
       } finally {

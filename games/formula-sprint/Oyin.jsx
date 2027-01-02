@@ -304,13 +304,44 @@ export default function FormulaSprintOyin({
         sessiyaId,
         chalKod: chalNatija?.kod || '',
       })
-      if (res && !res.ok && !res.band) {
+      if (res?.izoh) {
+        setXato(res.izoh)
+      } else if (res && !res.ok && !res.band) {
         setXato(res.error || 'Storis tayyorlanmadi')
       }
     } finally {
       setStorisBand(false)
     }
   }
+
+  // Klaviatura boshqaruvi (Kompyuter / Planshet: 1-4 yoki A-D, Enter)
+  const boshlaRef = useRef(boshla)
+  boshlaRef.current = boshla
+  const javobRef = useRef(javobTanla)
+  javobRef.current = javobTanla
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined
+    const onKey = (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return
+      const tag = e.target?.tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
+      const k = String(e.key || '').toLowerCase()
+      if ((bosqich === 'bosh' || bosqich === 'tugash') && k === 'enter' && !yuklanmoqda) {
+        e.preventDefault()
+        boshlaRef.current?.()
+        return
+      }
+      if (bosqich === 'oyin' && !tanlangan && !tekshirilmoqda) {
+        const map = { '1': 0, a: 0, '2': 1, b: 1, '3': 2, c: 2, '4': 3, d: 3 }
+        if (k in map) {
+          e.preventDefault()
+          javobRef.current?.(map[k])
+        }
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [bosqich, tanlangan, tekshirilmoqda, yuklanmoqda])
 
   if (bosqich === 'bosh') {
     return (
@@ -506,11 +537,13 @@ export default function FormulaSprintOyin({
                   key={`${savol.id}-${idx}`}
                   type="button"
                   disabled={Boolean(tanlangan) || tekshirilmoqda}
+                  aria-busy={tekshirilmoqda && !tanlangan}
                   onClick={() => javobTanla(idx)}
                   className={`${css.variant} ${qoshimcha}`}
                 >
                   <span className={css.variantHarf}>{HARFLAR[idx]}</span>
-                  <span>{matn}</span>
+                  <span style={{ flex: 1 }}>{matn}</span>
+                  <span className={css.kbdHint} aria-hidden="true">{idx + 1}</span>
                 </button>
               )
             })}

@@ -212,16 +212,14 @@ describe('Elementlar 2048 matematika va anti-cheat dvigateli', () => {
     const mx = lib2048.amalQolla2048(r1.state, { t: 'x' })
     assert.equal(mx.ok, false)
 
-    // 3. Yurish va qo'shni jufti qolmagan 6x6 doskada darhol gameOver=true (katak o'chirilmaydi, undo yopiq)
+    // 3. Yurish va qo'shni jufti qolmagan 4x4 doskada darhol gameOver=true (katak o'chirilmaydi, undo yopiq)
     const deadlock = lib2048.boshlangichHolat2048(999)
-    // 6x6 taxtada 8-qo'shnilikda ham bir xil son yonma-yon tushmaydigan shaxmat panjarasi (1..4)
-    const pattern = Array.from({ length: 36 }, (_, idx) => {
-      const r = Math.floor(idx / 6)
-      const c = idx % 6
+    // 4x4 taxtada 8-qo'shnilikda ham bir xil son yonma-yon tushmaydigan shaxmat panjarasi (1..4)
+    const pattern = Array.from({ length: 16 }, (_, idx) => {
+      const r = Math.floor(idx / 4)
+      const c = idx % 4
       return (r % 2) * 2 + (c % 2) + 1
     })
-    // Bitta juftlik qoldiramiz: oxirgi (35) = 0, (34) va (33) ni juft qilmaymiz; (35) ga spawn tushgach deadlock bo'lishini tekshiramiz
-    // To'g'ridan-to'g'ri to'liq deadlock doska: canMove2048 false va har qanday amal rad etiladi
     deadlock.b = pattern.slice()
     deadlock.peak = Math.max(...deadlock.b)
     assert.equal(lib2048.canMove2048(deadlock.b), false)
@@ -231,11 +229,45 @@ describe('Elementlar 2048 matematika va anti-cheat dvigateli', () => {
     assert.equal(lib2048.amalQolla2048(checked, { t: 'm', d: 0 }).ok, false)
     assert.equal(lib2048.amalQolla2048(checked, { t: 'u' }).ok, false)
 
+    // 4. Eski 6x6 (36 katak) saqlangan holat crash qilmasdan null qaytadi
+    const legacy36 = { ...deadlock, v: 2, b: Array(36).fill(1), peak: 1 }
+    assert.equal(lib2048.holatniTekshir2048(legacy36), null)
+
+    // 5. Undo limiti: sessiya boshida undoLeft=3, 3 marta qaytarishdan keyin rad etiladi
+    let st = lib2048.boshlangichHolat2048(12345)
+    assert.equal(st.undoLeft, 3)
+    for (let k = 0; k < 3; k++) {
+      const mv = lib2048.amalQolla2048(st, { t: 'm', d: k % 4 })
+      assert.equal(mv.ok, true)
+      const un = lib2048.amalQolla2048(mv.state, { t: 'u' })
+      assert.equal(un.ok, true)
+      st = un.state
+      assert.equal(st.undoLeft, 2 - k)
+    }
+    const mv4 = lib2048.amalQolla2048(st, { t: 'm', d: 0 })
+    assert.equal(mv4.ok, true)
+    const un4 = lib2048.amalQolla2048(mv4.state, { t: 'u' })
+    assert.equal(un4.ok, false)
+
+    // 6. Diagonal tap-merge ishlaydi, lekin tekin zanjir (+1 extra) berilmaydi
+    const diag = lib2048.boshlangichHolat2048(321)
+    diag.b.fill(0)
+    diag.b[0] = 2 // He
+    diag.b[5] = 2 // diagonal He
+    diag.b[6] = 3 // agar zanjir bo'lganda Li + Li -> Be bo'lardi
+    diag.peak = 3
+    const dRes = lib2048.amalQolla2048(diag, { t: 'p', j: 0, i: 5 })
+    assert.equal(dRes.ok, true)
+    assert.equal(dRes.state.b[0], 0)
+    assert.equal(dRes.state.b[5], 3) // faqat 1 marta birlashdi
+    assert.equal(dRes.state.b[6], 3) // 6-katak tekin yutilmadi
+
     // UI da Aralashtirish va mixLake yo'q, lakeOver va canMoveLake bor
     assert.equal(arenaHtml.includes('mixLake('), false)
     assert.equal(arenaHtml.includes('Aralashtirish'), false)
     assert.equal(arenaHtml.includes('function lakeOver()'), true)
     assert.equal(arenaHtml.includes('function canMoveLake('), true)
+    assert.equal(arenaHtml.includes('4 × 4'), true)
   })
 
   test('Bosqich ochilganda prev=null bo‘ladi (undo bilan qayta LP olish imkonsiz)', () => {
@@ -308,7 +340,7 @@ describe('Elementlar 2048 matematika va anti-cheat dvigateli', () => {
       } else if (step % 5 === 0) {
         // Juft topishga urinish
         let pair = null
-        for (let j = 0; j < 36 && !pair; j++) {
+        for (let j = 0; j < 16 && !pair; j++) {
           if (!srv.b[j]) continue
           const ms = lib2048.mates2048(srv.b, j)
           if (ms.length) pair = [j, ms[0]]
@@ -341,6 +373,7 @@ describe('Elementlar 2048 matematika va anti-cheat dvigateli', () => {
       assert.equal(cli.mixUsed, srv.mixUsed, `step ${step} mixUsed farq qildi`)
       assert.equal(cli.stageTurns, srv.stageTurns, `step ${step} stageTurns farq qildi`)
       assert.equal(cli.stageStuck, srv.stageStuck, `step ${step} stageStuck farq qildi`)
+      assert.equal(cli.undoLeft, srv.undoLeft, `step ${step} undoLeft farq qildi`)
       assert.equal(Boolean(cli.gameOver), Boolean(srv.gameOver), `step ${step} gameOver farq qildi`)
     }
   })
@@ -356,13 +389,16 @@ describe('Arena LP yadrosi va /api/ilova/kurs/arena-lp + arena-2048 API', () => 
     mockState.session = { user: { id: 'u1', role: 'bakalavr' } }
   })
 
-  test('Liga darajalari va o‘yin identifikator tekshiruvlari to‘g‘ri ishlaydi', () => {
+  test('Liga darajalari (7 bosqich) va o‘yin identifikator tekshiruvlari to‘g‘ri ishlaydi', () => {
+    assert.equal(libLp.ARENA_LIGALAR.length, 7)
     assert.equal(libLp.ligaHisobla(0).kod, 'bronza')
-    assert.equal(libLp.ligaHisobla(24).kod, 'bronza')
-    assert.equal(libLp.ligaHisobla(25).kod, 'kumush')
-    assert.equal(libLp.ligaHisobla(75).kod, 'oltin')
-    assert.equal(libLp.ligaHisobla(175).kod, 'platina')
-    assert.equal(libLp.ligaHisobla(350).kod, 'olmos')
+    assert.equal(libLp.ligaHisobla(99).kod, 'bronza')
+    assert.equal(libLp.ligaHisobla(100).kod, 'kumush')
+    assert.equal(libLp.ligaHisobla(300).kod, 'oltin')
+    assert.equal(libLp.ligaHisobla(750).kod, 'platina')
+    assert.equal(libLp.ligaHisobla(1500).kod, 'olmos')
+    assert.equal(libLp.ligaHisobla(3000).kod, 'zumrad')
+    assert.equal(libLp.ligaHisobla(6000).kod, 'alximik')
 
     assert.equal(libLp.arenaOyinKalitiniTekshir('pazl', 0).ok, true)
     assert.equal(libLp.arenaOyinKalitiniTekshir('pazl', 50).ok, false)
@@ -443,14 +479,14 @@ describe('Arena LP yadrosi va /api/ilova/kurs/arena-lp + arena-2048 API', () => 
     assert.equal(startRes.status, 200)
     const startData = await startRes.json()
     assert.ok(startData.sessiyaId)
-    assert.equal(startData.joriyHolat.b.length, 36)
+    assert.equal(startData.joriyHolat.b.length, 16)
 
-    // Haqiqiy 2 ta yurish: H+H birlashadi (14, 15 -> He)
+    // Haqiqiy 2 ta yurish: H+H birlashadi (5, 6 -> He)
     const syncRes = await arena2048Route.POST(
       reqJson('http://localhost/api/ilova/kurs/arena-2048', {
         action: 'sinxron',
         sessiyaId: startData.sessiyaId,
-        amallar: [{ t: 'p', j: 14, i: 15 }, { t: 'm', d: 0 }],
+        amallar: [{ t: 'p', j: 5, i: 6 }, { t: 'm', d: 0 }],
       }),
     )
     assert.equal(syncRes.status, 200)
@@ -464,7 +500,7 @@ describe('Arena LP yadrosi va /api/ilova/kurs/arena-lp + arena-2048 API', () => 
       reqJson('http://localhost/api/ilova/kurs/arena-2048', {
         action: 'sinxron',
         sessiyaId: startData.sessiyaId,
-        amallar: [{ t: 'p', j: 0, i: 35 }],
+        amallar: [{ t: 'p', j: 0, i: 15 }],
       }),
     )
     assert.equal(fakeRes.status, 400)
@@ -535,7 +571,7 @@ describe('Arena LP yadrosi va /api/ilova/kurs/arena-lp + arena-2048 API', () => 
       reqJson('http://localhost/api/ilova/kurs/arena-2048', {
         action: 'sinxron',
         sessiyaId: startData.sessiyaId,
-        amallar: [{ t: 'p', j: 14, i: 15 }],
+        amallar: [{ t: 'p', j: 5, i: 6 }],
       }),
     )
     assert.equal(syncRes.status, 200)

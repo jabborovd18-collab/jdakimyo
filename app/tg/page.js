@@ -901,7 +901,10 @@ function ProfilBolimi({
                 sfx.tugma()
                 tg.haptic.tap()
                 const res = await tg.shareToStory?.({ tur: 'profil' })
-                if (res && !res.ok && !res.band) {
+                if (res?.izoh) {
+                  setStorisXato(res.izoh)
+                  setTimeout(() => setStorisXato(''), 5500)
+                } else if (res && !res.ok && !res.band) {
                   setStorisXato(res.error || 'Storis tayyorlanmadi')
                   setTimeout(() => setStorisXato(''), 3000)
                 }
@@ -1687,7 +1690,10 @@ export default function TgArenaHub() {
                   sfx.tugma()
                   tg.haptic.tap()
                   const res = await tg.shareToStory?.({ tur: 'profil' })
-                  if (res && !res.ok && !res.band) {
+                  if (res?.izoh) {
+                    setHubXato(res.izoh)
+                    setTimeout(() => setHubXato(''), 5500)
+                  } else if (res && !res.ok && !res.band) {
                     setHubXato(res.error || 'Storis tayyorlanmadi')
                     setTimeout(() => setHubXato(''), 3000)
                   }

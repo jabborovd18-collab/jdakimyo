@@ -53,6 +53,13 @@ export async function GET(request) {
   const kickerOyn = d.yangiRekord
     ? 'JDA KIMYO ARENA  ·  YANGI REKORD'
     : `JDA KIMYO ARENA  ·  ${String(d.ligaNomi || 'Bronza').toUpperCase()} LIGASI`
+  const kickerRang = d.yangiRekord
+    ? '#e5c17b'
+    : d.ligaKod === 'alximik'
+      ? '#d8b4fe'
+      : d.ligaKod === 'zumrad'
+        ? '#6ee7b7'
+        : '#9ca3af'
 
   return new ImageResponse(
     (
@@ -125,7 +132,7 @@ export async function GET(request) {
               fontFamily: 'Times New Roman',
               fontSize: 24,
               letterSpacing: 5,
-              color: d.yangiRekord ? '#e5c17b' : '#9ca3af',
+              color: kickerRang,
               marginBottom: 24,
             }}
           >

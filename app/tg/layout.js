@@ -6,7 +6,7 @@ export const viewport = {
   initialScale: 1,
   maximumScale: 1,
   viewportFit: 'cover',
-  themeColor: '#04090d',
+  themeColor: '#041319',
 }
 
 export const metadata = {
@@ -42,8 +42,8 @@ export default function TgLayout({ children }) {
           --tg-glass-blur: blur(12px) saturate(135%);
           --tg-surface: linear-gradient(154deg, rgba(11, 46, 56, 0.66), rgba(4, 21, 30, 0.80));
           --tg-surface-solid: rgba(6, 26, 35, 0.84);
-          --tg-border: rgba(170, 255, 240, 0.30);
-          --tg-rim: rgba(235, 255, 252, 0.46);
+          --tg-border: rgba(170, 255, 240, 0.20);
+          --tg-rim: rgba(235, 255, 252, 0.36);
           --tg-text: #f3fbfa;
           --tg-muted: #b5d6da;
           --tg-accent: #4df5c2;
@@ -73,8 +73,8 @@ export default function TgLayout({ children }) {
           --tg-bg-filter: brightness(1.16) saturate(0.96);
           --tg-surface: linear-gradient(154deg, rgba(255, 255, 255, 0.78), rgba(232, 251, 248, 0.68));
           --tg-surface-solid: rgba(246, 253, 254, 0.86);
-          --tg-border: rgba(13, 118, 108, 0.24);
-          --tg-rim: rgba(255, 255, 255, 0.96);
+          --tg-border: rgba(13, 118, 108, 0.16);
+          --tg-rim: rgba(255, 255, 255, 0.90);
           --tg-text: #052229;
           --tg-muted: #33555f;
           --tg-accent: #047857;
@@ -137,6 +137,19 @@ export default function TgLayout({ children }) {
           backdrop-filter: var(--tg-glass-blur);
           -webkit-backdrop-filter: var(--tg-glass-blur);
           box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.08);
+        }
+        .tg-game-header-inner {
+          width: 100%;
+          max-width: 520px;
+          margin: 0 auto;
+          display: flex;
+          align-items: center;
+          gap: 8px;
+        }
+        @media (min-width: 720px) {
+          .tg-game-header-inner {
+            max-width: 720px;
+          }
         }
         .tg-arena-root .no-scrollbar::-webkit-scrollbar { display: none; }
         .tg-arena-root .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }

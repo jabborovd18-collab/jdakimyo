@@ -17,6 +17,7 @@ export default function LegacyArenaRunner({
   onYopish,
   onArenaProfilYangilandi,
   tg = null,
+  sfx = null,
 }) {
   const frameRef = useRef(null)
   const onProfilRef = useRef(onArenaProfilYangilandi)
@@ -29,10 +30,13 @@ export default function LegacyArenaRunner({
   temaRef.current = tema
   const tgRef = useRef(tg)
   tgRef.current = tg
+  const sfxRef = useRef(sfx)
+  sfxRef.current = sfx
 
   const [sahifa, setSahifa] = useState('')
   const [xato, setXato] = useState(false)
   const [urinish, setUrinish] = useState(0)
+  const [storisIzoh, setStorisIzoh] = useState('')
   const [tashqiProfilId, setTashqiProfilId] = useState(null)
   const tashqiProfilRef = useRef(null)
   tashqiProfilRef.current = tashqiProfilId
@@ -85,6 +89,19 @@ body.sun #app.lake.rx:after{background:linear-gradient(180deg,rgba(242,250,252,.
       } catch {}
     }
 
+    const safeAreaYubor = () => {
+      try {
+        const cs = window.getComputedStyle(document.documentElement)
+        const parsePx = (v) => {
+          const n = parseFloat(String(v || '0'))
+          return Number.isFinite(n) ? Math.max(0, Math.min(160, Math.round(n))) : 0
+        }
+        const top = parsePx(cs.getPropertyValue('--tg-safe-top'))
+        const bottom = parsePx(cs.getPropertyValue('--tg-safe-bottom'))
+        iframegaYubor({ type: 'jda-safe-area', top, bottom })
+      } catch {}
+    }
+
     const navbatdanYuborilganiniOchir = (yuborilganSoni, joriyHolat, sessiyaId) => {
       try {
         const pref = `arena-v1:jda-${hisobRef.current}:`
@@ -115,6 +132,48 @@ body.sun #app.lake.rx:after{background:linear-gradient(180deg,rgba(242,250,252,.
         return
       }
       if (!data || typeof data !== 'object') return
+
+      if (data.type === 'jda-sfx') {
+        const tur = String(data.tur || '')
+        if (tur === 'tap') {
+          sfxRef.current?.tugma?.()
+          tgRef.current?.haptic?.tap?.()
+        } else if (tur === 'merge') {
+          sfxRef.current?.birlashish?.()
+          tgRef.current?.haptic?.tap?.()
+        } else if (tur === 'togri') {
+          sfxRef.current?.togri?.(Number(data.combo) || 1)
+          tgRef.current?.haptic?.tap?.()
+        } else if (tur === 'combo') {
+          sfxRef.current?.comboOshdi?.()
+          tgRef.current?.haptic?.medium?.()
+        } else if (tur === 'xato') {
+          sfxRef.current?.xato?.()
+          tgRef.current?.haptic?.error?.()
+        } else if (tur === 'galaba') {
+          sfxRef.current?.galaba?.()
+          tgRef.current?.haptic?.success?.()
+        }
+        return
+      }
+
+      if (data.type === 'jda-share-story') {
+        const slug = typeof data.oyinSlug === 'string' ? data.oyinSlug.trim().toLowerCase() : ''
+        sfxRef.current?.tugma?.()
+        tgRef.current?.haptic?.tap?.()
+        tgRef.current?.shareToStory?.({ tur: 'natija', ...(slug ? { oyinSlug: slug } : {}) })
+          .then((res) => {
+            if (res?.izoh) {
+              setStorisIzoh(res.izoh)
+              setTimeout(() => setStorisIzoh(''), 5500)
+            } else if (res && !res.ok && !res.band) {
+              setStorisIzoh(res.error || 'Storis tayyorlanmadi')
+              setTimeout(() => setStorisIzoh(''), 3500)
+            }
+          })
+          .catch(() => {})
+        return
+      }
 
       if (data.type === 'jda-open-profile') {
         const kod = typeof data.profilId === 'string' ? data.profilId.trim() : ''
@@ -148,6 +207,7 @@ body.sun #app.lake.rx:after{background:linear-gradient(180deg,rgba(242,250,252,.
 
       if (data.type === 'jda-arena-ready') {
         iframegaYubor({ type: 'jda-theme', light: temaRef.current === 'light' })
+        safeAreaYubor()
         const endpoints = {
           '0': ['/api/ilova/kurs/arena-2048', 'jda-2048-init'],
           '1': ['/api/ilova/kurs/arena-pazl', 'jda-pazl-init'],
@@ -235,7 +295,7 @@ body.sun #app.lake.rx:after{background:linear-gradient(180deg,rgba(242,250,252,.
         case 'jda-redox-check': return apiPost('/api/ilova/kurs/arena-redox', { action: 'tekshir', id: data.id, rxToken: data.rxToken || null, koeffitsiyentlar: data.koeffitsiyentlar, bosqich: data.bosqich, oksidlovchi: data.oksidlovchi, qaytaruvchi: data.qaytaruvchi, turi: data.turi }, 'jda-redox-checked')
         case 'jda-pazl-load': return apiGet('/api/ilova/kurs/arena-pazl', 'jda-pazl-init')
         case 'jda-pazl-start': return apiPost('/api/ilova/kurs/arena-pazl', { action: 'boshlash', rasm: data.rasm, olcham: data.olcham }, 'jda-pazl-started')
-        case 'jda-pazl-finish': return apiPost('/api/ilova/kurs/arena-pazl', { action: 'yakunla', token: data.token, yordamSoni: data.yordamSoni, yurishlar: data.yurishlar }, 'jda-pazl-finished', { merge: { rasm: data.rasm } })
+        case 'jda-pazl-finish': return apiPost('/api/ilova/kurs/arena-pazl', { action: 'yakunla', token: data.token, yordamSoni: data.yordamSoni, yurishlar: data.yurishlar, xatoSoni: data.xatoSoni || 0 }, 'jda-pazl-finished', { merge: { rasm: data.rasm } })
         case 'jda-sirli-load': return apiGet('/api/ilova/kurs/arena-sirli', 'jda-sirli-init')
         case 'jda-sirli-savol': return apiPost('/api/ilova/kurs/arena-sirli', { action: 'savol', oldingiZlar: data.oldingiZlar || [], faqatZlar: data.faqatZlar || [] }, 'jda-sirli-savol-res')
         case 'jda-sirli-ishora': return apiPost('/api/ilova/kurs/arena-sirli', { action: 'ishora', token: data.token }, 'jda-sirli-ishora-res')
@@ -264,6 +324,8 @@ body.sun #app.lake.rx:after{background:linear-gradient(180deg,rgba(242,250,252,.
     }
 
     window.addEventListener('message', xabar)
+    window.addEventListener('jda-tg-safe-area', safeAreaYubor)
+    window.addEventListener('resize', safeAreaYubor)
     const backCleanup = tgRef.current?.setBackButton?.(() => {
       if (tashqiProfilRef.current) {
         setTashqiProfilId(null)
@@ -279,17 +341,13 @@ body.sun #app.lake.rx:after{background:linear-gradient(180deg,rgba(242,250,252,.
     return () => {
       backCleanup?.()
       window.removeEventListener('message', xabar)
+      window.removeEventListener('jda-tg-safe-area', safeAreaYubor)
+      window.removeEventListener('resize', safeAreaYubor)
     }
   }, [])
 
   return (
-    <div
-      className="fixed inset-0 z-50 bg-transparent text-[var(--tg-text)]"
-      style={{
-        paddingTop: 'var(--tg-safe-top, env(safe-area-inset-top, 0px))',
-        paddingBottom: 'var(--tg-safe-bottom, env(safe-area-inset-bottom, 0px))',
-      }}
-    >
+    <div className="fixed inset-0 z-50 bg-transparent text-[var(--tg-text)]">
       {sahifa ? (
         <iframe
           title={nomi}
@@ -328,6 +386,14 @@ body.sun #app.lake.rx:after{background:linear-gradient(180deg,rgba(242,250,252,.
         ichkarida
         onYop={() => setTashqiProfilId(null)}
       />
+      {storisIzoh && (
+        <div
+          role="status"
+          className="fixed bottom-4 left-3 right-3 z-[60] mx-auto max-w-md rounded-2xl border border-[var(--tg-border)] bg-[var(--tg-surface-solid)] px-4 py-3 text-center text-xs font-bold text-[var(--tg-text)] shadow-xl"
+        >
+          {storisIzoh}
+        </div>
+      )}
     </div>
   )
 }

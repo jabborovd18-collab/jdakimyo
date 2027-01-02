@@ -130,6 +130,51 @@ describe('lib/ilova-pazl HMAC token, yordam limiti va minimal vaqt', () => {
     assert.equal(arenaHtml.includes('function pzLose()'), true)
     assert.equal(arenaHtml.includes('.sun .jig .cover small'), true)
     assert.equal(arenaHtml.includes("oyin:'pazl'"), false)
+    assert.equal(arenaHtml.includes('s.shade'), false, 'Pazl soyasi (42% orqa rasm) olib tashlangan bo‘lishi kerak')
+    assert.equal(arenaHtml.includes('jToggleEdges'), true)
+    assert.equal(arenaHtml.includes('s.peeks'), true)
+    assert.equal(arenaHtml.includes('−5 soniya jarima'), true)
+  })
+
+  test('Adolatli farq LP (3×3=1, 5×5=2, 7×7=3) va xato jarimasi (−5s) serverda tekshiriladi', async () => {
+    assert.equal(pazlLib.pazlOlchamLpOl(3), 1)
+    assert.equal(pazlLib.pazlOlchamLpOl(5), 2)
+    assert.equal(pazlLib.pazlOlchamLpOl(7), 3)
+
+    // xatoSoni jarimasi bilan 3x3 muddati (120s + 10s = 130s) oshsa -> yutqazdi
+    const t0 = 1_700_000_000_000
+    const tok = pazlLib.pazlTokenYarat({ userId: 'u1', rasm: 11, olcham: 3, boshlanganAt: t0 })
+    const penalized = pazlLib.pazlYakunTekshir({ token: tok, userId: 'u1', yordamSoni: 0, yurishlar: 9, xatoSoni: 10, hozir: t0 + 90_000 })
+    assert.equal(penalized.ok, false)
+    assert.equal(penalized.yutqazdi, true)
+
+    // 3x3 -> +1 LP, keyin xuddi shu rasm 5x5 -> +1 LP (farq), keyin 7x7 -> +1 LP (farq), jami 3 LP
+    resetMocks()
+    tezlikJurnaliniTozala()
+    const db2 = createPazlPrisma()
+    mockState.prisma = db2.tx
+    mockState.session = { user: { id: 'u1', role: 'bakalavr' } }
+
+    const t3 = pazlLib.pazlTokenYarat({ userId: 'u1', rasm: 2, olcham: 3, boshlanganAt: Date.now() - 12_000 })
+    const r3 = await (await pazlRoute.POST(reqJson('http://localhost/api/ilova/kurs/arena-pazl', { action: 'yakunla', token: t3, yordamSoni: 0, yurishlar: 9, xatoSoni: 0 }))).json()
+    assert.equal(r3.qoshildi, 1)
+    assert.equal(r3.arenaProfil.jamiLp, 1)
+
+    const t5 = pazlLib.pazlTokenYarat({ userId: 'u1', rasm: 2, olcham: 5, boshlanganAt: Date.now() - 20_000 })
+    const r5 = await (await pazlRoute.POST(reqJson('http://localhost/api/ilova/kurs/arena-pazl', { action: 'yakunla', token: t5, yordamSoni: 0, yurishlar: 25, xatoSoni: 0 }))).json()
+    assert.equal(r5.qoshildi, 1)
+    assert.equal(r5.arenaProfil.jamiLp, 2)
+
+    const t7 = pazlLib.pazlTokenYarat({ userId: 'u1', rasm: 2, olcham: 7, boshlanganAt: Date.now() - 40_000 })
+    const r7 = await (await pazlRoute.POST(reqJson('http://localhost/api/ilova/kurs/arena-pazl', { action: 'yakunla', token: t7, yordamSoni: 0, yurishlar: 49, xatoSoni: 0 }))).json()
+    assert.equal(r7.qoshildi, 1)
+    assert.equal(r7.arenaProfil.jamiLp, 3)
+
+    // 7x7 dan keyin yana 3x3 -> 0 LP (dublikat)
+    const t3dup = pazlLib.pazlTokenYarat({ userId: 'u1', rasm: 2, olcham: 3, boshlanganAt: Date.now() - 12_000 })
+    const r3dup = await (await pazlRoute.POST(reqJson('http://localhost/api/ilova/kurs/arena-pazl', { action: 'yakunla', token: t3dup, yordamSoni: 0, yurishlar: 9, xatoSoni: 0 }))).json()
+    assert.equal(r3dup.qoshildi, 0)
+    assert.equal(r3dup.dublikat, true)
   })
 })
 

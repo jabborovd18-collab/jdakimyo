@@ -106,6 +106,7 @@ export async function POST(request) {
       }
     } else if (tur === 'oyin' && oyin) {
       let rekordBall = 0
+      let rekordBirlik = 'ball'
       if (oyin.slug === '2048') {
         const r = await prisma.ilovaArena2048.findUnique({
           where: { userId: user.id },
@@ -118,12 +119,20 @@ export async function POST(request) {
           select: { engYuqoriBall: true },
         })
         rekordBall = r?.engYuqoriBall || 0
+      } else {
+        const agg = await prisma.ilovaArenaLpJurnal.aggregate({
+          where: { userId: user.id, oyin: oyin.slug },
+          _sum: { miqdor: true },
+        })
+        rekordBall = Math.max(0, Number(agg?._sum?.miqdor) || 0)
+        rekordBirlik = 'LP'
       }
       kartaParam = {
         ...kartaParam,
         oyinSlug: oyin.slug,
         oyinNomi: oyin.nomi,
         rekordBall,
+        rekordBirlik,
       }
     } else if (tur === 'ref') {
       const refKod = String(user.userId || '').trim()
@@ -166,6 +175,7 @@ export async function POST(request) {
           { headers: TG_API_HEADERS },
         )
       }
+      console.warn('[TG ulashish prepared failed]', tayyor.sabab || 'noma’lum')
     }
 
     return NextResponse.json(

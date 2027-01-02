@@ -258,13 +258,16 @@ export default function TgMiniAppProvider({ children }) {
       const urlTab = String(qParams?.get('tab') || '').trim().toLowerCase()
       const effStart = urlChal ? `chal_${urlChal}` : startParam
 
+      const pathname = typeof window !== 'undefined' ? window.location.pathname : ''
+      const allaqachonOyinda = pathname.startsWith('/tg/oyin/')
+
       if (!startHandledRef.current && (effStart || urlTab)) {
         startHandledRef.current = true
         if (urlTab === 'profil' || effStart === 'profil' || effStart === 'dostlar') {
           setFaolTab('profil')
         } else if (urlTab === 'reyting' || effStart === 'reyting') {
           setFaolTab('reyting')
-        } else if (effStart.startsWith('chal_')) {
+        } else if (effStart.startsWith('chal_') && !allaqachonOyinda) {
           const kod = effStart.slice('chal_'.length).trim().toUpperCase()
           if (/^[A-Z2-9]{6,12}$/.test(kod)) {
             try {
@@ -275,7 +278,7 @@ export default function TgMiniAppProvider({ children }) {
               }
             } catch {}
           }
-        } else if (effStart.startsWith('oyin_')) {
+        } else if (effStart.startsWith('oyin_') && !allaqachonOyinda) {
           const slug = effStart.slice('oyin_'.length).trim().toLowerCase()
           if (oyinTop(slug)) {
             router.push(`/tg/oyin/${encodeURIComponent(slug)}`)

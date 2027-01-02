@@ -22,7 +22,7 @@ import {
   tugmaJavobi, xabarniTahrirla, guruhAdminmi, inlineJavobBer, botImkoniyatlariOl,
 } from '@/lib/telegram'
 import { ulashishKartaYasa } from '@/lib/tg-ulashish'
-import { tozala as maxfiylikTozala } from '@/lib/maxfiylik'
+import { reytingQatoriniTozala } from '@/lib/maxfiylik'
 import { faolOyinlar, oyinTop } from '@/games/registry'
 import { arenaProfilFormatla } from '@/lib/ilova-arena-lp'
 import {
@@ -472,8 +472,9 @@ async function inlineSorovniBajar(iq) {
 
   let profil = { jamiLp: 0, ligaNomi: 'Bronza' }
   const rekordlar = {}
+  const lpByOyin = {}
   if (user?.id) {
-    const [profilRow, row2048, modullar] = await Promise.all([
+    const [profilRow, row2048, modullar, lpGuruh] = await Promise.all([
       prisma.ilovaArenaProfil.findUnique({ where: { userId: user.id } }).catch(() => null),
       prisma.ilovaArena2048.findUnique({
         where: { userId: user.id },
@@ -483,11 +484,19 @@ async function inlineSorovniBajar(iq) {
         where: { userId: user.id },
         select: { oyinSlug: true, engYuqoriBall: true },
       }).catch(() => []),
+      prisma.ilovaArenaLpJurnal.groupBy({
+        by: ['oyin'],
+        where: { userId: user.id },
+        _sum: { miqdor: true },
+      }).catch(() => []),
     ])
     profil = arenaProfilFormatla(profilRow)
     rekordlar['2048'] = row2048?.engYuqoriBall || 0
     for (const m of modullar || []) {
       rekordlar[m.oyinSlug] = m.engYuqoriBall || 0
+    }
+    for (const g of lpGuruh || []) {
+      lpByOyin[g.oyin] = Math.max(0, Number(g._sum?.miqdor) || 0)
     }
   }
 
@@ -535,7 +544,7 @@ async function inlineSorovniBajar(iq) {
     if (chal && chal.holat === 'ochiq' && chal.tugaydiAt >= new Date()) {
       const chalOyin = oyinTop(chal.oyinSlug)
       const ozi = Boolean(user?.id && chal.yaratuvchi?.id === user.id)
-      const yopiq = !ozi && maxfiylikTozala(chal.yaratuvchi?.privacySettings).profil === 'hech-kim'
+      const tozaCreator = reytingQatoriniTozala(chal.yaratuvchi, { menmi: ozi })
       qosh(
         ulashishKartaYasa({
           ...umumiy,
@@ -545,33 +554,63 @@ async function inlineSorovniBajar(iq) {
           chalKod: chal.kod,
           chalBall: chal.yaratuvchiBall,
           chalTogri: chal.yaratuvchiTogri,
-          ijrochiIsm: yopiq
-            ? 'Maxfiy o‘quvchi'
-            : chal.yaratuvchi?.fullName || chal.yaratuvchi?.username || ijrochiIsm,
+          ijrochiIsm: tozaCreator.ism || ijrochiIsm,
           idSuffix: chal.kod,
         }),
       )
     }
   }
 
-  // Agar foydalanuvchi aniq o‘yin nomi yoki slugi yozgan bo‘lsa — uni oldinga chiqaramiz
+  // Agar foydalanuvchi aniq o‘yin nomi, slugi yoki o‘zbekcha qisqartma yozgan bo‘lsa — uni oldinga chiqaramiz
   const barchaOyinlar = faolOyinlar()
   const qClean = qLower.startsWith('oyin_') ? qLower.slice(5) : qLower
-  if (qClean && !chalMatch) {
-    const mos = barchaOyinlar.find(
-      (o) =>
-        o.slug === qClean ||
-        o.nomi.toLowerCase().includes(qClean) ||
-        o.qisqaNom.toLowerCase().includes(qClean),
+  const INLINE_ALIAS = {
+    puzl: 'pazl',
+    pazl: 'pazl',
+    redoks: 'redox',
+    redox: 'redox',
+    kros: 'krossvord',
+    krossvord: 'krossvord',
+    sirli: 'sirli-element',
+    element: 'sirli-element',
+    sprint: 'formula-sprint',
+    formula: 'formula-sprint',
+    haqiqat: 'kimyo-haqiqat',
+    togri: 'kimyo-haqiqat',
+    yolgon: 'kimyo-haqiqat',
+    '2048': '2048',
+  }
+  const aliasSlug = qClean ? Object.entries(INLINE_ALIAS).find(([k]) => qClean.includes(k))?.[1] : null
+  const isRefQuery = qClean === 'ref' || qClean.includes('taklif')
+  if (isRefQuery && user?.userId) {
+    qosh(
+      ulashishKartaYasa({
+        ...umumiy,
+        tur: 'ref',
+        refKod: String(user.userId),
+        bonusLp: 3,
+        idSuffix: `${tgUserId.slice(-5)}_ref_q`,
+      }),
     )
+  } else if (qClean && !chalMatch) {
+    const mos =
+      (aliasSlug && barchaOyinlar.find((o) => o.slug === aliasSlug)) ||
+      barchaOyinlar.find(
+        (o) =>
+          o.slug === qClean ||
+          o.nomi.toLowerCase().includes(qClean) ||
+          o.qisqaNom.toLowerCase().includes(qClean),
+      )
     if (mos) {
+      const lpTuri = mos.reytingTuri !== 'ball'
       qosh(
         ulashishKartaYasa({
           ...umumiy,
           tur: 'oyin',
           oyinSlug: mos.slug,
           oyinNomi: mos.nomi,
-          rekordBall: rekordlar[mos.slug] || 0,
+          rekordBall: lpTuri ? (lpByOyin[mos.slug] || 0) : (rekordlar[mos.slug] || 0),
+          rekordBirlik: lpTuri ? 'LP' : 'ball',
           idSuffix: `${tgUserId.slice(-5)}_${mos.slug}`,
         }),
       )
@@ -960,9 +999,9 @@ async function rekordBotXabar({ chatId }) {
 
   const sprintBall = modullar.find((m) => m.oyinSlug === 'formula-sprint')?.engYuqoriBall || 0
   const haqiqatBall = modullar.find((m) => m.oyinSlug === 'kimyo-haqiqat')?.engYuqoriBall || 0
-  const jamiLp = profil?.jamiLp || 0
-  const ligaKod = profil?.ligaKod || 'bronza'
-  const ligaNom = ligaKod.charAt(0).toUpperCase() + ligaKod.slice(1)
+  const fmt = arenaProfilFormatla(profil)
+  const jamiLp = fmt.jamiLp
+  const ligaNom = fmt.ligaNomi
   const streak = profil?.streakSoni || 0
 
   return telegramYubor(

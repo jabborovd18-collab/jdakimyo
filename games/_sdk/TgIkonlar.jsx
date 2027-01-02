@@ -127,10 +127,14 @@ export function TgTopshiriqIkon({ tur = '', bajarildi = false, olcham = 18, clas
       </svg>
     )
   }
-  if (tur === 'sprint_1') {
+  if (tur === 'sprint_1' || tur === 'haqiqat_1' || tur === 'bellashuv_1' || tur === 'sirli_1') {
+    if (tur === 'bellashuv_1') return <TgBellashuvIkon olcham={olcham} className={className} />
+    if (tur === 'haqiqat_1') return <TgTasdiqIkon olcham={olcham} className={className} />
+    if (tur === 'sirli_1') return <TgKolbaIkon olcham={olcham} className={className} />
     return <TgChaqmoqIkon olcham={olcham} className={className} />
   }
-  if (tur === 'arena_2lp') {
+  if (tur === 'arena_2lp' || tur === 'arena_4lp' || tur === 'pazl_1' || tur === 'redox_1' || tur === 'krossvord_1') {
+    if (tur === 'redox_1') return <TgKolbaIkon olcham={olcham} className={className} />
     return (
       <svg width={olcham} height={olcham} viewBox="0 0 24 24" fill="none" aria-hidden="true" style={{ flexShrink: 0 }} className={`shrink-0 ${className}`.trim()}>
         <path
@@ -145,7 +149,7 @@ export function TgTopshiriqIkon({ tur = '', bajarildi = false, olcham = 18, clas
       </svg>
     )
   }
-  if (tur === 'ikki_oyin') {
+  if (tur === 'ikki_oyin' || tur === 'uch_oyin' || tur === 'arena_2048_1') {
     return (
       <svg width={olcham} height={olcham} viewBox="0 0 24 24" fill="none" aria-hidden="true" style={{ flexShrink: 0 }} className={`shrink-0 ${className}`.trim()}>
         <rect x="3.5" y="3.5" width="7.2" height="7.2" rx="2" fill="currentColor" fillOpacity="0.2" stroke="currentColor" strokeWidth="1.85" />
@@ -408,15 +412,19 @@ export function TgYurakIkon({ faol = true, olcham = 20, className = '' }) {
 export function TgLigaIkon({ kod = 'bronza', olcham = 24, className = '' }) {
   const gradId = useId().replace(/:/g, '')
   const palitra =
-    kod === 'olmos'
-      ? { a: '#e0f2fe', b: '#38bdf8', c: '#6366f1' }
-      : kod === 'platina'
-        ? { a: '#f1f5f9', b: '#2dd4bf', c: '#0d9488' }
-        : kod === 'oltin'
-          ? { a: '#fef9c3', b: '#fbbf24', c: '#d97706' }
-          : kod === 'kumush'
-            ? { a: '#f8fafc', b: '#cbd5e1', c: '#64748b' }
-            : { a: '#fed7aa', b: '#fb923c', c: '#9a3412' }
+    kod === 'alximik'
+      ? { a: '#fef08a', b: '#c084fc', c: '#4f46e5' }
+      : kod === 'zumrad'
+        ? { a: '#a7f3d0', b: '#10b981', c: '#047857' }
+        : kod === 'olmos'
+          ? { a: '#e0f2fe', b: '#38bdf8', c: '#6366f1' }
+          : kod === 'platina'
+            ? { a: '#f1f5f9', b: '#2dd4bf', c: '#0d9488' }
+            : kod === 'oltin'
+              ? { a: '#fef9c3', b: '#fbbf24', c: '#d97706' }
+              : kod === 'kumush'
+                ? { a: '#f8fafc', b: '#cbd5e1', c: '#64748b' }
+                : { a: '#fed7aa', b: '#fb923c', c: '#9a3412' }
 
   return (
     <svg width={olcham} height={olcham} viewBox="0 0 28 28" fill="none" aria-hidden="true" style={{ flexShrink: 0 }} className={`shrink-0 ${className}`.trim()}>
@@ -430,12 +438,25 @@ export function TgLigaIkon({ kod = 'bronza', olcham = 24, className = '' }) {
       <path
         d="M14 2.5 23.5 6v8.2c0 5.6-4.1 9.6-9.5 11.3C8.6 23.8 4.5 19.8 4.5 14.2V6L14 2.5Z"
         fill={`url(#${gradId})`}
-        fillOpacity="0.28"
+        fillOpacity={kod === 'alximik' || kod === 'zumrad' ? '0.36' : '0.28'}
         stroke={`url(#${gradId})`}
         strokeWidth="1.9"
         strokeLinejoin="round"
       />
-      <path d="m14 7.6 3.8 6.4-3.8 6.4-3.8-6.4L14 7.6Z" fill={`url(#${gradId})`} fillOpacity="0.92" />
+      {kod === 'alximik' ? (
+        <>
+          <path d="M14 7.2 18.8 14 14 20.8 9.2 14 14 7.2Z" stroke={`url(#${gradId})`} strokeWidth="1.6" fill={`url(#${gradId})`} fillOpacity="0.48" strokeLinejoin="round" />
+          <circle cx="14" cy="14" r="2.1" fill="#fef9c3" />
+          <path d="M14 4.8v1.4M14 21.8v1.4M6.6 14h1.4M20 14h1.4" stroke="#fef08a" strokeWidth="1.4" strokeLinecap="round" />
+        </>
+      ) : kod === 'zumrad' ? (
+        <>
+          <path d="M14 7.2 18.4 10.6v6.8L14 20.8 9.6 17.4v-6.8L14 7.2Z" fill={`url(#${gradId})`} fillOpacity="0.92" />
+          <path d="M14 9.6 16.4 11.5v5L14 18.4l-2.4-1.9v-5L14 9.6Z" fill="#ecfdf5" fillOpacity="0.45" />
+        </>
+      ) : (
+        <path d="m14 7.6 3.8 6.4-3.8 6.4-3.8-6.4L14 7.6Z" fill={`url(#${gradId})`} fillOpacity="0.92" />
+      )}
     </svg>
   )
 }
