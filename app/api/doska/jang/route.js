@@ -19,6 +19,7 @@ import {
   hostHuquqiniTekshir,
 } from "@/lib/doska-jang-boshqaruvchi";
 import { soravchiIp, chekloqniTekshir, urinishniQayd, kutishMatni } from "@/lib/ip-cheklov";
+import { tezlikOshdimiDb } from "@/lib/tezlik-cheklov";
 
 function hostTokenniOl(req, body = null) {
   return req.headers.get("x-doska-host-token") || body?.hostToken || null;
@@ -100,7 +101,8 @@ export async function GET(req) {
       },
     });
   } catch (e) {
-    return NextResponse.json({ error: e.message || "Server xatosi" }, { status: 500 });
+    console.error("[Doska jang GET]", e);
+    return NextResponse.json({ error: "Server xatosi" }, { status: 500 });
   }
 }
 
@@ -147,6 +149,13 @@ export async function POST(req) {
 
     // 2) O'quvchi xonaga qo'shilishi (QR kod orqali)
     if (action === "qoshilish") {
+      const ip = soravchiIp(req);
+      const cheklov = await tezlikOshdimiDb(`doska_jang_join:${ip || "umumiy"}`, [
+        { soni: 30, oynaMs: 60_000, xabar: "Juda tez qo'shilish urinishi, biroz kuting." },
+      ]);
+      if (cheklov) {
+        return NextResponse.json({ error: cheklov }, { status: 429 });
+      }
       const natija = qatnashchiQosh(xonaId, ism, jamoaId);
       return NextResponse.json({ ok: true, ...natija });
     }

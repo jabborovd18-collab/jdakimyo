@@ -2,6 +2,7 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import {
+  KALLOID_GRACE_SONIYA,
   KALLOID_STANDART_TALABALAR,
   ensureKalloidDars,
   prismaXatosiniIzohla,
@@ -10,6 +11,8 @@ import {
   tasodifiySavolTanla,
   urinishniBahola,
 } from '@/lib/oyinlar/kalloid-amaliy-server'
+import { tezlikOshdimiDb } from '@/lib/tezlik-cheklov'
+import { soravchiIp } from '@/lib/ip-cheklov'
 
 export const dynamic = 'force-dynamic'
 
@@ -94,6 +97,14 @@ function boshlanganJavob(ishtirokchi, qolganSoniya) {
 
 export async function GET(request) {
   try {
+    const ip = soravchiIp(request) || 'noma_lum'
+    const cheklov = await tezlikOshdimiDb(
+      `kalloid_qr_get:${ip}`,
+      [{ soni: 40, oynaMs: 60_000, xabar: 'Juda ko‘p so‘rov, biroz kuting.' }],
+      prisma,
+    ).catch(() => null)
+    if (cheklov) return NextResponse.json({ ok: false, xato: cheklov }, { status: 429 })
+
     const token = request.nextUrl.searchParams.get('token')?.trim() || ''
     if (!token) {
       return NextResponse.json(
@@ -153,6 +164,14 @@ export async function GET(request) {
 
 export async function POST(request) {
   try {
+    const ip = soravchiIp(request) || 'noma_lum'
+    const cheklov = await tezlikOshdimiDb(
+      `kalloid_qr_post:${ip}`,
+      [{ soni: 20, oynaMs: 60_000, xabar: 'Juda tez urinish, biroz kuting.' }],
+      prisma,
+    ).catch(() => null)
+    if (cheklov) return NextResponse.json({ ok: false, xato: cheklov }, { status: 429 })
+
     const body = await request.json().catch(() => ({}))
     const token = String(body?.token || '').trim()
     const amal = String(body?.amal || '').trim()
@@ -220,6 +239,11 @@ export async function POST(request) {
         { ok: false, xato: 'Test hali boshlanmagan.' },
         { status: 400 },
       )
+    }
+
+    const otganMs = hozir.getTime() - new Date(ishtirokchi.boshlanganVaqt).getTime()
+    if (otganMs > (ishtirokchi.dars.vaqtLimitSoniya + KALLOID_GRACE_SONIYA) * 1000) {
+      return NextResponse.json(await muddatiOtganBolsaYakunla(ishtirokchi, hozir))
     }
 
     const baho = urinishniBahola({

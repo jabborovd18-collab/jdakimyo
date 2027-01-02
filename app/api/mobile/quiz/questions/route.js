@@ -55,7 +55,7 @@ export async function GET(request) {
   } catch (error) {
     console.error('[Mobile quiz questions]', error)
     return NextResponse.json(
-      { error: 'Savollarni yuklashda xatolik: ' + error.message },
+      { error: 'Savollarni yuklashda server xatosi' },
       { status: 500 },
     )
   }

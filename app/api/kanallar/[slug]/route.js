@@ -66,6 +66,6 @@ export async function GET(request, { params }) {
     })
   } catch (error) {
     console.error('[Kanal GET]', error)
-    return NextResponse.json({ error: error.message }, { status: 500 })
+    return NextResponse.json({ error: 'Server xatosi' }, { status: 500 })
   }
 }

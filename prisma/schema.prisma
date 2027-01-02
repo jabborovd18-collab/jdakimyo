@@ -208,11 +208,15 @@ model User {
   audioXatchoplar       KursAudioXatchop[]
   ilovaPushObunalar     IlovaPushObuna[]
   ilovaEslatmaLoglar    IlovaEslatmaLog[]
-  ilovaArenaProfil      IlovaArenaProfil?
-  ilovaArena2048        IlovaArena2048?
-  ilovaArenaLpJurnallar IlovaArenaLpJurnal[]
-  arenaOyinHolatlari    IlovaArenaOyinHolat[]
-  ilovaQurilmalar       IlovaQurilma[]
+  ilovaArenaProfil       IlovaArenaProfil?
+  ilovaArena2048         IlovaArena2048?
+  ilovaArenaLpJurnallar  IlovaArenaLpJurnal[]
+  arenaOyinHolatlari     IlovaArenaOyinHolat[]
+  arenaReferalYuborilgan IlovaArenaReferal[]   @relation("ArenaRefInviter")
+  arenaReferalKelgan     IlovaArenaReferal?    @relation("ArenaRefInvited")
+  arenaBellashuvYaratgan IlovaArenaBellashuv[] @relation("ArenaChalCreator")
+  arenaBellashuvRaqib    IlovaArenaBellashuv[] @relation("ArenaChalOpponent")
+  ilovaQurilmalar        IlovaQurilma[]
 
   // ─── Shaxsiy chat ───
   // Ogohlantirish soni va yozish taqiqi — laboratoriya xarid taqiqi bilan
@@ -3110,10 +3114,15 @@ model IlovaArenaProfil {
   jamiLp     Int      @default(0)
   mavsumLp   Int      @default(0)
   mavsumKod  String   @default("2026-12")
+  haftaLp    Int      @default(0)
+  haftaKod   String   @default("")
   ligaKod    String   @default("bronza")
-  kunlikLp   Int      @default(0)
-  kunlikSana String?
-  createdAt  DateTime @default(now())
+  kunlikLp      Int      @default(0)
+  kunlikSana    String?
+  streakSoni    Int      @default(0)
+  engUzunStreak Int      @default(0)
+  oxirgiFaolKun String?
+  createdAt     DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -3121,6 +3130,7 @@ model IlovaArenaProfil {
   @@index([jamiLp(sort: Desc)])
   @@index([jamiLp(sort: Desc), updatedAt, userId])
   @@index([mavsumKod, mavsumLp(sort: Desc)])
+  @@index([haftaKod, haftaLp(sort: Desc), updatedAt, userId])
 }
 
 model IlovaArena2048 {
@@ -3131,6 +3141,14 @@ model IlovaArena2048 {
   engYuqoriBall          Int       @default(0)
   engYuqoriElement       Int       @default(1)
   engYuqoriBosqich       Int       @default(0)
+  haftaBall              Int       @default(0)
+  haftaElement           Int       @default(1)
+  haftaKod               String    @default("")
+  mavsumBall             Int       @default(0)
+  mavsumElement          Int       @default(1)
+  mavsumKod              String    @default("")
+  sessiyaHaftaKod        String    @default("")
+  sessiyaMavsumKod       String    @default("")
   engKamYurishOg         Int?
   joriyHolat             Json?
   oxirgiYurishAt         DateTime?
@@ -3143,6 +3161,8 @@ model IlovaArena2048 {
 
   @@index([engYuqoriElement(sort: Desc), engYuqoriBall(sort: Desc)])
   @@index([engYuqoriBall(sort: Desc)])
+  @@index([haftaKod, haftaElement(sort: Desc), haftaBall(sort: Desc), updatedAt, userId])
+  @@index([mavsumKod, mavsumElement(sort: Desc), mavsumBall(sort: Desc), updatedAt, userId])
 }
 
 model IlovaArenaLpJurnal {
@@ -3161,6 +3181,8 @@ model IlovaArenaLpJurnal {
   @@index([userId, yaratilganAt(sort: Desc)])
   @@index([userId, oyin, yaratilganAt(sort: Desc)])
   @@index([oyin, mavsumKod])
+  @@index([yaratilganAt(sort: Desc)])
+  @@index([oyin, yaratilganAt(sort: Desc)])
 }
 
 model IlovaArenaRedox {
@@ -3188,6 +3210,8 @@ model IlovaArenaOyinHolat {
   engYuqoriBall Int       @default(0)
   mavsumBall    Int       @default(0)
   mavsumKod     String    @default("2027-01")
+  haftaBall     Int       @default(0)
+  haftaKod      String    @default("")
   daraja        Int       @default(1)
   oynalganSoni  Int       @default(0)
   galabaSoni    Int       @default(0)
@@ -3203,7 +3227,52 @@ model IlovaArenaOyinHolat {
   @@unique([userId, oyinSlug])
   @@index([oyinSlug, engYuqoriBall(sort: Desc), updatedAt, userId])
   @@index([oyinSlug, mavsumKod, mavsumBall(sort: Desc), updatedAt, userId])
+  @@index([oyinSlug, haftaKod, haftaBall(sort: Desc), updatedAt, userId])
   @@index([userId, updatedAt(sort: Desc)])
+}
+
+// ─── Halol Referal tizimi (yangi do'st 1 ta haqiqiy o'yin yakunlagach bonus LP) ───
+model IlovaArenaReferal {
+  id              String    @id @default(cuid())
+  taklifQiluvchi  String
+  taklifQilingan  String    @unique
+  holat           String    @default("kutilmoqda") // kutilmoqda | tasdiqlangan
+  mukofotLp       Int       @default(0)
+  tasdiqlanganAt  DateTime?
+  createdAt       DateTime  @default(now())
+
+  inviter User @relation("ArenaRefInviter", fields: [taklifQiluvchi], references: [id], onDelete: Cascade)
+  invited User @relation("ArenaRefInvited", fields: [taklifQilingan], references: [id], onDelete: Cascade)
+
+  @@index([taklifQiluvchi, holat])
+  @@index([taklifQiluvchi, createdAt(sort: Desc)])
+}
+
+// ─── Virusli Bellashuv (Async Head-to-Head Challenge: startapp=chal_<kod>) ───
+model IlovaArenaBellashuv {
+  id             String    @id @default(cuid())
+  kod            String    @unique
+  oyinSlug       String
+  seed           Int
+  sessiyaId      String    @unique
+  yaratuvchiId   String
+  yaratuvchiBall Int
+  yaratuvchiTogri Int
+  raqibId        String?
+  raqibBall      Int?
+  raqibTogri     Int?
+  golibId        String?
+  holat          String    @default("ochiq") // ochiq | yakunlandi | muddati_otdi
+  yaratilganAt   DateTime  @default(now())
+  tugaydiAt      DateTime
+  yakunlanganAt  DateTime?
+
+  yaratuvchi User  @relation("ArenaChalCreator", fields: [yaratuvchiId], references: [id], onDelete: Cascade)
+  raqib      User? @relation("ArenaChalOpponent", fields: [raqibId], references: [id], onDelete: Cascade)
+
+  @@index([yaratuvchiId, yaratilganAt(sort: Desc)])
+  @@index([raqibId, yaratilganAt(sort: Desc)])
+  @@index([holat, tugaydiAt])
 }
 
 model IlovaQurilma {
@@ -3223,4 +3292,17 @@ model IlovaQurilma {
   @@unique([userId, platforma])
   @@index([platforma, oxirgiKirishAt(sort: Desc)])
   @@index([oxirgiKirishAt(sort: Desc)])
+}
+
+model ImtihonBoshlanish {
+  id           String   @id @default(cuid())
+  kalit        String   @unique
+  userId       String
+  sessiyaId    String
+  boshlanganAt DateTime @default(now())
+  tugaydiAt    DateTime
+  createdAt    DateTime @default(now())
+
+  @@index([userId])
+  @@index([tugaydiAt])
 }

@@ -1,13 +1,12 @@
 // games/loaders.js
 // Kelajakdagi modulli o'yinlar uchun client-side dynamic loader xaritasi.
 //
-// Yangi o'yin qo'shish namunasi:
-//   'formula-sprint': () => import('./formula-sprint/Oyin'),
-//
-// Mavjud 5 ta legacy o'yin `LegacyArenaRunner` orqali ochiladi.
+// Yangi o'yin qo'shish uchun shu obyektga 1 qator qo'shish kifoya:
+//   'yangi-oyin': () => import('./yangi-oyin/Oyin'),
 
 export const MODUL_OYIN_LOADERS = {
-  // 'formula-sprint': () => import('./formula-sprint/Oyin'),
+  'formula-sprint': () => import('./formula-sprint/Oyin'),
+  'kimyo-haqiqat': () => import('./kimyo-haqiqat/Oyin'),
 }
 
 export function modulOyinYuklovchi(slug) {

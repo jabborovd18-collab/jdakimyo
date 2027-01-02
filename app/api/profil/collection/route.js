@@ -84,7 +84,17 @@ export async function GET(request) {
       }
 
       case 'friends': {
-        const whereFriends = { OR: [{ user1Id: userId }, { user2Id: userId }] }
+        const bloklar = await prisma.userBlock.findMany({
+          where: { OR: [{ blockerId: userId }, { blockedId: userId }] },
+          select: { blockerId: true, blockedId: true },
+        })
+        const blokIds = bloklar.map((b) => (b.blockerId === userId ? b.blockedId : b.blockerId))
+        const whereFriends = {
+          OR: [{ user1Id: userId }, { user2Id: userId }],
+          ...(blokIds.length ? { AND: [{ user1Id: { notIn: blokIds } }, { user2Id: { notIn: blokIds } }] } : {}),
+          user1: { isBanned: false },
+          user2: { isBanned: false },
+        }
         const [friendships, totalFriends] = await Promise.all([
           prisma.friendship.findMany({
             where: whereFriends,
@@ -106,30 +116,50 @@ export async function GET(request) {
       }
 
       case 'followers': {
-        [items, total] = await Promise.all([
+        const bloklar = await prisma.userBlock.findMany({
+          where: { OR: [{ blockerId: userId }, { blockedId: userId }] },
+          select: { blockerId: true, blockedId: true },
+        })
+        const blokIds = bloklar.map((b) => (b.blockerId === userId ? b.blockedId : b.blockerId))
+        const whereFol = {
+          followingId: userId,
+          ...(blokIds.length ? { followerId: { notIn: blokIds } } : {}),
+          follower: { isBanned: false },
+        }
+        ;[items, total] = await Promise.all([
           prisma.follow.findMany({
-            where: { followingId: userId },
+            where: whereFol,
             select: { createdAt: true, follower: { select: SAFE_USER_SELECT } },
             orderBy: { createdAt: 'desc' },
             skip,
             take: limit
           }),
-          prisma.follow.count({ where: { followingId: userId } })
+          prisma.follow.count({ where: whereFol })
         ])
         items = items.map(f => ({ ...f.follower, createdAt: f.createdAt }))
         break
       }
 
       case 'following': {
-        [items, total] = await Promise.all([
+        const bloklar = await prisma.userBlock.findMany({
+          where: { OR: [{ blockerId: userId }, { blockedId: userId }] },
+          select: { blockerId: true, blockedId: true },
+        })
+        const blokIds = bloklar.map((b) => (b.blockerId === userId ? b.blockedId : b.blockerId))
+        const whereFing = {
+          followerId: userId,
+          ...(blokIds.length ? { followingId: { notIn: blokIds } } : {}),
+          following: { isBanned: false },
+        }
+        ;[items, total] = await Promise.all([
           prisma.follow.findMany({
-            where: { followerId: userId },
+            where: whereFing,
             select: { createdAt: true, following: { select: SAFE_USER_SELECT } },
             orderBy: { createdAt: 'desc' },
             skip,
             take: limit
           }),
-          prisma.follow.count({ where: { followerId: userId } })
+          prisma.follow.count({ where: whereFing })
         ])
         items = items.map(f => ({ ...f.following, createdAt: f.createdAt }))
         break

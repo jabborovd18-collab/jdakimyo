@@ -40,7 +40,7 @@ export async function GET(request, { params }) {
   } catch (error) {
     console.error('[Mobile reaction detail]', error)
     return NextResponse.json(
-      { error: 'Reaksiyani yuklashda xatolik: ' + error.message },
+      { error: 'Reaksiyani yuklashda server xatosi' },
       { status: 500 }
     )
   }

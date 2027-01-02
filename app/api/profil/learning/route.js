@@ -151,17 +151,6 @@ export async function POST(request) {
       )
     }
 
-    const existingCount = await prisma.assignmentSubmission.count({
-      where: { assignmentId, studentId }
-    })
-
-    if (assignment.maxAttempts !== 99 && existingCount >= assignment.maxAttempts) {
-      return NextResponse.json(
-        { error: `Urinishlar soni tugagan (${assignment.maxAttempts} marta)` },
-        { status: 400 }
-      )
-    }
-
     if (assignment.requireFile && fileUrls.length === 0) {
       return NextResponse.json(
         { error: 'Ushbu vazifa uchun fayl yuklash majburiy' },
@@ -176,17 +165,32 @@ export async function POST(request) {
       )
     }
 
-    const submission = await prisma.assignmentSubmission.create({
-      data: {
-        assignmentId,
-        studentId,
-        textAnswer: textAnswer || null,
-        fileUrls: fileUrls.length > 0 ? fileUrls : null,
-        status: 'pending',
-        attemptNumber: existingCount + 1,
-        isLate,
-      }
-    })
+    const safeTextAnswer = textAnswer ? String(textAnswer).slice(0, 10_000) : null
+
+    const submission = await prisma.$transaction(
+      async (tx) => {
+        const existingCount = await tx.assignmentSubmission.count({
+          where: { assignmentId, studentId },
+        })
+        if (assignment.maxAttempts !== 99 && existingCount >= assignment.maxAttempts) {
+          const err = new Error(`Urinishlar soni tugagan (${assignment.maxAttempts} marta)`)
+          err.statusCode = 400
+          throw err
+        }
+        return tx.assignmentSubmission.create({
+          data: {
+            assignmentId,
+            studentId,
+            textAnswer: safeTextAnswer,
+            fileUrls: fileUrls.length > 0 ? fileUrls : null,
+            status: 'pending',
+            attemptNumber: existingCount + 1,
+            isLate,
+          },
+        })
+      },
+      { isolationLevel: 'Serializable' },
+    )
 
     const studentName = session.user.fullName || session.user.name || session.user.username || 'Talaba'
     createNotification({
@@ -205,6 +209,9 @@ export async function POST(request) {
       message: '✓ Vazifa javobingiz ustozga yuborildi!'
     })
   } catch (error) {
+    if (error?.statusCode) {
+      return NextResponse.json({ error: error.message }, { status: error.statusCode })
+    }
     console.error('[Profile learning POST]', error)
     return NextResponse.json({ error: 'Vazifani yuborishda xatolik yuz berdi' }, { status: 500 })
   }

@@ -96,6 +96,20 @@ export async function GET(request, { params }) {
     })
 
     const expired = quiz.deadline ? new Date(quiz.deadline) < new Date() : false
+    const canSubmit =
+      !expired && quiz.questions.length > 0 && submissions.length < quiz.maxAttempts
+
+    let boshlandiAt = null
+    if (canSubmit && Number(quiz.timeLimit) > 0) {
+      const taymerKalit = `yozma:${studentId}:${id}:${submissions.length}`
+      const yozuv = await prisma.imtihonBoshlanish.upsert({
+        where: { kalit: taymerKalit },
+        create: { kalit: taymerKalit, userId: studentId, tur: 'yozma', imtihonId: id },
+        update: {},
+        select: { boshlandiAt: true },
+      })
+      boshlandiAt = yozuv?.boshlandiAt || null
+    }
 
     return NextResponse.json({
       success: true,
@@ -115,12 +129,12 @@ export async function GET(request, { params }) {
       mySubmissions: submissions,
       attemptsUsed: submissions.length,
       expired,
-      canSubmit:
-        !expired && quiz.questions.length > 0 && submissions.length < quiz.maxAttempts,
+      canSubmit,
+      startedAt: boshlandiAt,
     })
   } catch (error) {
     console.error('[Talaba yopiq quiz GET]', error)
-    return NextResponse.json({ error: error.message }, { status: 500 })
+    return NextResponse.json({ error: 'Server xatosi' }, { status: 500 })
   }
 }
 
@@ -161,14 +175,19 @@ export async function POST(request, { params }) {
       return NextResponse.json({ error: 'Javoblar yuborilmadi' }, { status: 400 })
     }
 
-    // Faqat shu quizga tegishli savollarga javoblarni qabul qilamiz
+    // Faqat shu quizga tegishli savollarga javoblarni qabul qilamiz (dedup + uzunlik/hajm limiti)
     const questionIds = new Set(quiz.questions.map((q) => q.id))
-    const answers = body.answers
-      .filter((a) => a && questionIds.has(a.questionId))
-      .map((a) => ({
-        questionId: a.questionId,
-        answer: typeof a.answer === 'string' ? a.answer.trim() : '',
-      }))
+    const korilganSavollar = new Set()
+    const answers = []
+    for (const a of body.answers) {
+      if (!a || !questionIds.has(a.questionId) || korilganSavollar.has(a.questionId)) continue
+      korilganSavollar.add(a.questionId)
+      const matn = typeof a.answer === 'string' ? a.answer.trim().slice(0, 10_000) : ''
+      answers.push({ questionId: a.questionId, answer: matn })
+    }
+    if (Buffer.byteLength(JSON.stringify(answers), 'utf8') > 256 * 1024) {
+      return NextResponse.json({ error: 'Javoblar hajmi juda katta' }, { status: 413 })
+    }
 
     if (answers.length === 0) {
       return NextResponse.json(
@@ -191,21 +210,53 @@ export async function POST(request, { params }) {
             err.statusCode = 400
             throw err
           }
+
+          let serverTimeSpent = Number.isFinite(Number(body.timeSpent))
+            ? Math.max(0, Math.min(24 * 60 * 60, Math.floor(Number(body.timeSpent))))
+            : 0
+          const hasTimeLimit = Number(quiz.timeLimit) > 0
+          const taymerKalit = `yozma:${studentId}:${id}:${used}`
+
+          if (hasTimeLimit) {
+            const bosh = await tx.imtihonBoshlanish.findUnique({
+              where: { kalit: taymerKalit },
+              select: { boshlandiAt: true },
+            })
+            if (!bosh?.boshlandiAt) {
+              const err = new Error('Imtihon vaqti tugagan yoki test rasmiy boshlanmagan')
+              err.statusCode = 400
+              throw err
+            }
+            const otganSoniya = Math.max(
+              0,
+              Math.floor((Date.now() - new Date(bosh.boshlandiAt).getTime()) / 1000),
+            )
+            if (otganSoniya > Number(quiz.timeLimit) * 60 + 60) {
+              const err = new Error('Imtihon vaqti tugagan yoki test rasmiy boshlanmagan')
+              err.statusCode = 400
+              throw err
+            }
+            serverTimeSpent = otganSoniya
+          }
+
           const created = await tx.closedQuizSubmission.create({
             data: {
               quizId: id,
               studentId,
               answers,
               maxScore: quiz.maxScore,
-              timeSpent: Number.isFinite(Number(body.timeSpent))
-                ? Math.max(0, Math.min(24 * 60 * 60, Math.floor(Number(body.timeSpent))))
-                : 0,
+              timeSpent: serverTimeSpent,
               status: 'pending',
             },
           })
+
+          if (hasTimeLimit) {
+            await tx.imtihonBoshlanish.deleteMany({ where: { kalit: taymerKalit } })
+          }
+
           return { created, used }
         },
-        { isolationLevel: 'Serializable' },
+        { isolationLevel: 'Serializable', maxWait: 10_000, timeout: 25_000 },
       )
       submission = txRes.created
       usedBefore = txRes.used
@@ -224,6 +275,6 @@ export async function POST(request, { params }) {
     })
   } catch (error) {
     console.error('[Talaba yopiq quiz POST]', error)
-    return NextResponse.json({ error: error.message }, { status: 500 })
+    return NextResponse.json({ error: 'Server xatosi' }, { status: 500 })
   }
 }

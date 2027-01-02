@@ -55,4 +55,5 @@ export async function tavsifQoy() { return { ok: true } }
 export async function webhookQoy() { return { ok: true } }
 export async function nusxaYubor() { return { ok: true } }
 export async function guruhAzolari() { return { ok: true, result: [] } }
+export async function guruhAdminmi() { return true }
 export async function webhookHolati() { return { ok: true } }

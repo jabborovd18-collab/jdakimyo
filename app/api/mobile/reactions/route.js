@@ -92,7 +92,7 @@ export async function GET(request) {
   } catch (error) {
     console.error('[Mobile reactions]', error)
     return NextResponse.json(
-      { error: 'Reaksiyalarni yuklashda xatolik: ' + error.message },
+      { error: 'Reaksiyalarni yuklashda server xatosi' },
       { status: 500 }
     )
   }

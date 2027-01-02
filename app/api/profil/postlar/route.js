@@ -266,7 +266,7 @@ export async function POST(request) {
       await postTeginiSaqla(post.id, tanlanganTeg)
     }
 
-    const [obunachilar, muallif, dostliklar] = await Promise.all([
+    const [obunachilar, muallif, dostliklar, bloklar] = await Promise.all([
       prisma.follow.findMany({
         where: { followingId: session.user.id },
         select: { followerId: true },
@@ -279,7 +279,12 @@ export async function POST(request) {
         where: { OR: [{ user1Id: session.user.id }, { user2Id: session.user.id }] },
         select: { user1Id: true, user2Id: true },
       }),
+      prisma.userBlock.findMany({
+        where: { OR: [{ blockerId: session.user.id }, { blockedId: session.user.id }] },
+        select: { blockerId: true, blockedId: true },
+      }),
     ])
+    const blokSet = new Set(bloklar.map((b) => (b.blockerId === session.user.id ? b.blockedId : b.blockerId)))
 
     const dostIdlar = dostliklar.map((d) =>
       d.user1Id === session.user.id ? d.user2Id : d.user1Id
@@ -288,7 +293,7 @@ export async function POST(request) {
       obunachiIdlar: obunachilar.map((o) => o.followerId),
       dostIdlar,
       maxfiylik: tozala(muallif?.privacySettings),
-    })
+    }).filter((id) => !blokSet.has(id))
 
     await xabarYuborKopga(xabarOluvchilar, {
       turi: 'post',
@@ -465,9 +470,10 @@ export async function PUT(request) {
     })
   } catch (error) {
     console.error('[Profil postlar PUT]', error)
+    const prismaXato = /^P\d+/.test(String(error?.code || '')) || /prisma/i.test(String(error?.name || ''))
     return NextResponse.json(
-      { error: error.message || 'Amalni bajarib bo‘lmadi' },
-      { status: 400 }
+      { error: prismaXato ? 'Server xatosi' : error.message || 'Amalni bajarib bo‘lmadi' },
+      { status: prismaXato ? 500 : 400 }
     )
   }
 }

@@ -286,10 +286,9 @@ export async function GET(request) {
           toplamId: t.toplamId,
           userId: t.userId,
           user: t.user
-            ? {
-                ...t.user,
-                email: huquq.foydalanuvchilar ? t.user.email : null,
-              }
+            ? huquq.foydalanuvchilar
+              ? { ...t.user }
+              : { id: t.user.id, username: null, fullName: 'O‘quvchi', email: null }
             : null,
           toplam,
           qaytaKorish: Boolean(meta.savollarHash && !kalitMos(meta.savollarHash, versiyalar.get(t.toplamId))),

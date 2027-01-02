@@ -5,7 +5,7 @@ import { NextResponse } from 'next/server'
 import { ilovaSessiyaOl } from '@/lib/ilova-sessiya'
 import { prisma } from '@/lib/prisma'
 import { ILOVA_ROBOTS_SARLAVHA } from '@/lib/ilova-kurs'
-import { arenaLpQosh, arenaProfilFormatla } from '@/lib/ilova-arena-lp'
+import { arenaLpQosh, arenaProfilFormatla, toshkentSanaKaliti } from '@/lib/ilova-arena-lp'
 import { tezlikOshdimiDb } from '@/lib/tezlik-cheklov'
 import {
   KROSSVORD_MIN_VAQT_MS,
@@ -29,6 +29,7 @@ function sorovLimitModelOl() {
 
 const CW_DAQIQA_OYNA_MS = 60_000
 const CW_DAQIQA_MAX = 6
+const CW_KUNLIK_MAX = 8
 const CW_POST_TEZLIK = [{ soni: 20, oynaMs: 60_000, xabar: 'Juda tez tekshirilmoqda, biroz kuting' }]
 const CW_LP_TEZLIK = [{ soni: CW_DAQIQA_MAX, oynaMs: CW_DAQIQA_OYNA_MS, xabar: 'Juda tez ketma-ket topshirildi, 1 daqiqa kuting' }]
 
@@ -196,23 +197,36 @@ export async function POST(request) {
       )
     }
 
-    const natija = await prisma.$transaction((tx) =>
-      arenaLpQosh(tx, {
-        userId,
-        oyin: 'krossvord',
-        sabab: 'oyin_yakun',
-        miqdor: 1,
-        takroriy: false,
-        noyobKalit,
-        meta: {
-          k: etalon.k,
-          nomi: etalon.nomi,
-          sinf: etalon.sinf,
-          num: etalon.num,
-          sozSoni: etalon.sozlar.length,
-          hints,
-        },
-      }),
+    const kunBoshi = new Date(`${toshkentSanaKaliti()}T00:00:00+05:00`)
+    const bugungiSoni = await prisma.ilovaArenaLpJurnal.count({
+      where: { userId, oyin: 'krossvord', yaratilganAt: { gte: kunBoshi } },
+    })
+    if (bugungiSoni >= CW_KUNLIK_MAX) {
+      return NextResponse.json(
+        { error: `Kunlik yangi krossvord LP limiti (${CW_KUNLIK_MAX} ta) tugadi, ertaga davom eting` },
+        { status: 429, headers: ILOVA_ROBOTS_SARLAVHA },
+      )
+    }
+
+    const natija = await prisma.$transaction(
+      (tx) =>
+        arenaLpQosh(tx, {
+          userId,
+          oyin: 'krossvord',
+          sabab: 'oyin_yakun',
+          miqdor: 1,
+          takroriy: false,
+          noyobKalit,
+          meta: {
+            k: etalon.k,
+            nomi: etalon.nomi,
+            sinf: etalon.sinf,
+            num: etalon.num,
+            sozSoni: etalon.sozlar.length,
+            hints,
+          },
+        }),
+      { maxWait: 10_000, timeout: 25_000 },
     )
 
     return NextResponse.json(

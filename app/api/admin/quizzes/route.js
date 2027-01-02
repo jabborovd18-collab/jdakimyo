@@ -20,8 +20,8 @@ export async function GET(request) {
     const category = searchParams.get('category') || ''
     const difficulty = searchParams.get('difficulty') || ''
     const search = searchParams.get('search') || ''
-    const page = parseInt(searchParams.get('page') || '1')
-    const limit = parseInt(searchParams.get('limit') || '20')
+    const page = Math.max(1, Math.min(10_000, Number.parseInt(searchParams.get('page') || '1', 10) || 1))
+    const limit = Math.max(1, Math.min(100, Number.parseInt(searchParams.get('limit') || '20', 10) || 20))
 
     const where = {}
 
@@ -63,7 +63,7 @@ export async function GET(request) {
     })
   } catch (error) {
     console.error('[Admin Quizzes GET]', error)
-    return NextResponse.json({ error: error.message }, { status: 500 })
+    return NextResponse.json({ error: 'Server xatosi' }, { status: 500 })
   }
 }
 
@@ -129,7 +129,7 @@ export async function POST(request) {
     })
   } catch (error) {
     console.error('[Admin Quizzes POST]', error)
-    return NextResponse.json({ error: error.message }, { status: 500 })
+    return NextResponse.json({ error: 'Server xatosi' }, { status: 500 })
   }
 }
 
@@ -185,7 +185,7 @@ export async function PUT(request) {
     })
   } catch (error) {
     console.error('[Admin Quizzes PUT]', error)
-    return NextResponse.json({ error: error.message }, { status: 500 })
+    return NextResponse.json({ error: 'Server xatosi' }, { status: 500 })
   }
 }
 
@@ -232,6 +232,6 @@ export async function DELETE(request) {
     })
   } catch (error) {
     console.error('[Admin Quizzes DELETE]', error)
-    return NextResponse.json({ error: error.message }, { status: 500 })
+    return NextResponse.json({ error: 'Server xatosi' }, { status: 500 })
   }
 }

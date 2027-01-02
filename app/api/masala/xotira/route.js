@@ -134,6 +134,24 @@ export async function PUT(request) {
   }
 
   try {
+    const { prisma } = await import("@/lib/prisma");
+    const { tezlikOshdimiDb } = await import("@/lib/tezlik-cheklov");
+    const dbUser = await prisma.user.findUnique({
+      where: { id: session.user.id },
+      select: { isBanned: true },
+    });
+    if (!dbUser || dbUser.isBanned) {
+      return NextResponse.json({ xato: "Kirish cheklangan" }, { status: 403 });
+    }
+    const cheklov = await tezlikOshdimiDb(
+      `masala_xotira_put:${session.user.id}`,
+      [{ soni: 15, oynaMs: 60_000, xabar: "Juda tez saqlanmoqda, biroz kuting." }],
+      prisma,
+    ).catch(() => null);
+    if (cheklov) {
+      return NextResponse.json({ xato: cheklov }, { status: 429 });
+    }
+
     const matn = await request.text();
     if (Buffer.byteLength(matn, "utf8") > 2 * 1024 * 1024) {
       return NextResponse.json({ xato: "Xotira nusxasi 2 MB dan oshmasligi kerak" }, { status: 413 });

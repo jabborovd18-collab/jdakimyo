@@ -92,7 +92,7 @@ export async function GET(request) {
   } catch (error) {
     console.error('[Talaba yopiq quiz ro\'yxati]', error)
     return NextResponse.json(
-      { error: 'Quizlarni yuklashda xatolik: ' + error.message },
+      { error: 'Quizlarni yuklashda server xatosi' },
       { status: 500 }
     )
   }

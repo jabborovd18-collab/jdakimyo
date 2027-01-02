@@ -142,7 +142,7 @@ export async function GET(request) {
   } catch (error) {
     console.error('[Mobile home]', error)
     return NextResponse.json(
-      { error: 'Ma\'lumotlarni yuklashda xatolik: ' + error.message },
+      { error: "Ma'lumotlarni yuklashda server xatosi" },
       { status: 500 }
     )
   }

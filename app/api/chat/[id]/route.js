@@ -13,6 +13,7 @@ import {
 } from '@/lib/chat'
 import { xabarYubor } from '@/lib/bildirishnoma'
 import { doskaBloklaJavob } from '@/lib/doska-himoya'
+import { tezlikOshdimiDb } from '@/lib/tezlik-cheklov'
 
 async function suhbatniTekshir(id, menId) {
   const suhbat = await prisma.conversation.findUnique({
@@ -76,7 +77,10 @@ export async function GET(request, { params }) {
         qadalganVaqt,
         odam,
       },
-      blok,
+      blok: {
+        menBlokladim: Boolean(blok.menBlokladim),
+        yozishMumkin: !blok.menBlokladim && !blok.meniBlokladi,
+      },
       xabarlar: xabarlar.map((x) => ({
         id: x.id,
         matn: x.ochirilgan ? null : x.matn,
@@ -99,7 +103,7 @@ export async function GET(request, { params }) {
       return NextResponse.json({ error: error.message }, { status: error.status })
     }
     console.error('[Chat suhbat GET]', error)
-    return NextResponse.json({ error: error.message }, { status: 500 })
+    return NextResponse.json({ error: 'Suhbatni yuklashda xatolik' }, { status: 500 })
   }
 }
 
@@ -111,6 +115,13 @@ export async function POST(request, { params }) {
     }
     const doskaXato = doskaBloklaJavob(session, 'Elektron doskada shaxsiy chat yopiq')
     if (doskaXato) return doskaXato
+
+    const cheklov = await tezlikOshdimiDb(
+      `chat_msg:${session.user.id}`,
+      [{ soni: 30, oynaMs: 60_000, xabar: 'Juda tez xabar yuborilmoqda, biroz kuting.' }],
+      prisma,
+    ).catch(() => null)
+    if (cheklov) return NextResponse.json({ error: cheklov }, { status: 429 })
 
     const { id } = await params
     const menId = session.user.id
@@ -203,7 +214,7 @@ export async function POST(request, { params }) {
       return NextResponse.json({ error: error.message }, { status: error.status })
     }
     console.error('[Chat xabar POST]', error)
-    return NextResponse.json({ error: error.message }, { status: 500 })
+    return NextResponse.json({ error: 'Xabar yuborishda xatolik' }, { status: 500 })
   }
 }
 
@@ -308,7 +319,7 @@ export async function PUT(request, { params }) {
       return NextResponse.json({ error: error.message }, { status: error.status })
     }
     console.error('[Chat suhbat PUT]', error)
-    return NextResponse.json({ error: error.message }, { status: 500 })
+    return NextResponse.json({ error: 'Server xatosi' }, { status: 500 })
   }
 }
 
@@ -345,6 +356,6 @@ export async function DELETE(request, { params }) {
       return NextResponse.json({ error: error.message }, { status: error.status })
     }
     console.error('[Chat xabar DELETE]', error)
-    return NextResponse.json({ error: error.message }, { status: 500 })
+    return NextResponse.json({ error: 'Server xatosi' }, { status: 500 })
   }
 }

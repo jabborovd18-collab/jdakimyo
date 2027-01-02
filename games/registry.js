@@ -34,6 +34,38 @@ export const ARENA_OYIN_REESTRI = [
     tartib: 1,
   },
   {
+    slug: 'formula-sprint',
+    adapter: 'module',
+    nomi: 'Formula Sprint',
+    qisqaNom: 'Sprint',
+    tavsif: '60 soniyalik tezlik o‘yini',
+    kategoriya: 'reaksiya',
+    muqova: '/ilova/arena/cover5.webp',
+    fonRasm: '/ilova/arena/a7.webp',
+    rang: '#34f5c5',
+    badge: 'Yangi',
+    reytingTuri: 'ball', // IlovaArenaOyinHolat (universal jadval)
+    featured: false,
+    faol: true,
+    tartib: 2,
+  },
+  {
+    slug: 'kimyo-haqiqat',
+    adapter: 'module',
+    nomi: 'Kimyo Haqiqat',
+    qisqaNom: 'Haqiqat',
+    tavsif: 'To‘g‘ri yoki yolg‘on',
+    kategoriya: 'reaksiya',
+    muqova: '/ilova/arena/cover6.webp',
+    fonRasm: '/ilova/arena/a3.webp',
+    rang: '#38bdf8',
+    badge: 'Yangi',
+    reytingTuri: 'ball',
+    featured: false,
+    faol: true,
+    tartib: 3,
+  },
+  {
     slug: 'pazl',
     legacyIndex: 1,
     adapter: 'legacy-iframe',
@@ -47,7 +79,7 @@ export const ARENA_OYIN_REESTRI = [
     reytingTuri: 'lp-oyin', // IlovaArenaLpJurnal (oyin = 'pazl')
     featured: false,
     faol: true,
-    tartib: 2,
+    tartib: 4,
   },
   {
     slug: 'redox',
@@ -63,7 +95,7 @@ export const ARENA_OYIN_REESTRI = [
     reytingTuri: 'lp-oyin',
     featured: false,
     faol: true,
-    tartib: 3,
+    tartib: 5,
   },
   {
     slug: 'krossvord',
@@ -79,7 +111,7 @@ export const ARENA_OYIN_REESTRI = [
     reytingTuri: 'lp-oyin',
     featured: false,
     faol: true,
-    tartib: 4,
+    tartib: 6,
   },
   {
     slug: 'sirli-element',
@@ -95,7 +127,7 @@ export const ARENA_OYIN_REESTRI = [
     reytingTuri: 'lp-oyin',
     featured: false,
     faol: true,
-    tartib: 5,
+    tartib: 7,
   },
 ]
 

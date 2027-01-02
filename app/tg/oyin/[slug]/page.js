@@ -1,7 +1,7 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
-import { useParams, useRouter } from 'next/navigation'
+import { Suspense, useCallback, useEffect, useState } from 'react'
+import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import { oyinTop } from '@/games/registry'
 import { modulOyinYuklovchi } from '@/games/loaders'
 import LegacyArenaRunner from '@/games/_sdk/LegacyArenaRunner'
@@ -9,23 +9,46 @@ import GameShell from '@/games/_sdk/GameShell'
 import { useTgMiniApp } from '../../TgMiniAppProvider'
 import css from '../../TgArena.module.css'
 
-export default function TgOyinSahifa() {
+function TgOyinIchki() {
   const params = useParams()
+  const searchParams = useSearchParams()
   const router = useRouter()
-  const { holat, user, arenaProfil, tema, profilYangila, yangila, tg } = useTgMiniApp()
+  const {
+    holat,
+    user,
+    arenaProfil,
+    tema,
+    profilYangila,
+    kunlikYangila,
+    tokenYangila,
+    setFaolTab,
+    yangila,
+    tg,
+    sfx,
+  } = useTgMiniApp()
 
   const slug = Array.isArray(params?.slug) ? params.slug[0] : params?.slug || ''
+  const challengeKod = String(searchParams?.get('chal') || '').trim().toUpperCase()
   const oyin = oyinTop(slug)
   const [ModulKomp, setModulKomp] = useState(null)
   const [yuklashXato, setYuklashXato] = useState(false)
 
   const orqaga = useCallback(() => {
+    sfx?.tugma?.()
     tg.haptic.tap()
+    tg.setClosingConfirmation?.(false)
     yangila()
     router.push('/tg')
-  }, [router, tg.haptic, yangila])
+  }, [router, tg, yangila, sfx])
 
-  // Modulli (kelajakdagi) o'yinlarni dinamik yuklash
+  const reytingOch = useCallback(() => {
+    sfx?.tugma?.()
+    tg.setClosingConfirmation?.(false)
+    setFaolTab('reyting')
+    yangila()
+    router.push('/tg')
+  }, [router, tg, setFaolTab, yangila, sfx])
+
   useEffect(() => {
     if (!oyin || oyin.adapter === 'legacy-iframe') return undefined
     let faol = true
@@ -46,7 +69,6 @@ export default function TgOyinSahifa() {
     }
   }, [oyin])
 
-  // Telegram native BackButton (legacy runner o'zi ichki arenaBack bilan boshqaradi)
   useEffect(() => {
     if (!oyin || oyin.adapter === 'legacy-iframe') return undefined
     return tg.setBackButton(orqaga)
@@ -90,7 +112,7 @@ export default function TgOyinSahifa() {
         nomi={oyin.nomi}
         hisob={user?.id || user?.userId || 'tg'}
         tema={tema}
-        tg={tg}
+        tg={{ ...tg, onAuthRetry: async () => (await tokenYangila()).ok }}
         onYopish={orqaga}
         onArenaProfilYangilandi={profilYangila}
       />
@@ -102,8 +124,10 @@ export default function TgOyinSahifa() {
       nomi={oyin.nomi}
       jamiLp={arenaProfil?.jamiLp ?? 0}
       ligaNomi={arenaProfil?.ligaNomi || 'Bronza'}
+      fonRasm={oyin.fonRasm}
+      sfx={sfx}
       onOrqaga={orqaga}
-      onUlashish={() => tg.shareDeepLink(`oyin_${oyin.slug}`, `🧪 ${oyin.nomi} o‘yinida bellashamiz!`)}
+      onUlashish={() => tg.shareDeepLink(`oyin_${oyin.slug}`, `${oyin.nomi} o‘yinida bellashamiz!`)}
     >
       {yuklashXato ? (
         <div className={css.markazHolat}>
@@ -119,7 +143,11 @@ export default function TgOyinSahifa() {
           arenaProfil={arenaProfil}
           tema={tema}
           tg={tg}
+          sfx={sfx}
+          challengeKod={challengeKod}
           onProfilYangilandi={profilYangila}
+          onKunlikYangilandi={kunlikYangila}
+          onReytingOch={reytingOch}
           onYopish={orqaga}
         />
       ) : (
@@ -128,5 +156,19 @@ export default function TgOyinSahifa() {
         </div>
       )}
     </GameShell>
+  )
+}
+
+export default function TgOyinSahifa() {
+  return (
+    <Suspense
+      fallback={
+        <main className={css.markazHolat}>
+          <p style={{ fontSize: 14, fontWeight: 700, color: 'var(--tg-muted)' }}>O‘yin ochilmoqda…</p>
+        </main>
+      }
+    >
+      <TgOyinIchki />
+    </Suspense>
   )
 }

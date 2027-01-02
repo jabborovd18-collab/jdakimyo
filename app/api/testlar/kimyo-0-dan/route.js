@@ -76,11 +76,11 @@ async function topshirish(tana) {
     }
     const baho = kursJavoblariniBahola(test.savollar, urinish.javoblar, urinish.savolTartibi)
     const haliOchiq = new Date() < new Date(test.yopiladi)
-    const xavfsizBaho = haliOchiq && Array.isArray(baho?.xatolar)
+    const xavfsizBaho = haliOchiq
       ? {
           ...baho,
           kalitYopiq: true,
-          xatolar: baho.xatolar.map(({ togri: _t, ...qolgan }) => qolgan),
+          xatolar: [],
         }
       : baho
     return Response.json({ ...xavfsizBaho, ball: urinish.ball, topshirildi: urinish.topshirildi })

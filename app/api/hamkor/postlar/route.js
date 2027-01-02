@@ -12,6 +12,7 @@ import { isPartnerRole } from '@/lib/roles'
 import { KanalXatosi, kanalimniOl, sorovdanKanalId } from '@/lib/kanal'
 import { xabarYuborKopga } from '@/lib/bildirishnoma'
 import { doskaBloklaJavob } from '@/lib/doska-himoya'
+import { xavfsizPublicHavola } from '@/lib/xavfsiz'
 
 /**
  * @param {Request} [request] Tanlangan kanalni aniqlash uchun. Berilmasa
@@ -34,7 +35,8 @@ async function kanalTekshir(request = null, body = null) {
     return { kanal: await kanalimniOl(session.user.id, kanalId), user: session.user }
   } catch (e) {
     const status = e instanceof KanalXatosi ? e.status : 500
-    return { xato: NextResponse.json({ error: e.message }, { status }) }
+    const xabar = e instanceof KanalXatosi ? e.message : 'Server xatosi'
+    return { xato: NextResponse.json({ error: xabar }, { status }) }
   }
 }
 
@@ -83,12 +85,20 @@ export async function POST(request) {
       return NextResponse.json({ error: 'Sarlavha va matn majburiy' }, { status: 400 })
     }
 
+    let tozaRasm = null
+    if (typeof rasm === 'string' && rasm.trim()) {
+      tozaRasm = xavfsizPublicHavola(rasm, { maxLen: 512 })
+      if (!tozaRasm) {
+        return NextResponse.json({ error: 'Rasm havolasi yaroqsiz' }, { status: 400 })
+      }
+    }
+
     const post = await prisma.channelPost.create({
       data: {
         channelId: kanal.id,
         sarlavha: sarlavha.trim().slice(0, 200),
-        matn: matn.trim(),
-        rasm: rasm?.trim() || null,
+        matn: matn.trim().slice(0, 15_000),
+        rasm: tozaRasm,
         nashr: nashr !== false,
       },
     })
@@ -102,7 +112,7 @@ export async function POST(request) {
     })
   } catch (error) {
     console.error('[Hamkor postlar POST]', error)
-    return NextResponse.json({ error: error.message }, { status: 500 })
+    return NextResponse.json({ error: 'Server xatosi' }, { status: 500 })
   }
 }
 
@@ -120,12 +130,24 @@ export async function PUT(request) {
     const mavjud = await prisma.channelPost.findFirst({ where: { id, channelId: kanal.id } })
     if (!mavjud) return NextResponse.json({ error: 'Post topilmadi' }, { status: 404 })
 
+    let tozaRasm
+    if (rasm !== undefined) {
+      if (typeof rasm === 'string' && rasm.trim()) {
+        tozaRasm = xavfsizPublicHavola(rasm, { maxLen: 512 })
+        if (!tozaRasm) {
+          return NextResponse.json({ error: 'Rasm havolasi yaroqsiz' }, { status: 400 })
+        }
+      } else {
+        tozaRasm = null
+      }
+    }
+
     const post = await prisma.channelPost.update({
       where: { id },
       data: {
         ...(sarlavha?.trim() ? { sarlavha: sarlavha.trim().slice(0, 200) } : {}),
-        ...(matn?.trim() ? { matn: matn.trim() } : {}),
-        ...(rasm !== undefined ? { rasm: rasm?.trim() || null } : {}),
+        ...(matn?.trim() ? { matn: matn.trim().slice(0, 15_000) } : {}),
+        ...(tozaRasm !== undefined ? { rasm: tozaRasm } : {}),
         ...(nashr !== undefined ? { nashr: Boolean(nashr) } : {}),
       },
     })
@@ -136,7 +158,7 @@ export async function PUT(request) {
     return NextResponse.json({ success: true, post, message: '✓ Post yangilandi' })
   } catch (error) {
     console.error('[Hamkor postlar PUT]', error)
-    return NextResponse.json({ error: error.message }, { status: 500 })
+    return NextResponse.json({ error: 'Server xatosi' }, { status: 500 })
   }
 }
 
@@ -157,6 +179,6 @@ export async function DELETE(request) {
     return NextResponse.json({ success: true, message: '✓ Post o\'chirildi' })
   } catch (error) {
     console.error('[Hamkor postlar DELETE]', error)
-    return NextResponse.json({ error: error.message }, { status: 500 })
+    return NextResponse.json({ error: 'Server xatosi' }, { status: 500 })
   }
 }

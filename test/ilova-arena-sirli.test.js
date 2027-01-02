@@ -12,6 +12,7 @@ const { mockState, resetMocks } = await import('./helpers/mocks/state.mjs')
 const sirliRoute = await import('@/app/api/ilova/kurs/arena-sirli/route')
 const lpRoute = await import('@/app/api/ilova/kurs/arena-lp/route')
 const sirliLib = await import('@/lib/ilova-sirli-element')
+const { tezlikJurnaliniTozala } = await import('@/lib/tezlik-cheklov')
 const { default: arenaHtml } = await import('@/app/ilova/kurs/arenaOyinlar')
 
 function reqJson(url, body = null, method = 'POST') {
@@ -123,6 +124,7 @@ describe('/api/ilova/kurs/arena-sirli 3 pog‘onali ishora, verifikatsiya va LP'
 
   beforeEach(() => {
     resetMocks()
+    tezlikJurnaliniTozala()
     db = createSirliPrisma()
     mockState.prisma = db.tx
     mockState.session = { user: { id: 'u1', role: 'bakalavr' } }

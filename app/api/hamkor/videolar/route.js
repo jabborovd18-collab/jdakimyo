@@ -33,7 +33,8 @@ async function kanalTekshir(request = null, body = null) {
     return { kanal: await kanalimniOl(session.user.id, kanalId) }
   } catch (e) {
     const status = e instanceof KanalXatosi ? e.status : 500
-    return { xato: NextResponse.json({ error: e.message }, { status }) }
+    const xabar = e instanceof KanalXatosi ? e.message : 'Server xatosi'
+    return { xato: NextResponse.json({ error: xabar }, { status }) }
   }
 }
 
@@ -84,7 +85,7 @@ export async function POST(request) {
     return NextResponse.json({ success: true, video, message: '✓ Video qo\'shildi' })
   } catch (error) {
     console.error('[Hamkor videolar POST]', error)
-    return NextResponse.json({ error: error.message }, { status: 500 })
+    return NextResponse.json({ error: 'Server xatosi' }, { status: 500 })
   }
 }
 
@@ -134,7 +135,7 @@ export async function PUT(request) {
     return NextResponse.json({ success: true, video, message: '✓ Video yangilandi' })
   } catch (error) {
     console.error('[Hamkor videolar PUT]', error)
-    return NextResponse.json({ error: error.message }, { status: 500 })
+    return NextResponse.json({ error: 'Server xatosi' }, { status: 500 })
   }
 }
 
@@ -155,6 +156,6 @@ export async function DELETE(request) {
     return NextResponse.json({ success: true, message: '✓ Video o\'chirildi' })
   } catch (error) {
     console.error('[Hamkor videolar DELETE]', error)
-    return NextResponse.json({ error: error.message }, { status: 500 })
+    return NextResponse.json({ error: 'Server xatosi' }, { status: 500 })
   }
 }

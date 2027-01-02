@@ -92,18 +92,33 @@ export async function POST(request) {
 
     const eski = ochSessiya(body?.token, sir)
     const endsAtMs = imtihon?.endsAt ? new Date(imtihon.endsAt).getTime() : Infinity
-    const davomEtadi =
-      eski &&
-      eski.slug === slug &&
-      eski.uid === uid &&
-      hozir < eski.tugash &&
-      (!jadvalRejimi || hozir <= endsAtMs)
+    const boshlanishKalit = `ms:${uid}:${slug}`
+    const dbBosh = !superadminmi
+      ? await prisma.imtihonBoshlanish.findUnique({ where: { kalit: boshlanishKalit } }).catch(() => null)
+      : null
+    const dbFaol = dbBosh && (jadvalRejimi || dbBosh.tugaydiAt.getTime() > hozir)
 
     let token = body?.token
     let tugash = eski?.tugash
     let sid = eski?.sid
 
-    if (!davomEtadi) {
+    if (dbFaol) {
+      sid = dbBosh.sessiyaId
+      const boshMs = dbBosh.boshlanganAt.getTime()
+      tugash = jadvalRejimi ? Math.min(dbBosh.tugaydiAt.getTime(), endsAtMs) : dbBosh.tugaydiAt.getTime()
+      token = imzolaSessiya(
+        { sid, slug, uid, bosh: boshMs, tugash, sa: 0 },
+        sir
+      )
+    } else if (
+      superadminmi &&
+      eski &&
+      eski.slug === slug &&
+      eski.uid === uid &&
+      hozir < eski.tugash
+    ) {
+      tugash = eski.tugash
+    } else {
       const katalog = sinovKatalogi().map((v) =>
         v.slug === slug
           ? { ...v, vaqtMin: imtihon?.vaqtMin || v.vaqtMin, holat: 'ochiq' }
@@ -123,12 +138,27 @@ export async function POST(request) {
       sid = sessiya.sessiyaId
       const sessiyaTugash = sessiya.boshlanganVaqt + sessiya.vaqtSoniya * 1000
       tugash = jadvalRejimi ? Math.min(sessiyaTugash, endsAtMs) : sessiyaTugash
+      if (!superadminmi) {
+        await prisma.imtihonBoshlanish.upsert({
+          where: { kalit: boshlanishKalit },
+          create: {
+            kalit: boshlanishKalit,
+            userId: uid,
+            sessiyaId: sid,
+            boshlanganAt: new Date(sessiya.boshlanganVaqt),
+            tugaydiAt: new Date(tugash),
+          },
+          update: {
+            sessiyaId: sid,
+            boshlanganAt: new Date(sessiya.boshlanganVaqt),
+            tugaydiAt: new Date(tugash),
+          },
+        }).catch(() => {})
+      }
       token = imzolaSessiya(
         { sid, slug, uid, bosh: sessiya.boshlanganVaqt, tugash, sa: superadminmi ? 1 : 0 },
         sir
       )
-    } else if (jadvalRejimi) {
-      tugash = Math.min(eski.tugash, endsAtMs)
     }
 
     return NextResponse.json({

@@ -3,7 +3,7 @@ import { NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '../auth/[...nextauth]/route'
 import { prisma } from '@/lib/prisma'
-import { tozala } from '@/lib/maxfiylik'
+import { korinadimi, tozala } from '@/lib/maxfiylik'
 
 // POST - Obuna bo'lish (Follow)
 export async function POST(request) {
@@ -55,7 +55,16 @@ export async function POST(request) {
       )
     }
 
-    if (tozala(targetUser.privacySettings).profil === 'hech-kim') {
+    const dostBog = await prisma.friendship.findFirst({
+      where: {
+        OR: [
+          { user1Id: session.user.id, user2Id: followingId },
+          { user1Id: followingId, user2Id: session.user.id },
+        ],
+      },
+      select: { id: true },
+    })
+    if (!korinadimi(tozala(targetUser.privacySettings), 'profil', { dost: Boolean(dostBog) })) {
       return NextResponse.json(
         { error: 'Bu foydalanuvchining profili yopiq' },
         { status: 403 }

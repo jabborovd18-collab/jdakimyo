@@ -8,11 +8,27 @@ import { NextResponse } from 'next/server'
 import { getToken } from 'next-auth/jwt'
 import { doskaApiRuxsatmi } from '@/lib/doska-himoya'
 import { authMaxfiyKaliti } from '@/lib/auth-maxfiy-kalit'
+import { adminCsrfTekshir } from '@/lib/xavfsiz'
 
 export async function proxy(request) {
   const { pathname } = request.nextUrl
   if (!pathname.startsWith('/api/')) {
     return NextResponse.next()
+  }
+
+  // Markaziy fail-closed CSRF himoyasi: barcha state-changing /api/admin/* so‘rovlariga
+  const method = String(request.method || 'GET').toUpperCase()
+  if (
+    pathname.startsWith('/api/admin/') &&
+    method !== 'GET' &&
+    method !== 'HEAD' &&
+    method !== 'OPTIONS' &&
+    !adminCsrfTekshir(request)
+  ) {
+    return NextResponse.json(
+      { error: 'CSRF tekshiruvi muvaffaqiyatsiz' },
+      { status: 403 },
+    )
   }
 
   // Kirmagan foydalanuvchilar uchun JWT dekod qilmaymiz (nol yuklama)

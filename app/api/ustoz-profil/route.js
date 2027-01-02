@@ -4,6 +4,23 @@ import { getServerSession } from 'next-auth'
 import { authOptions } from '@/app/api/auth/[...nextauth]/route'
 import { prisma } from '@/lib/prisma'
 import { ustozPaneliOchiqmi } from '@/lib/roles'
+import { xavfsizPublicHavola } from '@/lib/xavfsiz'
+
+function massivChekla(qiymat, maxSoni = 30) {
+  if (!Array.isArray(qiymat)) return []
+  const kesilgan = qiymat.slice(0, maxSoni)
+  if (Buffer.byteLength(JSON.stringify(kesilgan), 'utf8') > 16_384) return []
+  return kesilgan
+}
+
+function havolaTekshirYokiNull(qiymat) {
+  if (qiymat === undefined || qiymat === null || String(qiymat).trim() === '') {
+    return { ok: true, url: null }
+  }
+  const toza = xavfsizPublicHavola(String(qiymat), { maxLen: 512 })
+  if (!toza) return { ok: false, url: null }
+  return { ok: true, url: toza }
+}
 
 // GET - O'qituvchi o'z ommaviy profilini olish (sozlash uchun)
 export async function GET() {
@@ -127,6 +144,46 @@ export async function PUT(request) {
       )
     }
 
+    if (Buffer.byteLength(JSON.stringify(data || {}), 'utf8') > 32_768) {
+      return NextResponse.json({ error: 'Profil ma’lumotlari hajmi juda katta' }, { status: 413 })
+    }
+
+    const urlMaydonlar = {}
+    for (const kalit of ['website', 'googleScholar', 'researchGate', 'orcid', 'scopus', 'coverImage']) {
+      const tek = havolaTekshirYokiNull(data[kalit])
+      if (!tek.ok) {
+        return NextResponse.json({ error: `Noto‘g‘ri havola: ${kalit}` }, { status: 400 })
+      }
+      urlMaydonlar[kalit] = tek.url
+    }
+
+    const tozaMaydonlar = {
+      title: typeof data.title === 'string' ? data.title.trim().slice(0, 120) || null : null,
+      bio: typeof data.bio === 'string' ? data.bio.trim().slice(0, 2000) || null : null,
+      university: typeof data.university === 'string' ? data.university.trim().slice(0, 160) || null : null,
+      department: typeof data.department === 'string' ? data.department.trim().slice(0, 160) || null : null,
+      position: typeof data.position === 'string' ? data.position.trim().slice(0, 120) || null : null,
+      experienceYears: son(data.experienceYears),
+      specialties: massivChekla(data.specialties),
+      education: massivChekla(data.education),
+      publications: son(data.publications),
+      citations: son(data.citations),
+      hIndex: son(data.hIndex),
+      awards: massivChekla(data.awards),
+      researchAreas: massivChekla(data.researchAreas),
+      currentProjects: massivChekla(data.currentProjects),
+      courses: massivChekla(data.courses),
+      ...urlMaydonlar,
+      showEmail: Boolean(data.showEmail ?? false),
+      showPhone: Boolean(data.showPhone ?? false),
+      showStats: Boolean(data.showStats ?? true),
+      showCourses: Boolean(data.showCourses ?? true),
+      showPublications: Boolean(data.showPublications ?? true),
+      themeColor: typeof data.themeColor === 'string' ? data.themeColor.trim().slice(0, 32) || 'purple' : 'purple',
+      bannerQuote: typeof data.bannerQuote === 'string' ? data.bannerQuote.trim().slice(0, 300) || null : null,
+      isActive: Boolean(data.isActive ?? true),
+    }
+
     // Mavjud profilni tekshirish
     const existing = await prisma.teacherPublicProfile.findUnique({
       where: { userId: session.user.id }
@@ -137,72 +194,16 @@ export async function PUT(request) {
       profile = await prisma.teacherPublicProfile.update({
         where: { userId: session.user.id },
         data: {
-          displayName: data.displayName?.trim() || null,
-          title: data.title?.trim() || null,
-          bio: data.bio?.trim() || null,
-          university: data.university?.trim() || null,
-          department: data.department?.trim() || null,
-          position: data.position?.trim() || null,
-          experienceYears: son(data.experienceYears),
-          specialties: data.specialties || [],
-          education: data.education || [],
-          publications: son(data.publications),
-          citations: son(data.citations),
-          hIndex: son(data.hIndex),
-          awards: data.awards || [],
-          researchAreas: data.researchAreas || [],
-          currentProjects: data.currentProjects || [],
-          courses: data.courses || [],
-          website: data.website?.trim() || null,
-          googleScholar: data.googleScholar?.trim() || null,
-          researchGate: data.researchGate?.trim() || null,
-          orcid: data.orcid?.trim() || null,
-          scopus: data.scopus?.trim() || null,
-          showEmail: data.showEmail ?? false,
-          showPhone: data.showPhone ?? false,
-          showStats: data.showStats ?? true,
-          showCourses: data.showCourses ?? true,
-          showPublications: data.showPublications ?? true,
-          themeColor: data.themeColor || 'purple',
-          coverImage: data.coverImage?.trim() || null,
-          bannerQuote: data.bannerQuote?.trim() || null,
-          isActive: data.isActive ?? true
+          displayName: typeof data.displayName === 'string' ? data.displayName.trim().slice(0, 100) || null : null,
+          ...tozaMaydonlar,
         }
       })
     } else {
       profile = await prisma.teacherPublicProfile.create({
         data: {
           userId: session.user.id,
-          displayName: data.displayName?.trim() || session.user.fullName || session.user.username,
-          title: data.title?.trim() || null,
-          bio: data.bio?.trim() || null,
-          university: data.university?.trim() || null,
-          department: data.department?.trim() || null,
-          position: data.position?.trim() || null,
-          experienceYears: son(data.experienceYears),
-          specialties: data.specialties || [],
-          education: data.education || [],
-          publications: son(data.publications),
-          citations: son(data.citations),
-          hIndex: son(data.hIndex),
-          awards: data.awards || [],
-          researchAreas: data.researchAreas || [],
-          currentProjects: data.currentProjects || [],
-          courses: data.courses || [],
-          website: data.website?.trim() || null,
-          googleScholar: data.googleScholar?.trim() || null,
-          researchGate: data.researchGate?.trim() || null,
-          orcid: data.orcid?.trim() || null,
-          scopus: data.scopus?.trim() || null,
-          showEmail: data.showEmail ?? false,
-          showPhone: data.showPhone ?? false,
-          showStats: data.showStats ?? true,
-          showCourses: data.showCourses ?? true,
-          showPublications: data.showPublications ?? true,
-          themeColor: data.themeColor || 'purple',
-          coverImage: data.coverImage?.trim() || null,
-          bannerQuote: data.bannerQuote?.trim() || null,
-          isActive: data.isActive ?? true
+          displayName: (typeof data.displayName === 'string' && data.displayName.trim().slice(0, 100)) || session.user.fullName || session.user.username,
+          ...tozaMaydonlar,
         }
       })
     }

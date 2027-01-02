@@ -520,4 +520,53 @@ describe('Arena LP yadrosi va /api/ilova/kurs/arena-lp + arena-2048 API', () => 
     assert.doesNotMatch(arenaHtml, /offsetWidth/)
     assert.doesNotMatch(arenaHtml, /for\(let \[i,j\] of travel\)\{[^}]*getBoundingClientRect\(\)/)
   })
+
+  test('2048 haftalik/oylik ball: joriy davr sessiyasi yangilaydi, eski hafta sessiyasi carry-over qilmaydi', async () => {
+    const startRes = await arena2048Route.POST(reqJson('http://localhost/api/ilova/kurs/arena-2048', { action: 'boshlash' }))
+    assert.equal(startRes.status, 200)
+    const startData = await startRes.json()
+    const joriyHafta = libLp.haftaKodOl()
+    const joriyMavsum = libLp.mavsumKodOl()
+    assert.equal(db.games2048.get('u1').sessiyaHaftaKod, joriyHafta)
+    assert.equal(db.games2048.get('u1').sessiyaMavsumKod, joriyMavsum)
+
+    // 1) Joriy haftada boshlangan sessiyada sinxron -> haftaBall/mavsumBall yangilanadi
+    const syncRes = await arena2048Route.POST(
+      reqJson('http://localhost/api/ilova/kurs/arena-2048', {
+        action: 'sinxron',
+        sessiyaId: startData.sessiyaId,
+        amallar: [{ t: 'p', j: 14, i: 15 }],
+      }),
+    )
+    assert.equal(syncRes.status, 200)
+    const syncData = await syncRes.json()
+    assert.ok(syncData.joriyHolat.score >= 2)
+    assert.equal(syncData.rekord.haftaBall, syncData.joriyHolat.score)
+    assert.equal(syncData.rekord.mavsumBall, syncData.joriyHolat.score)
+
+    // 2) Eski haftada boshlangan sessiyani simulyatsiya qilamiz -> haftaBall 0 dan o‘smaydi (cross-period carry-over himoyasi)
+    const row = db.games2048.get('u1')
+    db.games2048.set('u1', {
+      ...row,
+      sessiyaHaftaKod: '2020-W01',
+      sessiyaMavsumKod: '2020-01',
+      haftaKod: '',
+      haftaBall: 0,
+      mavsumKod: '',
+      mavsumBall: 0,
+      oxirgiYurishAt: new Date(Date.now() - 10_000),
+    })
+    const carryRes = await arena2048Route.POST(
+      reqJson('http://localhost/api/ilova/kurs/arena-2048', {
+        action: 'sinxron',
+        sessiyaId: startData.sessiyaId,
+        amallar: [{ t: 'm', d: 0 }],
+      }),
+    )
+    assert.equal(carryRes.status, 200)
+    const carryData = await carryRes.json()
+    assert.equal(carryData.rekord.haftaBall, 0, 'Eski haftada boshlangan sessiya yangi hafta reytingiga kirmasligi kerak')
+    assert.equal(carryData.rekord.mavsumBall, 0, 'Eski oyda boshlangan sessiya yangi oy reytingiga kirmasligi kerak')
+    assert.ok(carryData.rekord.engYuqoriBall >= syncData.joriyHolat.score)
+  })
 })

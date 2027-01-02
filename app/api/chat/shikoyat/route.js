@@ -62,6 +62,6 @@ export async function POST(request) {
       return NextResponse.json({ error: error.message }, { status: error.status })
     }
     console.error('[Chat shikoyat POST]', error)
-    return NextResponse.json({ error: error.message }, { status: 500 })
+    return NextResponse.json({ error: 'Server xatosi' }, { status: 500 })
   }
 }

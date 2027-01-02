@@ -1,6 +1,6 @@
 import { prisma } from '@/lib/prisma'
 import { soravchiIp } from '@/lib/ip-cheklov'
-import { tezlikOshdimi } from '@/lib/tezlik-cheklov'
+import { tezlikOshdimiDb } from '@/lib/tezlik-cheklov'
 import {
   NAZORAT_KUN_MS,
   NAZORAT_ROBOTS_SARLAVHA,
@@ -30,7 +30,7 @@ function jsonJavob(data, status = 200) {
 
 export async function POST(request) {
   const ip = soravchiIp(request)
-  const tezlikXato = tezlikOshdimi(`nazorat:yakunlash:${ip || 'umumiy'}`, YAKUNLASH_TEZLIK_QOIDASI)
+  const tezlikXato = await tezlikOshdimiDb(`nazorat:yakunlash:${ip || 'umumiy'}`, YAKUNLASH_TEZLIK_QOIDASI)
   if (tezlikXato) {
     return jsonJavob({ error: tezlikXato }, 429)
   }
@@ -142,7 +142,7 @@ export async function POST(request) {
         muddatTugagan,
       }),
     }
-  })
+  }, { maxWait: 10_000, timeout: 25_000 })
 
   if (hisob.xato) {
     return jsonJavob({ error: hisob.xato }, hisob.kod)

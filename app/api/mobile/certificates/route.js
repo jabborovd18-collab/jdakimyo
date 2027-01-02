@@ -53,7 +53,7 @@ export async function GET(request) {
   } catch (error) {
     console.error('[Mobile Certificates GET]', error)
     return NextResponse.json(
-      { error: "Sertifikatlarni yuklashda xatolik: " + error.message },
+      { error: 'Sertifikatlarni yuklashda server xatosi' },
       { status: 500 }
     )
   }

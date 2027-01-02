@@ -100,9 +100,12 @@ export async function POST(request) {
       message: `🎁 "${qabulQiluvchi.fullName || qabulQiluvchi.username}" ga sovg'a yuborildi`,
     })
   } catch (error) {
-    // lib/sovga.js dagi xatolar foydalanuvchiga ko'rsatiladigan sabablar
-    console.error('[Sovga POST]', error.message)
-    return NextResponse.json({ error: error.message }, { status: 400 })
+    console.error('[Sovga POST]', error)
+    const prismaXato = /^P\d+/.test(String(error?.code || '')) || /prisma/i.test(String(error?.name || ''))
+    return NextResponse.json(
+      { error: prismaXato ? 'Server xatosi' : error.message || 'Amal bajarilmadi' },
+      { status: prismaXato ? 500 : 400 },
+    )
   }
 }
 
@@ -130,7 +133,11 @@ export async function PUT(request) {
       tanga,
     })
   } catch (error) {
-    console.error('[Sovga PUT]', error.message)
-    return NextResponse.json({ error: error.message }, { status: 400 })
+    console.error('[Sovga PUT]', error)
+    const prismaXato = /^P\d+/.test(String(error?.code || '')) || /prisma/i.test(String(error?.name || ''))
+    return NextResponse.json(
+      { error: prismaXato ? 'Server xatosi' : error.message || 'Amal bajarilmadi' },
+      { status: prismaXato ? 500 : 400 },
+    )
   }
 }

@@ -1,15 +1,42 @@
 'use client'
 
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { ilovaBearerOl, ilovaBearerOrnat, ilovaFetch } from '@/lib/ilova-fetch'
+import {
+  ilovaBearerOl,
+  ilovaBearerOrnat,
+  ilovaFetch,
+  ilovaTgIdOl,
+  ilovaTgIdOrnat,
+} from '@/lib/ilova-fetch'
 import { useTgBridge } from '@/games/_sdk/useTgBridge'
+import { useSfx } from '@/games/_sdk/useSfx'
 import { oyinTop } from '@/games/registry'
 
 const TgMiniAppCtx = createContext(null)
 
 export function useTgMiniApp() {
   return useContext(TgMiniAppCtx)
+}
+
+function telegramMuhitEhtimolimi() {
+  if (typeof window === 'undefined') return false
+  const ua = navigator.userAgent || ''
+  return /Telegram/i.test(ua) || /tgWebAppData|tgWebAppStartParam/i.test(window.location.hash + window.location.search)
+}
+
+async function tgInitDataKut(maxMs = 1500) {
+  if (typeof window === 'undefined') return ''
+  const hozir = String(window.Telegram?.WebApp?.initData || '')
+  if (hozir) return hozir
+  if (!telegramMuhitEhtimolimi()) return ''
+  const boshi = Date.now()
+  while (Date.now() - boshi < maxMs) {
+    await new Promise((r) => setTimeout(r, 150))
+    const d = String(window.Telegram?.WebApp?.initData || '')
+    if (d) return d
+  }
+  return ''
 }
 
 export default function TgMiniAppProvider({ children }) {
@@ -22,11 +49,32 @@ export default function TgMiniAppProvider({ children }) {
   const [oyinlar, setOyinlar] = useState([])
   const [qisqaHolatlar, setQisqaHolatlar] = useState({})
   const [boshlangichReyting, setBoshlangichReyting] = useState(null)
-  const [faolTab, setFaolTab] = useState('oyinlar') // oyinlar | reyting
+  const [kunlik, setKunlik] = useState(null)
+  const [yutuqlar, setYutuqlar] = useState([])
+  const [referal, setReferal] = useState(null)
+  const [bellashuvlar, setBellashuvlar] = useState([])
+  const [dostlar, setDostlar] = useState({ dostlar: [], kelganSorovlar: [], yuborilganSorovlar: [], dostSoni: 0 })
+  const [maxfiylik, setMaxfiylik] = useState(null)
+  const [faolTab, setFaolTab] = useState('oyinlar') // oyinlar | reyting | profil
+  const [onlayn, setOnlayn] = useState(true)
   const startHandledRef = useRef(false)
   const bootDoneRef = useRef(false)
 
   const tg = useTgBridge({ tema })
+  const sfx = useSfx()
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined
+    setOnlayn(navigator.onLine !== false)
+    const onOk = () => setOnlayn(true)
+    const onOff = () => setOnlayn(false)
+    window.addEventListener('online', onOk)
+    window.addEventListener('offline', onOff)
+    return () => {
+      window.removeEventListener('online', onOk)
+      window.removeEventListener('offline', onOff)
+    }
+  }, [])
 
   useEffect(() => {
     try {
@@ -36,13 +84,14 @@ export default function TgMiniAppProvider({ children }) {
   }, [])
 
   const temaAlmashtir = useCallback(() => {
+    sfx.tugma()
     tg.haptic.select()
     setTema((old) => {
       const yangi = old === 'light' ? 'dark' : 'light'
       try { localStorage.setItem('jda_tg_tema_v1', yangi) } catch {}
       return yangi
     })
-  }, [tg.haptic])
+  }, [tg.haptic, sfx])
 
   const hubYuklash = useCallback(async () => {
     const res = await ilovaFetch('/api/tg/hub', { cache: 'no-store', timeoutMs: 14000, retry: 1 })
@@ -56,44 +105,82 @@ export default function TgMiniAppProvider({ children }) {
     setOyinlar(Array.isArray(data.oyinlar) ? data.oyinlar : [])
     setQisqaHolatlar(data.qisqaHolatlar || {})
     setBoshlangichReyting(data.reyting || null)
+    setKunlik(data.kunlik || null)
+    setYutuqlar(Array.isArray(data.yutuqlar) ? data.yutuqlar : [])
+    setReferal(data.referal || null)
+    setBellashuvlar(Array.isArray(data.bellashuvlar) ? data.bellashuvlar : [])
+    if (data.dostlar && typeof data.dostlar === 'object') {
+      setDostlar({
+        dostlar: Array.isArray(data.dostlar.dostlar) ? data.dostlar.dostlar : [],
+        kelganSorovlar: Array.isArray(data.dostlar.kelganSorovlar) ? data.dostlar.kelganSorovlar : [],
+        yuborilganSorovlar: Array.isArray(data.dostlar.yuborilganSorovlar) ? data.dostlar.yuborilganSorovlar : [],
+        dostSoni: Number(data.dostlar.dostSoni) || 0,
+      })
+    }
+    if (data.maxfiylik) setMaxfiylik(data.maxfiylik)
     return { ok: true }
+  }, [])
+
+  const tokenYangila = useCallback(async (rawInitOverride = '') => {
+    const rawInit = rawInitOverride || (typeof window !== 'undefined' ? String(window.Telegram?.WebApp?.initData || '') : '')
+    if (!rawInit) return { ok: false, error: 'Telegram ma’lumotlari topilmadi' }
+    const queryRef = typeof window !== 'undefined'
+      ? String(new URLSearchParams(window.location.search).get('ref') || '').trim()
+      : ''
+    const authRes = await ilovaFetch('/api/tg/auth', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ initData: rawInit, ...(queryRef ? { refKod: queryRef } : {}) }),
+      timeoutMs: 15000,
+    })
+    const authData = await authRes.json().catch(() => null)
+    if (!authRes.ok || !authData?.ok || !authData?.token) {
+      return { ok: false, error: authData?.error || 'Telegram orqali kirib bo‘lmadi' }
+    }
+    ilovaBearerOrnat(authData.token)
+    const tgUserId = typeof window !== 'undefined' ? String(window.Telegram?.WebApp?.initDataUnsafe?.user?.id || '') : ''
+    if (tgUserId) ilovaTgIdOrnat(tgUserId)
+    return { ok: true, startParam: authData.startParam || '' }
   }, [])
 
   const ishgaTushir = useCallback(async () => {
     setHolat('yuklanmoqda')
     setXato('')
     try {
-      const rawInit = typeof window !== 'undefined' ? String(window.Telegram?.WebApp?.initData || '') : ''
+      const rawInit = await tgInitDataKut(1500)
       let startParam = typeof window !== 'undefined'
         ? String(window.Telegram?.WebApp?.initDataUnsafe?.start_param || '')
         : ''
+      const joriyTgId = typeof window !== 'undefined'
+        ? String(window.Telegram?.WebApp?.initDataUnsafe?.user?.id || '')
+        : ''
+      const saqlanganTgId = ilovaTgIdOl()
 
-      // Avval mavjud Bearer token bilan hubni yuklab ko‘ramiz (initData eskirib qolsa ham ishlaydi)
+      // Ko‘p akkauntli Telegram almashish himoyasi: boshqa TG akkaunt bo‘lsa eski token darhol tozalanadi!
+      if (joriyTgId && saqlanganTgId && joriyTgId !== saqlanganTgId) {
+        ilovaBearerOrnat('')
+        ilovaTgIdOrnat('')
+      }
+
       const mavjudBearer = ilovaBearerOl()
       let hub = null
       if (mavjudBearer) {
         hub = await hubYuklash()
         if (!hub.ok && hub.unauth) {
           ilovaBearerOrnat('')
+          ilovaTgIdOrnat('')
           hub = null
         }
       }
 
       if (!hub && rawInit) {
-        const authRes = await ilovaFetch('/api/tg/auth', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ initData: rawInit }),
-          timeoutMs: 15000,
-        })
-        const authData = await authRes.json().catch(() => null)
-        if (!authRes.ok || !authData?.ok || !authData?.token) {
-          setXato(authData?.error || 'Telegram orqali kirib bo‘lmadi')
+        const authNat = await tokenYangila(rawInit)
+        if (!authNat.ok) {
+          setXato(authNat.error)
           setHolat('xato')
           return
         }
-        ilovaBearerOrnat(authData.token)
-        if (authData.startParam) startParam = authData.startParam
+        if (authNat.startParam) startParam = authNat.startParam
       }
 
       if (!hub) hub = await hubYuklash()
@@ -109,12 +196,30 @@ export default function TgMiniAppProvider({ children }) {
 
       setHolat('tayyor')
 
-      if (!startHandledRef.current && startParam) {
+      const qParams = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null
+      const urlChal = String(qParams?.get('chal') || '').trim()
+      const urlTab = String(qParams?.get('tab') || '').trim().toLowerCase()
+      const effStart = urlChal ? `chal_${urlChal}` : startParam
+
+      if (!startHandledRef.current && (effStart || urlTab)) {
         startHandledRef.current = true
-        if (startParam === 'reyting') {
+        if (urlTab === 'profil' || effStart === 'profil' || effStart === 'dostlar') {
+          setFaolTab('profil')
+        } else if (urlTab === 'reyting' || effStart === 'reyting') {
           setFaolTab('reyting')
-        } else if (startParam.startsWith('oyin_')) {
-          const slug = startParam.slice('oyin_'.length).trim().toLowerCase()
+        } else if (effStart.startsWith('chal_')) {
+          const kod = effStart.slice('chal_'.length).trim().toUpperCase()
+          if (/^[A-Z2-9]{6,12}$/.test(kod)) {
+            try {
+              const r = await ilovaFetch(`/api/tg/bellashuv?kod=${encodeURIComponent(kod)}`, { timeoutMs: 10_000 })
+              const j = await r.json().catch(() => null)
+              if (r.ok && j?.ok && j.bellashuv?.oyinSlug && oyinTop(j.bellashuv.oyinSlug)) {
+                router.push(`/tg/oyin/${encodeURIComponent(j.bellashuv.oyinSlug)}?chal=${encodeURIComponent(kod)}`)
+              }
+            } catch {}
+          }
+        } else if (effStart.startsWith('oyin_')) {
+          const slug = effStart.slice('oyin_'.length).trim().toLowerCase()
           if (oyinTop(slug)) {
             router.push(`/tg/oyin/${encodeURIComponent(slug)}`)
           }
@@ -124,7 +229,7 @@ export default function TgMiniAppProvider({ children }) {
       setXato('Internet aloqasini tekshiring va qayta urinib ko‘ring.')
       setHolat('xato')
     }
-  }, [hubYuklash, router])
+  }, [hubYuklash, tokenYangila, router])
 
   useEffect(() => {
     if (bootDoneRef.current) return
@@ -136,34 +241,96 @@ export default function TgMiniAppProvider({ children }) {
     if (yangiProfil) setArenaProfil(yangiProfil)
   }, [])
 
+  const kunlikYangila = useCallback((yangiKunlik) => {
+    if (yangiKunlik) setKunlik(yangiKunlik)
+  }, [])
+
+  const maxfiylikYangila = useCallback((yangiMaxf) => {
+    if (yangiMaxf) setMaxfiylik(yangiMaxf)
+  }, [])
+
+  const dostlarYangila = useCallback((yangi) => {
+    if (!yangi || typeof yangi !== 'object') return
+    setDostlar({
+      dostlar: Array.isArray(yangi.dostlar) ? yangi.dostlar : [],
+      kelganSorovlar: Array.isArray(yangi.kelganSorovlar) ? yangi.kelganSorovlar : [],
+      yuborilganSorovlar: Array.isArray(yangi.yuborilganSorovlar) ? yangi.yuborilganSorovlar : [],
+      dostSoni: Number(yangi.dostSoni) || (Array.isArray(yangi.dostlar) ? yangi.dostlar.length : 0),
+    })
+  }, [])
+
   const yangila = useCallback(async () => {
     try {
       await hubYuklash()
     } catch {}
   }, [hubYuklash])
 
+  const contextValue = useMemo(
+    () => ({
+      holat,
+      xato,
+      user,
+      arenaProfil,
+      oyinlar,
+      qisqaHolatlar,
+      boshlangichReyting,
+      kunlik,
+      yutuqlar,
+      referal,
+      bellashuvlar,
+      dostlar,
+      maxfiylik,
+      onlayn,
+      faolTab,
+      setFaolTab,
+      tema,
+      temaAlmashtir,
+      yangila,
+      tokenYangila,
+      qaytaUrin: ishgaTushir,
+      profilYangila,
+      kunlikYangila,
+      maxfiylikYangila,
+      dostlarYangila,
+      tg,
+      sfx,
+    }),
+    [
+      holat,
+      xato,
+      user,
+      arenaProfil,
+      oyinlar,
+      qisqaHolatlar,
+      boshlangichReyting,
+      kunlik,
+      yutuqlar,
+      referal,
+      bellashuvlar,
+      dostlar,
+      maxfiylik,
+      onlayn,
+      faolTab,
+      tema,
+      temaAlmashtir,
+      yangila,
+      tokenYangila,
+      ishgaTushir,
+      profilYangila,
+      kunlikYangila,
+      maxfiylikYangila,
+      dostlarYangila,
+      tg,
+      sfx,
+    ],
+  )
+
   return (
-    <TgMiniAppCtx.Provider
-      value={{
-        holat,
-        xato,
-        user,
-        arenaProfil,
-        oyinlar,
-        qisqaHolatlar,
-        boshlangichReyting,
-        faolTab,
-        setFaolTab,
-        tema,
-        temaAlmashtir,
-        yangila,
-        qaytaUrin: ishgaTushir,
-        profilYangila,
-        tg,
-      }}
-    >
+    <TgMiniAppCtx.Provider value={contextValue}>
       <div className="tg-arena-root" data-tema={tema}>
-        {children}
+        <div className="tg-scene-bg" aria-hidden="true" />
+        <div className="tg-scene-veil" aria-hidden="true" />
+        <div className="tg-scene-content">{children}</div>
       </div>
     </TgMiniAppCtx.Provider>
   )

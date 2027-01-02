@@ -5,6 +5,7 @@ import { getServerSession } from 'next-auth'
 import { authOptions } from '@/app/api/auth/[...nextauth]/route'
 import { prisma } from '@/lib/prisma'
 import { ustozPaneliOchiqmi } from '@/lib/roles'
+import { tezlikOshdimiDb } from '@/lib/tezlik-cheklov'
 
 export async function GET(request) {
   try {
@@ -15,6 +16,21 @@ export async function GET(request) {
 
     if (!ustozPaneliOchiqmi(session.user)) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    }
+
+    const caller = await prisma.user.findUnique({
+      where: { id: session.user.id },
+      select: { isBanned: true },
+    })
+    if (!caller || caller.isBanned) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    }
+
+    const cheklov = await tezlikOshdimiDb(`ustoz_talaba_qidiruv:${session.user.id}`, [
+      { soni: 30, oynaMs: 60_000, xabar: 'Juda tez qidirildi, biroz kuting.' },
+    ])
+    if (cheklov) {
+      return NextResponse.json({ error: cheklov }, { status: 429 })
     }
 
     const { searchParams } = new URL(request.url)
@@ -41,6 +57,7 @@ export async function GET(request) {
       where: {
         id: { notIn: [session.user.id, ...mavjudIdlar] },
         isBanned: false,
+        role: { notIn: ['admin', 'superadmin', 'ADMIN', 'SUPER_ADMIN'] },
         OR: [
           { fullName: { contains: q, mode: 'insensitive' } },
           { username: { contains: q, mode: 'insensitive' } },

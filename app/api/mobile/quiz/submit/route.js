@@ -34,9 +34,10 @@ export async function POST(request) {
     })
   } catch (error) {
     console.error('[Mobile quiz submit]', error)
+    const status = error.statusCode || 500
     return NextResponse.json(
-      { error: error.message || 'Natijani saqlashda xatolik' },
-      { status: error.statusCode || 500 },
+      { error: status < 500 ? error.message : 'Natijani saqlashda server xatosi' },
+      { status },
     )
   }
 }

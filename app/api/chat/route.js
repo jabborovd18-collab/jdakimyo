@@ -86,7 +86,7 @@ export async function GET() {
     })
   } catch (error) {
     console.error('[Chat GET]', error)
-    return NextResponse.json({ error: error.message }, { status: 500 })
+    return NextResponse.json({ error: 'Server xatosi' }, { status: 500 })
   }
 }
 
@@ -117,6 +117,6 @@ export async function POST(request) {
       return NextResponse.json({ error: error.message }, { status: error.status })
     }
     console.error('[Chat POST]', error)
-    return NextResponse.json({ error: error.message }, { status: 500 })
+    return NextResponse.json({ error: 'Server xatosi' }, { status: 500 })
   }
 }

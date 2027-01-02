@@ -8,9 +8,19 @@
 // /sertifikat/verify sahifasi bir xil javob berishi shart.
 import { NextResponse } from 'next/server'
 import { sertifikatniTekshir } from '@/lib/sertifikat'
+import { soravchiIp } from '@/lib/ip-cheklov'
+import { tezlikOshdimiDb } from '@/lib/tezlik-cheklov'
 
 export async function GET(request, { params }) {
   try {
+    const ip = soravchiIp(request)
+    const cheklov = await tezlikOshdimiDb(`sertifikat_verify:${ip || 'umumiy'}`, [
+      { soni: 30, oynaMs: 60_000, xabar: 'Juda ko‘p tekshiruv so‘rovi yuborildi, biroz kuting.' },
+    ])
+    if (cheklov) {
+      return NextResponse.json({ error: cheklov }, { status: 429 })
+    }
+
     const { certId } = await params
 
     if (!certId) {
@@ -30,7 +40,7 @@ export async function GET(request, { params }) {
   } catch (error) {
     console.error('[Sertifikat Verify GET]', error)
     return NextResponse.json(
-      { error: 'Sertifikatni tekshirishda xatolik: ' + error.message },
+      { error: 'Sertifikatni tekshirishda server xatosi yuz berdi' },
       { status: 500 }
     )
   }

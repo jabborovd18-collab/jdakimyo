@@ -112,20 +112,21 @@ export async function GET(request) {
         const maxfiylik = tozala(user.privacySettings)
         const profilOchiq = korinadimi(maxfiylik, 'profil', { ozimniki: false, dost: dostmi })
 
-        // Qulflangan profilga ega foydalanuvchini email orqali qidirib topishni yopamiz
-        if (emailQidiruv && !profilOchiq) return null
+        // Qulflangan yoki do‘stlardan tashqariga yopiq profillarni qidiruvda butunlay yashiramiz
+        // (ichki CUID id va mavjudlik orakuli sizmasligi uchun)
+        if (!profilOchiq) return null
 
         return {
           id: user.id,
-          userId: profilOchiq ? user.userId : null,
-          username: profilOchiq ? user.username : null,
-          fullName: profilOchiq ? user.fullName : 'Maxfiy foydalanuvchi',
-          isVerified: profilOchiq ? user.isVerified : false,
-          avatar: profilOchiq ? user.avatar : null,
-          university: profilOchiq ? user.university : null,
-          role: profilOchiq ? user.role : null,
-          bio: profilOchiq ? user.bio : null,
-          profilOchiq,
+          userId: user.userId,
+          username: user.username,
+          fullName: user.fullName,
+          isVerified: user.isVerified,
+          avatar: user.avatar,
+          university: user.university,
+          role: user.role,
+          bio: user.bio,
+          profilOchiq: true,
           status,
           requestId,
         }

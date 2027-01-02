@@ -12,6 +12,7 @@ const { mockState, resetMocks } = await import('./helpers/mocks/state.mjs')
 const pazlRoute = await import('@/app/api/ilova/kurs/arena-pazl/route')
 const lpRoute = await import('@/app/api/ilova/kurs/arena-lp/route')
 const pazlLib = await import('@/lib/ilova-pazl')
+const { tezlikJurnaliniTozala } = await import('@/lib/tezlik-cheklov')
 const { default: arenaHtml } = await import('@/app/ilova/kurs/arenaOyinlar')
 
 function reqJson(url, body = null, method = 'POST') {
@@ -137,6 +138,7 @@ describe('/api/ilova/kurs/arena-pazl API va anti-cheat', () => {
 
   beforeEach(() => {
     resetMocks()
+    tezlikJurnaliniTozala()
     db = createPazlPrisma()
     mockState.prisma = db.tx
     mockState.session = { user: { id: 'u1', role: 'bakalavr' } }
@@ -219,5 +221,23 @@ describe('/api/ilova/kurs/arena-pazl API va anti-cheat', () => {
       reqJson('http://localhost/api/ilova/kurs/arena-pazl', { action: 'yakunla', token: tok7, yordamSoni: 0, yurishlar: 9 }),
     )
     assert.equal(r7.status, 429)
+  })
+
+  test('Kunlik 8 ta yangi pazl LP limitiga yetganda 429 qaytaradi', async () => {
+    const oldin10Daq = new Date(Date.now() - 10 * 60_000)
+    for (let r = 0; r < 8; r++) {
+      db.jurnals.push({
+        id: `pday_${r}`,
+        userId: 'u1',
+        oyin: 'pazl',
+        noyobKalit: `u1:pazl:${r}`,
+        yaratilganAt: oldin10Daq,
+      })
+    }
+    const tok8 = pazlLib.pazlTokenYarat({ userId: 'u1', rasm: 8, olcham: 3, boshlanganAt: Date.now() - 12_000 })
+    const r9 = await pazlRoute.POST(
+      reqJson('http://localhost/api/ilova/kurs/arena-pazl', { action: 'yakunla', token: tok8, yordamSoni: 0, yurishlar: 9 }),
+    )
+    assert.equal(r9.status, 429)
   })
 })

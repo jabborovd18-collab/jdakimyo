@@ -4,7 +4,7 @@ import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { ilovaSessiyaOl } from '@/lib/ilova-sessiya'
 import { isAdminRole } from '@/lib/roles'
-import { ILOVA_ROBOTS_SARLAVHA } from '@/lib/ilova-kurs'
+import { TG_API_HEADERS } from '@/games/server-handlers'
 import { oyinBoyichaReytingOl, umumiyArenaReytingOl } from '@/games/reyting'
 
 export const dynamic = 'force-dynamic'
@@ -13,7 +13,7 @@ export async function GET(request) {
   try {
     const session = await ilovaSessiyaOl(request)
     if (!session?.user?.id) {
-      return NextResponse.json({ error: 'Avval tizimga kiring' }, { status: 401, headers: ILOVA_ROBOTS_SARLAVHA })
+      return NextResponse.json({ error: 'Avval tizimga kiring' }, { status: 401, headers: TG_API_HEADERS })
     }
     const userId = session.user.id
     const user = await prisma.user.findUnique({
@@ -21,23 +21,25 @@ export async function GET(request) {
       select: { id: true, role: true, isBanned: true },
     })
     if (!user || user.isBanned) {
-      return NextResponse.json({ error: 'Kirish cheklangan' }, { status: 403, headers: ILOVA_ROBOTS_SARLAVHA })
+      return NextResponse.json({ error: 'Kirish cheklangan' }, { status: 403, headers: TG_API_HEADERS })
     }
 
     const { searchParams } = new URL(request.url)
     const oyin = String(searchParams.get('oyin') || 'umumiy').trim().toLowerCase()
-    const tur = searchParams.get('tur') === 'mavsum' ? 'mavsum' : 'jami'
+    const rawTur = searchParams.get('tur')
+    const tur = rawTur === 'haftalik' ? 'haftalik' : rawTur === 'mavsum' ? 'mavsum' : 'jami'
+    const doira = searchParams.get('doira') === 'dostlar' ? 'dostlar' : 'barcha'
     const limit = Math.max(1, Math.min(50, Math.floor(Number(searchParams.get('limit')) || 20)))
     const adminmi = isAdminRole(user.role)
 
     const natija =
       oyin === 'umumiy' || !oyin
-        ? await umumiyArenaReytingOl({ userId, adminmi, tur, limit })
-        : await oyinBoyichaReytingOl({ oyinSlug: oyin, userId, adminmi, tur, limit })
+        ? await umumiyArenaReytingOl({ userId, adminmi, tur, doira, limit })
+        : await oyinBoyichaReytingOl({ oyinSlug: oyin, userId, adminmi, tur, doira, limit })
 
-    return NextResponse.json({ ok: true, ...natija }, { headers: ILOVA_ROBOTS_SARLAVHA })
+    return NextResponse.json({ ok: true, ...natija }, { headers: TG_API_HEADERS })
   } catch (err) {
     console.error('[TG reyting GET]', err?.message)
-    return NextResponse.json({ error: 'Reyting yuklanmadi' }, { status: 500, headers: ILOVA_ROBOTS_SARLAVHA })
+    return NextResponse.json({ error: 'Reyting yuklanmadi' }, { status: 500, headers: TG_API_HEADERS })
   }
 }

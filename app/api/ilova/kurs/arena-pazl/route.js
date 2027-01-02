@@ -7,7 +7,7 @@ import { NextResponse } from 'next/server'
 import { ilovaSessiyaOl } from '@/lib/ilova-sessiya'
 import { prisma } from '@/lib/prisma'
 import { ILOVA_ROBOTS_SARLAVHA } from '@/lib/ilova-kurs'
-import { arenaLpQosh, arenaProfilFormatla } from '@/lib/ilova-arena-lp'
+import { arenaLpQosh, arenaProfilFormatla, toshkentSanaKaliti } from '@/lib/ilova-arena-lp'
 import { tezlikOshdimiDb } from '@/lib/tezlik-cheklov'
 import {
   PAZL_MAX_VAQT_MS,
@@ -30,6 +30,7 @@ function sorovLimitModelOl() {
 
 const PAZL_DAQIQA_OYNA_MS = 60_000
 const PAZL_DAQIQA_MAX = 6
+const PAZL_KUNLIK_MAX = 8
 const PAZL_BOSHLASH_TEZLIK = [{ soni: 20, oynaMs: 60_000, xabar: 'Juda tez pazl ochildi, biroz kuting' }]
 const PAZL_LP_TEZLIK = [{ soni: PAZL_DAQIQA_MAX, oynaMs: PAZL_DAQIQA_OYNA_MS, xabar: 'Juda tez ketma-ket topshirildi, 1 daqiqa kuting' }]
 
@@ -198,20 +199,33 @@ export async function POST(request) {
         )
       }
 
-      const lpRes = await prisma.$transaction((tx) =>
-        arenaLpQosh(tx, {
-          userId,
-          oyin: 'pazl',
-          sabab: 'oyin_yakun',
-          miqdor: 1,
-          takroriy: false,
-          noyobKalit,
-          meta: {
-            kalit: yakun.rasm,
-            olcham: yakun.olcham,
-            yordamSoni: yakun.yordamSoni,
-          },
-        }),
+      const kunBoshi = new Date(`${toshkentSanaKaliti()}T00:00:00+05:00`)
+      const bugungiSoni = await prisma.ilovaArenaLpJurnal.count({
+        where: { userId, oyin: 'pazl', yaratilganAt: { gte: kunBoshi } },
+      })
+      if (bugungiSoni >= PAZL_KUNLIK_MAX) {
+        return NextResponse.json(
+          { error: `Kunlik yangi pazl LP limiti (${PAZL_KUNLIK_MAX} ta) tugadi, ertaga davom eting` },
+          { status: 429, headers: ILOVA_ROBOTS_SARLAVHA },
+        )
+      }
+
+      const lpRes = await prisma.$transaction(
+        (tx) =>
+          arenaLpQosh(tx, {
+            userId,
+            oyin: 'pazl',
+            sabab: 'oyin_yakun',
+            miqdor: 1,
+            takroriy: false,
+            noyobKalit,
+            meta: {
+              kalit: yakun.rasm,
+              olcham: yakun.olcham,
+              yordamSoni: yakun.yordamSoni,
+            },
+          }),
+        { maxWait: 10_000, timeout: 25_000 },
       )
 
       return NextResponse.json(

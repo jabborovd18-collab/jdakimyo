@@ -14,6 +14,7 @@ import {
   KANAL_TURLARI, KanalXatosi, kanalimniOl, kanallarim, sorovdanKanalId,
 } from '@/lib/kanal'
 import { doskaBloklaJavob } from '@/lib/doska-himoya'
+import { xavfsizPublicHavola } from '@/lib/xavfsiz'
 
 async function hamkorTekshir() {
   const session = await getServerSession(authOptions)
@@ -90,7 +91,7 @@ export async function GET(request) {
       return NextResponse.json({ error: error.message }, { status: error.status })
     }
     console.error('[Hamkor kanal GET]', error)
-    return NextResponse.json({ error: error.message }, { status: 500 })
+    return NextResponse.json({ error: 'Server xatosi' }, { status: 500 })
   }
 }
 
@@ -108,8 +109,26 @@ export async function PUT(request) {
     const data = {}
     if (typeof body.nom === 'string' && body.nom.trim()) data.nom = body.nom.trim().slice(0, 80)
     if (typeof body.tavsif === 'string') data.tavsif = body.tavsif.trim().slice(0, 2000) || null
-    if (typeof body.avatar === 'string') data.avatar = body.avatar.trim() || null
-    if (typeof body.banner === 'string') data.banner = body.banner.trim() || null
+    if (typeof body.avatar === 'string') {
+      const av = body.avatar.trim()
+      if (av) {
+        const toza = xavfsizPublicHavola(av, { maxLen: 512 })
+        if (!toza) return NextResponse.json({ error: 'Avatar havolasi yaroqsiz' }, { status: 400 })
+        data.avatar = toza
+      } else {
+        data.avatar = null
+      }
+    }
+    if (typeof body.banner === 'string') {
+      const bn = body.banner.trim()
+      if (bn) {
+        const toza = xavfsizPublicHavola(bn, { maxLen: 512 })
+        if (!toza) return NextResponse.json({ error: 'Banner havolasi yaroqsiz' }, { status: 400 })
+        data.banner = toza
+      } else {
+        data.banner = null
+      }
+    }
     if (KANAL_TURLARI.some((t) => t.id === body.turi)) data.turi = body.turi
 
     if (Object.keys(data).length === 0) {
@@ -124,6 +143,6 @@ export async function PUT(request) {
       return NextResponse.json({ error: error.message }, { status: error.status })
     }
     console.error('[Hamkor kanal PUT]', error)
-    return NextResponse.json({ error: error.message }, { status: 500 })
+    return NextResponse.json({ error: 'Server xatosi' }, { status: 500 })
   }
 }

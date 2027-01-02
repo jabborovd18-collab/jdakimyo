@@ -17,7 +17,14 @@ import {
   yurishlarniTasdiqla2048,
   z2048,
 } from '@/lib/ilova-2048'
-import { ARENA_ADMIN_ROLLAR, arenaLpQosh, arenaProfilFormatla } from '@/lib/ilova-arena-lp'
+import {
+  ARENA_ADMIN_ROLLAR,
+  arenaLpQosh,
+  arenaProfilFormatla,
+  haftaKodOl,
+  mavsumKodOl,
+  toshkentHaftaChegarasi,
+} from '@/lib/ilova-arena-lp'
 import { tezlikOshdimiDb } from '@/lib/tezlik-cheklov'
 
 export const dynamic = 'force-dynamic'
@@ -25,11 +32,17 @@ export const dynamic = 'force-dynamic'
 const BOSHLASH_TEZLIK = [{ soni: 15, oynaMs: 60_000, xabar: 'Juda tez qayta boshlandi, biroz kuting' }]
 const SINXRON_TEZLIK = [{ soni: 60, oynaMs: 60_000, xabar: 'Juda ko‘p sinxron so‘rovi, biroz kuting' }]
 
-function rekordFormatla(row) {
+function rekordFormatla(row, hozir = new Date()) {
+  const joriyHafta = haftaKodOl(hozir)
+  const joriyMavsum = mavsumKodOl(hozir)
   return {
     engYuqoriBall: row?.engYuqoriBall || 0,
     engYuqoriElement: row?.engYuqoriElement || 1,
     engYuqoriBosqich: row?.engYuqoriBosqich || 0,
+    haftaBall: row?.haftaKod === joriyHafta ? (row.haftaBall || 0) : 0,
+    haftaElement: row?.haftaKod === joriyHafta ? (row.haftaElement || 1) : 1,
+    mavsumBall: row?.mavsumKod === joriyMavsum ? (row.mavsumBall || 0) : 0,
+    mavsumElement: row?.mavsumKod === joriyMavsum ? (row.mavsumElement || 1) : 1,
     engKamYurishOg: row?.engKamYurishOg ?? null,
     jamiTasdiqlanganYurish: row?.jamiTasdiqlanganYurish || 0,
   }
@@ -198,6 +211,8 @@ export async function POST(request) {
         const seed = crypto.randomInt(1, 2147483647)
         const sessiyaId = crypto.randomUUID()
         const boshlangich = boshlangichHolat2048(seed)
+        const joriyHafta = haftaKodOl(hozir)
+        const joriyMavsum = mavsumKodOl(hozir)
 
         const [row, profilRow] = await Promise.all([
           tx.ilovaArena2048.upsert({
@@ -206,12 +221,16 @@ export async function POST(request) {
               userId,
               sessiyaId,
               seed,
+              sessiyaHaftaKod: joriyHafta,
+              sessiyaMavsumKod: joriyMavsum,
               joriyHolat: boshlangich,
               oxirgiYurishAt: hozir,
             },
             update: {
               sessiyaId,
               seed,
+              sessiyaHaftaKod: joriyHafta,
+              sessiyaMavsumKod: joriyMavsum,
               joriyHolat: boshlangich,
               oxirgiYurishAt: hozir,
             },
@@ -226,7 +245,7 @@ export async function POST(request) {
             sessiyaId,
             seed,
             joriyHolat: boshlangich,
-            rekord: rekordFormatla(row),
+            rekord: rekordFormatla(row, hozir),
             arenaProfil: arenaProfilFormatla(profilRow, hozir),
           },
         }
@@ -366,11 +385,38 @@ export async function POST(request) {
 
       const yangiHolat = replay.holat
       const yangiEngYuqoriBall = Math.max(mavjud.engYuqoriBall || 0, yangiHolat.score)
-      const maxElement = Math.max(
-        mavjud.engYuqoriElement || 1,
+      const bosqichMaxEl = Math.max(
         yangiHolat.peak,
         ...replay.ochilganBosqichlar.map((ev) => ev.achievedElement),
       )
+      const maxElement = Math.max(mavjud.engYuqoriElement || 1, bosqichMaxEl)
+
+      // Cross-period suiiste’mol himoyasi + undo’ga chidamli monoton high-water-mark:
+      // faqat joriy hafta/oyda boshlangan sessiyalar haftalik/oylik rekordni yangilaydi!
+      const { haftaKod: joriyHafta, boshi: haftaBoshi } = toshkentHaftaChegarasi(hozir)
+      const joriyMavsum = mavsumKodOl(hozir)
+      const haftaMos =
+        mavjud.sessiyaHaftaKod === joriyHafta ||
+        (!mavjud.sessiyaHaftaKod && Boolean(mavjud.updatedAt && new Date(mavjud.updatedAt) >= haftaBoshi))
+      const mavsumMos =
+        mavjud.sessiyaMavsumKod === joriyMavsum ||
+        (!mavjud.sessiyaMavsumKod && Boolean(mavjud.updatedAt && mavsumKodOl(new Date(mavjud.updatedAt)) === joriyMavsum))
+
+      const davrYangilash = {}
+      if (haftaMos) {
+        const eskiHaftaBall = mavjud.haftaKod === joriyHafta ? (mavjud.haftaBall || 0) : 0
+        const eskiHaftaEl = mavjud.haftaKod === joriyHafta ? (mavjud.haftaElement || 1) : 1
+        davrYangilash.haftaKod = joriyHafta
+        davrYangilash.haftaBall = Math.max(eskiHaftaBall, yangiHolat.score)
+        davrYangilash.haftaElement = Math.max(eskiHaftaEl, bosqichMaxEl)
+      }
+      if (mavsumMos) {
+        const eskiMavsumBall = mavjud.mavsumKod === joriyMavsum ? (mavjud.mavsumBall || 0) : 0
+        const eskiMavsumEl = mavjud.mavsumKod === joriyMavsum ? (mavjud.mavsumElement || 1) : 1
+        davrYangilash.mavsumKod = joriyMavsum
+        davrYangilash.mavsumBall = Math.max(eskiMavsumBall, yangiHolat.score)
+        davrYangilash.mavsumElement = Math.max(eskiMavsumEl, bosqichMaxEl)
+      }
 
       const yangilangan = await tx.ilovaArena2048.update({
         where: { userId },
@@ -382,6 +428,7 @@ export async function POST(request) {
           engKamYurishOg,
           oxirgiYurishAt: hozir,
           jamiTasdiqlanganYurish: { increment: replay.bajarilgan },
+          ...davrYangilash,
         },
       })
 
@@ -398,7 +445,7 @@ export async function POST(request) {
           seed: mavjud.seed,
           joriyHolat: replay.holat,
           gameOver: Boolean(replay.holat.gameOver),
-          rekord: rekordFormatla(yangilangan),
+          rekord: rekordFormatla(yangilangan, hozir),
           arenaProfil: joriyProfil,
           qoshilganLp: jamiQoshilganLp,
           limitgaYetdi,

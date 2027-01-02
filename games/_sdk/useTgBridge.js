@@ -16,6 +16,10 @@ function safeAreaYangila(tg) {
   const contentBottom = Math.max(0, Number(tg.contentSafeAreaInset?.bottom || 0))
   root.style.setProperty('--tg-safe-top', `${safeTop + contentTop}px`)
   root.style.setProperty('--tg-safe-bottom', `${safeBottom + contentBottom}px`)
+  const stableH = Number(tg.viewportStableHeight || 0)
+  if (stableH > 200) {
+    root.style.setProperty('--tg-viewport-h', `${stableH}px`)
+  }
 }
 
 /**
@@ -163,10 +167,20 @@ export function useTgBridge({ tema = 'dark' } = {}) {
     if (typeof window !== 'undefined') window.open(url, '_blank', 'noopener,noreferrer')
   }, [])
 
+  const setClosingConfirmation = useCallback((enabled = false) => {
+    const tg = tgWebAppOl()
+    if (!tg || !tg.initData) return
+    try {
+      if (enabled) tg.enableClosingConfirmation?.()
+      else tg.disableClosingConfirmation?.()
+    } catch {}
+  }, [])
+
   return {
     ...tgInfo,
     haptic,
     setBackButton,
+    setClosingConfirmation,
     shareDeepLink,
     openExternal,
   }

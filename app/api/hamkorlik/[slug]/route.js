@@ -187,7 +187,7 @@ export async function GET(req, { params }) {
     })
   } catch (error) {
     console.error('[Hamkorlik GET Error]:', error)
-    return NextResponse.json({ error: error.message || 'Xatolik yuz berdi' }, { status: 500 })
+    return NextResponse.json({ error: 'Server xatosi' }, { status: 500 })
   }
 }
 
@@ -367,6 +367,6 @@ export async function POST(req, { params }) {
       )
     }
     console.error('[Hamkorlik POST Error]:', error)
-    return NextResponse.json({ error: error.message || 'Xatolik yuz berdi' }, { status: 500 })
+    return NextResponse.json({ error: 'Server xatosi' }, { status: 500 })
   }
 }

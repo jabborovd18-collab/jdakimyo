@@ -5,6 +5,7 @@ import { authOptions } from '../../auth/[...nextauth]/route'
 import { completeMission } from '@/lib/missions'
 import { trackActivity } from '@/lib/streak'
 import { tezlikOshdimiDb } from '@/lib/tezlik-cheklov'
+import { doskaBloklaJavob } from '@/lib/doska-himoya'
 
 export async function POST(request) {
   try {
@@ -12,6 +13,8 @@ export async function POST(request) {
     if (!session) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
+    const doskaXato = doskaBloklaJavob(session)
+    if (doskaXato) return doskaXato
 
     const cheklov = await tezlikOshdimiDb(`video_track:${session.user.id}`, [
       { soni: 12, oynaMs: 60 * 1000, xabar: 'Video qayd so‘rovlari juda tez yuborildi' },
@@ -66,7 +69,7 @@ export async function POST(request) {
   } catch (error) {
     console.error('[Video Track Error]:', error)
     return NextResponse.json(
-      { error: 'Video kuzatishda xatolik: ' + error.message },
+      { error: 'Video kuzatishda server xatosi yuz berdi' },
       { status: 500 }
     )
   }

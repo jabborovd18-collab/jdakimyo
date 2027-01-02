@@ -1,6 +1,6 @@
 import { prisma } from '@/lib/prisma'
 import { soravchiIp } from '@/lib/ip-cheklov'
-import { tezlikOshdimi } from '@/lib/tezlik-cheklov'
+import { tezlikOshdimiDb } from '@/lib/tezlik-cheklov'
 import {
   NAZORAT_KUN_MS,
   NAZORAT_ROBOTS_SARLAVHA,
@@ -42,7 +42,7 @@ function tokenniOl(request) {
 
 export async function GET(request) {
   const ip = soravchiIp(request)
-  const tezlikXato = tezlikOshdimi(`nazorat:holat-get:${ip || 'umumiy'}`, HOLAT_OQISH_QOIDASI)
+  const tezlikXato = await tezlikOshdimiDb(`nazorat:holat-get:${ip || 'umumiy'}`, HOLAT_OQISH_QOIDASI)
   if (tezlikXato) {
     return jsonJavob({ error: tezlikXato }, 429)
   }
@@ -206,7 +206,7 @@ export async function GET(request) {
 
 export async function POST(request) {
   const ip = soravchiIp(request)
-  const tezlikXato = tezlikOshdimi(`nazorat:holat-post:${ip || 'umumiy'}`, HOLAT_SAQLASH_QOIDASI)
+  const tezlikXato = await tezlikOshdimiDb(`nazorat:holat-post:${ip || 'umumiy'}`, HOLAT_SAQLASH_QOIDASI)
   if (tezlikXato) {
     return jsonJavob({ error: tezlikXato }, 429)
   }

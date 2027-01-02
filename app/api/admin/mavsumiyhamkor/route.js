@@ -10,6 +10,7 @@ import {
 } from '@/lib/sertifikat-tahlil'
 import { foydalanuvchilargaSertifikatPdfYubor } from '@/lib/telegram-sertifikat'
 import { qaydEt } from '@/lib/qaydnoma'
+import { xavfsizPublicHavola } from '@/lib/xavfsiz'
 
 function sinovTestimi(event) {
   return event?.slug === 'sea-ms-sinov' || event?.slug === 'sea-ms-sinov-2'
@@ -97,7 +98,7 @@ export async function GET(req) {
     })
   } catch (error) {
     console.error('[Admin Mavsumiyhamkor GET Error]:', error)
-    return NextResponse.json({ error: error.message || 'Xatolik yuz berdi' }, { status: 500 })
+    return NextResponse.json({ error: 'Server xatosi' }, { status: 500 })
   }
 }
 
@@ -364,15 +365,30 @@ export async function POST(req) {
 
     const cleanSlug = slug.toLowerCase().trim().replace(/[^a-z0-9_-]/g, '-')
 
+    let tozaPartnerSignUrl = null
+    if (partnerSignUrl !== undefined && partnerSignUrl !== null && String(partnerSignUrl).trim() !== '') {
+      tozaPartnerSignUrl = xavfsizPublicHavola(String(partnerSignUrl), { maxLen: 512 })
+      if (!tozaPartnerSignUrl) {
+        return NextResponse.json({ error: 'Hamkor imzo rasmi havolasi yaroqsiz' }, { status: 400 })
+      }
+    }
+    let tozaJdaSignUrl = null
+    if (jdaSignUrl !== undefined && jdaSignUrl !== null && String(jdaSignUrl).trim() !== '') {
+      tozaJdaSignUrl = xavfsizPublicHavola(String(jdaSignUrl), { maxLen: 512 })
+      if (!tozaJdaSignUrl) {
+        return NextResponse.json({ error: 'JDA imzo rasmi havolasi yaroqsiz' }, { status: 400 })
+      }
+    }
+
     const data = {
       slug: cleanSlug,
       title: title.trim(),
       partnerName: partnerName.trim(),
       partnerLogo: normallashtirHamkorLogoUrl(partnerLogo),
       partnerSignName: partnerSignName ? partnerSignName.trim() : null,
-      partnerSignUrl: partnerSignUrl || null,
+      partnerSignUrl: tozaPartnerSignUrl,
       jdaSignName: jdaSignName ? jdaSignName.trim() : 'JDA Kimyo Jamoasi',
-      jdaSignUrl: jdaSignUrl || null,
+      jdaSignUrl: tozaJdaSignUrl,
       description: description || null,
       certReason: certReason || null,
       certPrefix: certPrefix ? certPrefix.trim().toUpperCase() : 'AK-JK-2025-',
@@ -412,7 +428,7 @@ export async function POST(req) {
     })
   } catch (error) {
     console.error('[Admin Mavsumiyhamkor POST Error]:', error)
-    return NextResponse.json({ error: error.message || 'Xatolik yuz berdi' }, { status: 500 })
+    return NextResponse.json({ error: 'Server xatosi' }, { status: 500 })
   }
 }
 
@@ -439,6 +455,6 @@ export async function DELETE(req) {
     return NextResponse.json({ success: true, message: "O'chirildi" })
   } catch (error) {
     console.error('[Admin Mavsumiyhamkor DELETE Error]:', error)
-    return NextResponse.json({ error: error.message || 'Xatolik yuz berdi' }, { status: 500 })
+    return NextResponse.json({ error: 'Server xatosi' }, { status: 500 })
   }
 }

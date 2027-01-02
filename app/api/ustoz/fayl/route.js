@@ -17,6 +17,8 @@ import { put, del } from '@vercel/blob'
 import { prisma } from '@/lib/prisma'
 import { ustozPaneliOchiqmi } from '@/lib/roles'
 import { rasmSehrliBaytTuri, pdfSehrliBaytmi } from '@/lib/xavfsiz'
+import { tezlikOshdimiDb } from '@/lib/tezlik-cheklov'
+import path from 'node:path'
 
 /** Eng katta hajm — Vercel funksiyasining so'rov chegarasidan pastda */
 const ENG_KATTA = 8 * 1024 * 1024
@@ -71,6 +73,15 @@ export async function POST(request) {
       if (!activeStudent) {
         return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
       }
+    }
+
+    const cheklov = await tezlikOshdimiDb(
+      `ustoz_fayl_post:${session.user.id}`,
+      [{ soni: 20, oynaMs: 60 * 60_000, xabar: 'Bir soatda ko‘pi bilan 20 ta fayl yuklash mumkin.' }],
+      prisma,
+    ).catch(() => null)
+    if (cheklov) {
+      return NextResponse.json({ error: cheklov }, { status: 429 })
     }
 
     const formData = await request.formData()
@@ -146,7 +157,7 @@ export async function POST(request) {
   } catch (error) {
     console.error('[Vazifa fayl POST]', error)
     return NextResponse.json(
-      { error: 'Yuklashda xatolik: ' + error.message },
+      { error: 'Fayl yuklashda server xatosi' },
       { status: 500 }
     )
   }
@@ -174,6 +185,15 @@ export async function DELETE(request) {
       }
     }
 
+    const cheklov = await tezlikOshdimiDb(
+      `ustoz_fayl_post:${session.user.id}`,
+      [{ soni: 20, oynaMs: 60 * 60_000, xabar: 'Bir soatda ko‘pi bilan 20 ta fayl yuklash mumkin.' }],
+      prisma,
+    ).catch(() => null)
+    if (cheklov) {
+      return NextResponse.json({ error: cheklov }, { status: 429 })
+    }
+
     const { url } = await request.json()
     if (!url) {
       return NextResponse.json({ error: 'Manzil kerak' }, { status: 400 })
@@ -188,21 +208,31 @@ export async function DELETE(request) {
       return NextResponse.json({ error: "Fayl manzili noto'g'ri" }, { status: 400 })
     }
     const host = parsedUrl.hostname.toLowerCase()
-    const cleanPath = parsedUrl.pathname
+    const rawPath = parsedUrl.pathname
+    let decodedPath = ''
+    try {
+      decodedPath = decodeURIComponent(rawPath)
+    } catch {
+      return NextResponse.json({ error: "Fayl manzili noto'g'ri" }, { status: 400 })
+    }
+    const normalizedPath = path.posix.normalize(decodedPath)
     if (
       parsedUrl.protocol !== 'https:' ||
       !host.endsWith('.blob.vercel-storage.com') ||
-      cleanPath.includes('..') ||
-      !cleanPath.startsWith(`/vazifa/${session.user.id}/`)
+      rawPath.includes('%') ||
+      decodedPath.includes('\\') ||
+      decodedPath.includes('..') ||
+      normalizedPath !== decodedPath ||
+      !normalizedPath.startsWith(`/vazifa/${session.user.id}/`)
     ) {
       return NextResponse.json({ error: 'Bu fayl sizga tegishli emas' }, { status: 403 })
     }
 
-    await del(`${parsedUrl.origin}${cleanPath}`)
+    await del(`${parsedUrl.origin}${normalizedPath}`)
 
     return NextResponse.json({ success: true })
   } catch (error) {
     console.error('[Vazifa fayl DELETE]', error)
-    return NextResponse.json({ error: error.message }, { status: 500 })
+    return NextResponse.json({ error: 'Faylni o‘chirishda xatolik' }, { status: 500 })
   }
 }

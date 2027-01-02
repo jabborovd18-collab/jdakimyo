@@ -12,6 +12,7 @@ const { mockState, resetMocks } = await import('./helpers/mocks/state.mjs')
 const cwRoute = await import('@/app/api/ilova/kurs/arena-krossvord/route')
 const lpRoute = await import('@/app/api/ilova/kurs/arena-lp/route')
 const cwLib = await import('@/lib/ilova-krossvord')
+const { tezlikJurnaliniTozala } = await import('@/lib/tezlik-cheklov')
 const { SINF_KROSSVORDLAR } = await import('@/app/ilova/kurs/arenaKrossvordlar')
 const { default: arenaHtml } = await import('@/app/ilova/kurs/arenaOyinlar')
 
@@ -151,6 +152,7 @@ describe('/api/ilova/kurs/arena-krossvord server verifikatsiyasi va bulut sinxro
 
   beforeEach(() => {
     resetMocks()
+    tezlikJurnaliniTozala()
     db = createCwPrisma()
     mockState.prisma = db.tx
     mockState.session = { user: { id: 'u1', role: 'bakalavr' } }
@@ -248,5 +250,24 @@ describe('/api/ilova/kurs/arena-krossvord server verifikatsiyasi va bulut sinxro
       reqJson('http://localhost/api/ilova/kurs/arena-krossvord', { k: 6, javoblar: et6.sozlar, hints: 0, cwToken: tok6 }),
     )
     assert.equal(r7.status, 429)
+  })
+
+  test('Kunlik 8 ta yangi krossvord LP limitiga yetganda 429 qaytaradi', async () => {
+    const oldin10Daq = new Date(Date.now() - 10 * 60_000)
+    for (let k = 0; k < 8; k++) {
+      db.jurnals.push({
+        id: `day_${k}`,
+        userId: 'u1',
+        oyin: 'krossvord',
+        noyobKalit: `u1:krossvord:${k}`,
+        yaratilganAt: oldin10Daq,
+      })
+    }
+    const et8 = cwLib.krossvordEtalonOl(8)
+    const tok8 = cwLib.krossvordTokenYarat({ userId: 'u1', k: 8, boshlanganAt: Date.now() - 15_000 })
+    const r9 = await cwRoute.POST(
+      reqJson('http://localhost/api/ilova/kurs/arena-krossvord', { k: 8, javoblar: et8.sozlar, hints: 0, cwToken: tok8 }),
+    )
+    assert.equal(r9.status, 429)
   })
 })

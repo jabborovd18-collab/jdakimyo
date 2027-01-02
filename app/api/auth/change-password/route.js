@@ -44,10 +44,13 @@ export async function POST(request) {
 
     const user = await prisma.user.findUnique({
       where: { id: session.user.id },
-      select: { password: true, parolOrnatilgan: true }
+      select: { password: true, parolOrnatilgan: true, isBanned: true }
     })
     if (!user) {
       return NextResponse.json({ error: 'Foydalanuvchi topilmadi' }, { status: 404 })
+    }
+    if (user.isBanned) {
+      return NextResponse.json({ error: 'Hisobingiz bloklangan' }, { status: 403 })
     }
     if (user.parolOrnatilgan === false) {
       return NextResponse.json(

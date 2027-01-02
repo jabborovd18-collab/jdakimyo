@@ -64,7 +64,7 @@ export async function GET(request) {
     })
   } catch (error) {
     console.error('[Quiz bank GET]', error)
-    return NextResponse.json({ error: 'Savollarni yuklashda xatolik: ' + error.message }, { status: 500 })
+    return NextResponse.json({ error: 'Savollarni yuklashda server xatosi' }, { status: 500 })
   }
 }
 export async function POST(request) {
@@ -79,6 +79,6 @@ export async function POST(request) {
     })
   } catch (error) {
     console.error('[Quiz bank POST]', error)
-    return NextResponse.json({ error: 'Savollarni yuklashda xatolik: ' + error.message }, { status: 500 })
+    return NextResponse.json({ error: 'Savollarni yuklashda server xatosi' }, { status: 500 })
   }
 }

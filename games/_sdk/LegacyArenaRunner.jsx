@@ -42,12 +42,23 @@ export default function LegacyArenaRunner({
     import('@/app/ilova/kurs/arenaOyinlar')
       .then(({ default: html }) => {
         if (faol) {
-          setSahifa(
-            html.replace(
-              '<body>',
-              `<body data-game="${legacyIndex}" data-light="${temaRef.current === 'light'}">`,
-            ),
+          let tayyor = html.replace(
+            '<body>',
+            `<body data-game="${legacyIndex}" data-light="${temaRef.current === 'light'}">`,
           )
+          if (legacyIndex === 2) {
+            const redoxSceneStyle = `<style id="tg-redox-scene">
+#app.lake.rx{background:#07191f!important}
+body.sun #app.lake.rx{background:#e8f5f6!important}
+#app.lake.rx:before{background:url(/ilova/arena/a2.webp) center/cover no-repeat!important;filter:none!important}
+body.sun #app.lake.rx:before{filter:brightness(1.14) saturate(.95)!important}
+#app.lake.rx:after{background:radial-gradient(ellipse at 50% 0%,rgba(255,182,117,.16),transparent 58%),linear-gradient(180deg,rgba(4,20,28,.72) 0%,rgba(4,24,34,.48) 50%,rgba(3,16,24,.74) 100%)!important;mask-image:none!important;-webkit-mask-image:none!important}
+body.sun #app.lake.rx:after{background:linear-gradient(180deg,rgba(242,250,252,.78) 0%,rgba(238,248,249,.56) 50%,rgba(234,246,250,.72) 100%)!important;mask-image:none!important;-webkit-mask-image:none!important}
+#app.lake.rx .ice,#app.lake.rx .round{backdrop-filter:blur(16px) saturate(135%)!important;-webkit-backdrop-filter:blur(16px) saturate(135%)!important}
+</style>`
+            tayyor = tayyor.replace('</style>', `</style>${redoxSceneStyle}`)
+          }
+          setSahifa(tayyor)
         }
       })
       .catch(() => {
@@ -169,7 +180,7 @@ export default function LegacyArenaRunner({
         return
       }
 
-      const apiPost = async (url, payload, replyType, extra = {}) => {
+      const apiPost = async (url, payload, replyType, extra = {}, qaytaUrinildimi = false) => {
         try {
           const res = await ilovaFetch(url, {
             method: 'POST',
@@ -178,6 +189,10 @@ export default function LegacyArenaRunner({
             keepalive: Boolean(extra.keepalive),
             timeoutMs: extra.timeoutMs || 12000,
           })
+          if (res.status === 401 && !qaytaUrinildimi && typeof tgRef.current?.onAuthRetry === 'function') {
+            const yangiOk = await tgRef.current.onAuthRetry().catch(() => false)
+            if (yangiOk) return apiPost(url, payload, replyType, extra, true)
+          }
           const json = await res.json().catch(() => ({ ok: false }))
           if (json?.arenaProfil) onProfilRef.current?.(json.arenaProfil)
           if (json?.lpQoshildi > 0) tgRef.current?.haptic?.success?.()
@@ -269,7 +284,7 @@ export default function LegacyArenaRunner({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[var(--tg-bg)] text-[var(--tg-text)]"
+      className="fixed inset-0 z-50 bg-transparent text-[var(--tg-text)]"
       style={{
         paddingTop: 'var(--tg-safe-top, env(safe-area-inset-top, 0px))',
         paddingBottom: 'var(--tg-safe-bottom, env(safe-area-inset-bottom, 0px))',

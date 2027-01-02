@@ -279,8 +279,10 @@ export async function PUT(request) {
         updateData = {
           isBanned: true,
           bannedAt: new Date(),
-          bannedReason: data?.reason || 'Qoidabuzarlik'
+          bannedReason: data?.reason || 'Qoidabuzarlik',
+          sessiyaVersiya: { increment: 1 },
         }
+        await prisma.doskaSessiya.deleteMany({ where: { userId } }).catch(() => {})
         message = 'Foydalanuvchi bloklandi'
         xabar = {
           turi: 'blok',
@@ -402,7 +404,14 @@ export async function PUT(request) {
         }
 
         vaqtinchalikParol = parolYarat()
-        updateData = { password: await bcrypt.hash(vaqtinchalikParol, 12) }
+        updateData = {
+          password: await bcrypt.hash(vaqtinchalikParol, 12),
+          parolOrnatilgan: true,
+          sessiyaVersiya: { increment: 1 },
+          kirishXatolari: 0,
+          kirishTaqiqUntil: null,
+        }
+        await prisma.doskaSessiya.deleteMany({ where: { userId } }).catch(() => {})
         message = 'Yangi vaqtinchalik parol yaratildi'
         // Parolning o'zi xabarga YOZILMAYDI: bildirishnoma bazada ochiq
         // matnda turadi va uni ko'rgan har kim hisobga kira olardi. Admin

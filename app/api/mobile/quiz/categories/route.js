@@ -54,7 +54,7 @@ export async function GET(request) {
   } catch (error) {
     console.error('[Mobile quiz categories]', error)
     return NextResponse.json(
-      { error: 'Kategoriyalarni yuklashda xatolik: ' + error.message },
+      { error: 'Kategoriyalarni yuklashda server xatosi' },
       { status: 500 }
     )
   }

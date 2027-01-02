@@ -6,12 +6,12 @@ import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { ilovaSessiyaOl } from '@/lib/ilova-sessiya'
 import { isAdminRole } from '@/lib/roles'
-import { ILOVA_ROBOTS_SARLAVHA } from '@/lib/ilova-kurs'
 import { arenaLpQosh, arenaProfilFormatla, mavsumKodOl } from '@/lib/ilova-arena-lp'
 import { tezlikOshdimiDb } from '@/lib/tezlik-cheklov'
 import { oyinTop } from '@/games/registry'
 import { oyinBoyichaReytingOl } from '@/games/reyting'
 import {
+  TG_API_HEADERS as ILOVA_ROBOTS_SARLAVHA,
   oyinQoidasiniOl,
   oyinSessiyaTokenTekshir,
   oyinSessiyaTokenYarat,
@@ -20,12 +20,24 @@ import {
 export const dynamic = 'force-dynamic'
 
 const MAX_HOLAT_BAYT = 65_536
+const MAX_STAT_BAYT = 16_384
+const MAXSUS_STATIK_OYINLAR = new Set(['formula-sprint', 'kimyo-haqiqat'])
+
+function statTozala(obj) {
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return {}
+  const out = {}
+  for (const [k, v] of Object.entries(obj)) {
+    if (k.startsWith('_')) continue
+    out[k] = v
+  }
+  return out
+}
 
 export async function GET(request, context) {
   try {
     const { slug } = await context.params
     const oyin = oyinTop(slug)
-    if (!oyin) {
+    if (!oyin || oyin.slug !== slug || MAXSUS_STATIK_OYINLAR.has(oyin.slug)) {
       return NextResponse.json({ error: 'O‘yin topilmadi' }, { status: 404, headers: ILOVA_ROBOTS_SARLAVHA })
     }
 
@@ -72,7 +84,7 @@ export async function POST(request, context) {
   try {
     const { slug } = await context.params
     const oyin = oyinTop(slug)
-    if (!oyin || oyin.adapter === 'legacy-iframe') {
+    if (!oyin || oyin.slug !== slug || oyin.adapter === 'legacy-iframe' || MAXSUS_STATIK_OYINLAR.has(oyin.slug)) {
       return NextResponse.json({ error: 'Bu o‘yin uchun universal API mavjud emas' }, { status: 404, headers: ILOVA_ROBOTS_SARLAVHA })
     }
 
@@ -180,9 +192,15 @@ export async function POST(request, context) {
       const daraja = Math.max(1, Math.min(999, Math.floor(Number(body?.daraja) || 1)))
       const galaba = Boolean(body?.galaba)
       const lpMiqdor = Math.max(0, Math.floor(Number(qoida.lpHisobla({ ball, daraja, galaba, body, sessiya })) || 0))
-      const noyobKalit = typeof body?.noyobKalit === 'string' && body.noyobKalit.trim()
-        ? `${oyin.slug}:${userId}:${body.noyobKalit.trim().slice(0, 64)}`
-        : `${oyin.slug}:${userId}:sess:${sessiya.sessiyaId}`
+      const noyobKalit = `${oyin.slug}:${userId}:sess:${sessiya.sessiyaId}`
+
+      const tozaKelganStat = body?.statistika && typeof body.statistika === 'object' ? statTozala(body.statistika) : null
+      if (tozaKelganStat && JSON.stringify(tozaKelganStat).length > MAX_STAT_BAYT) {
+        return NextResponse.json({ error: 'Statistika ma’lumoti juda katta' }, { status: 413, headers: ILOVA_ROBOTS_SARLAVHA })
+      }
+      if (body?.yutuqlar !== undefined && JSON.stringify(body.yutuqlar ?? null).length > MAX_STAT_BAYT) {
+        return NextResponse.json({ error: 'Yutuqlar ma’lumoti juda katta' }, { status: 413, headers: ILOVA_ROBOTS_SARLAVHA })
+      }
 
       const natija = await prisma.$transaction(async (tx) => {
         const mavjud = await tx.ilovaArenaOyinHolat.findUnique({
@@ -195,7 +213,7 @@ export async function POST(request, context) {
         }
         const yangiIshlatilgan = [sessiya.sessiyaId, ...ishlatilgan].slice(0, 20)
         const yangiStat = {
-          ...(body?.statistika && typeof body.statistika === 'object' ? body.statistika : eskiStat),
+          ...(tozaKelganStat ?? statTozala(eskiStat)),
           _oxirgiSessiyaId: sessiya.sessiyaId,
           _ishlatilganSessiyalar: yangiIshlatilgan,
           _faolSessiyaId: null,
@@ -238,14 +256,14 @@ export async function POST(request, context) {
             oyin: oyin.slug,
             sabab: galaba ? 'galaba' : 'natija',
             miqdor: lpMiqdor,
-            takroriy: !(typeof body?.noyobKalit === 'string' && body.noyobKalit.trim()),
+            takroriy: true,
             noyobKalit,
             meta: { ball, daraja, galaba, otganMs: sessiya.otganMs },
             hozir,
           })
         }
         return { dublikat: false, holat, lpNatija }
-      })
+      }, { maxWait: 10_000, timeout: 25_000 })
 
       if (natija.dublikat) {
         return NextResponse.json(

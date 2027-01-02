@@ -23,9 +23,10 @@ export async function POST(request) {
     return NextResponse.json({ success: true, ...result })
   } catch (error) {
     console.error('[Quiz Submit Error]:', error)
+    const status = error.statusCode || 500
     return NextResponse.json(
-      { error: error.message || 'Quiz yuborishda xatolik' },
-      { status: error.statusCode || 500 },
+      { error: status < 500 ? error.message : 'Quiz yuborishda server xatosi' },
+      { status },
     )
   }
 }

@@ -12,6 +12,7 @@ import { authOptions } from '@/app/api/auth/[...nextauth]/route'
 import { prisma } from '@/lib/prisma'
 import { xabarYubor } from '@/lib/bildirishnoma'
 import { ustozQoshilQarori } from '@/lib/profil-tekshiruv'
+import { tezlikOshdimiDb } from '@/lib/tezlik-cheklov'
 
 const USTOZ_MAYDONLARI = {
   select: {
@@ -66,6 +67,13 @@ export async function POST(request) {
     const session = await getServerSession(authOptions)
     if (!session?.user?.id) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+
+    const cheklov = await tezlikOshdimiDb(`ustozlarim_post:${session.user.id}`, [
+      { soni: 15, oynaMs: 3_600_000, xabar: 'Soatlik guruhga qo‘shilish so‘rovlari limiti tugadi.' },
+    ])
+    if (cheklov) {
+      return NextResponse.json({ error: cheklov }, { status: 429 })
     }
 
     const { groupId } = await request.json().catch(() => ({}))

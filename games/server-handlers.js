@@ -5,6 +5,11 @@ import crypto from 'node:crypto'
 import { authMaxfiyKaliti } from '@/lib/auth-maxfiy-kalit'
 import { vaqtBoyichaTeng } from '@/lib/xavfsiz'
 
+export const TG_API_HEADERS = {
+  'X-Robots-Tag': 'noindex, nofollow, noarchive',
+  'Cache-Control': 'no-store, private, max-age=0',
+}
+
 export const OYIN_SERVER_QOIDALARI = {
   // Misol:
   // 'formula-sprint': {

@@ -256,9 +256,10 @@ export async function POST(request) {
     })
   } catch (error) {
     console.error('[Hikoyalar POST]', error)
+    const prismaXato = /^P\d+/.test(String(error?.code || '')) || /prisma/i.test(String(error?.name || ''))
     return NextResponse.json(
-      { error: error.message || "Hikoyani joylab bo'lmadi" },
-      { status: 400 }
+      { error: prismaXato ? 'Server xatosi' : error.message || "Hikoyani joylab bo'lmadi" },
+      { status: prismaXato ? 500 : 400 }
     )
   }
 }
@@ -353,9 +354,10 @@ export async function PUT(request) {
     })
   } catch (error) {
     console.error('[Hikoyalar PUT]', error)
+    const prismaXato = /^P\d+/.test(String(error?.code || '')) || /prisma/i.test(String(error?.name || ''))
     return NextResponse.json(
-      { error: error.message || 'Amal bajarilmadi' },
-      { status: 400 }
+      { error: prismaXato ? 'Server xatosi' : error.message || 'Amal bajarilmadi' },
+      { status: prismaXato ? 500 : 400 }
     )
   }
 }
@@ -382,9 +384,10 @@ export async function DELETE(request) {
     })
   } catch (error) {
     console.error('[Hikoyalar DELETE]', error)
+    const prismaXato = /^P\d+/.test(String(error?.code || '')) || /prisma/i.test(String(error?.name || ''))
     return NextResponse.json(
-      { error: error.message || "Hikoyani o'chirib bo'lmadi" },
-      { status: 400 }
+      { error: prismaXato ? 'Server xatosi' : error.message || "Hikoyani o'chirib bo'lmadi" },
+      { status: prismaXato ? 500 : 400 }
     )
   }
 }

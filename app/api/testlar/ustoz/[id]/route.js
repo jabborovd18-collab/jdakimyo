@@ -173,6 +173,21 @@ export async function GET(request, { params }) {
       }
     })
     const questionIds = questions.map((question) => question.id)
+    if (quiz.timeLimit && quiz.timeLimit > 0 && !maxAttemptsReached && quiz.teacherId !== studentId && !isDoska) {
+      const startKey = `ustoz:${studentId}:${quizId}:${userAttempts.length}`
+      const mavjudStart = await prisma.imtihonBoshlanish.findUnique({ where: { kalit: startKey } }).catch(() => null)
+      if (!mavjudStart) {
+        await prisma.imtihonBoshlanish.create({
+          data: {
+            kalit: startKey,
+            userId: studentId,
+            sessiyaId: startKey,
+            boshlanganAt: new Date(),
+            tugaydiAt: new Date(Date.now() + quiz.timeLimit * 60_000),
+          },
+        }).catch(() => {})
+      }
+    }
     const attemptToken = ustozQuizUrinishTokeniniYarat({
       quizId,
       userId: studentId,
@@ -208,7 +223,10 @@ export async function GET(request, { params }) {
     })
   } catch (error) {
     console.error('[Ustoz Quiz GET]', error)
-    return NextResponse.json({ error: error.message }, { status: error.statusCode || 500 })
+    return NextResponse.json(
+      { error: error?.statusCode ? error.message : 'Quizni yuklashda xatolik' },
+      { status: error?.statusCode || 500 },
+    )
   }
 }
 // Server tokenidagi variant xaritasi bilan baholaydi va ruxsatni qayta tekshiradi.
@@ -266,15 +284,26 @@ export async function POST(request, { params }) {
       Number.isFinite(token.issuedAt) && token.issuedAt > 0
         ? Math.max(0, Math.floor((Date.now() - token.issuedAt) / 1000))
         : null
-    if (quiz.timeLimit && quiz.timeLimit > 0 && serverElapsed !== null && serverElapsed > quiz.timeLimit * 60 + 30) {
-      throw sorovXatosi('Quiz uchun ajratilgan vaqt tugagan', 400)
+    let effElapsed = serverElapsed
+    let dbStartKey = null
+    if (quiz.timeLimit && quiz.timeLimit > 0) {
+      const joriySoni = await prisma.teacherQuizAttempt.count({ where: { quizId, studentId } })
+      dbStartKey = `ustoz:${studentId}:${quizId}:${joriySoni}`
+      const dbStart = await prisma.imtihonBoshlanish.findUnique({ where: { kalit: dbStartKey } }).catch(() => null)
+      if (dbStart) {
+        const dbElapsed = Math.max(0, Math.floor((Date.now() - dbStart.boshlanganAt.getTime()) / 1000))
+        effElapsed = effElapsed !== null ? Math.max(effElapsed, dbElapsed) : dbElapsed
+      }
+      if (effElapsed !== null && effElapsed > quiz.timeLimit * 60 + 30) {
+        throw sorovXatosi('Quiz uchun ajratilgan vaqt tugagan', 400)
+      }
     }
 
     const timeRaw = Number(body.timeSpent)
     const clientTime = Number.isFinite(timeRaw) && timeRaw >= 0
       ? Math.min(Math.floor(timeRaw), 24 * 60 * 60)
       : 0
-    const timeSpent = serverElapsed !== null ? Math.min(serverElapsed, 24 * 60 * 60) : clientTime
+    const timeSpent = effElapsed !== null ? Math.min(effElapsed, 24 * 60 * 60) : clientTime
 
     let attempt
     let alreadySubmitted = false
@@ -307,6 +336,9 @@ export async function POST(request, { params }) {
     }
 
     if (!alreadySubmitted) {
+      if (dbStartKey) {
+        await prisma.imtihonBoshlanish.deleteMany({ where: { kalit: dbStartKey } }).catch(() => {})
+      }
       const stats = await prisma.teacherQuizAttempt.aggregate({
         where: { quizId },
         _count: { _all: true },

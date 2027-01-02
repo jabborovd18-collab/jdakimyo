@@ -127,10 +127,24 @@ describe('Telegram Mini App (/tg) arxitekturasi va xavfsizligi', () => {
       assert.ok(o.muqova && o.nomi)
     }
 
-    for (const s of ['2048', 'pazl', 'redox', 'krossvord', 'sirli-element']) {
+    for (const s of ['2048', 'formula-sprint', 'kimyo-haqiqat', 'pazl', 'redox', 'krossvord', 'sirli-element']) {
       assert.ok(oyinTop(s), `${s} reestrda bo‘lishi shart`)
     }
     assert.equal(oyinTop('mavjud-emas'), null)
+
+    const sprint = oyinTop('formula-sprint')
+    assert.equal(sprint.adapter, 'module')
+    assert.equal(sprint.reytingTuri, 'ball')
+    assert.ok(fs.existsSync(path.join(ROOT, 'public', sprint.muqova)), `${sprint.muqova} mavjud bo‘lishi shart`)
+
+    const haqiqat = oyinTop('kimyo-haqiqat')
+    assert.equal(haqiqat.adapter, 'module')
+    assert.equal(haqiqat.reytingTuri, 'ball')
+    assert.ok(fs.existsSync(path.join(ROOT, 'public', haqiqat.muqova)), `${haqiqat.muqova} mavjud bo‘lishi shart`)
+
+    const loadersJs = fs.readFileSync(path.join(ROOT, 'games/loaders.js'), 'utf8')
+    assert.match(loadersJs, /'formula-sprint':\s*\(\)\s*=>\s*import\('\.\/formula-sprint\/Oyin'\)/)
+    assert.match(loadersJs, /'kimyo-haqiqat':\s*\(\)\s*=>\s*import\('\.\/kimyo-haqiqat\/Oyin'\)/)
 
     const q = oyinQoidasiniOl('kelajakdagi-yangi-oyin')
     assert.equal(q.tekshir({ ball: 150 }).ok, true)

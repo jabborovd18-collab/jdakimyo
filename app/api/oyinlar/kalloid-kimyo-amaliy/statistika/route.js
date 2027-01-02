@@ -14,6 +14,9 @@ import {
   statistikaRoyxatiniTuz,
   ustozRuxsatiniTekshir,
 } from '@/lib/oyinlar/kalloid-amaliy-server'
+import { isAdminRole } from '@/lib/roles'
+import { tezlikOshdimiDb } from '@/lib/tezlik-cheklov'
+import { soravchiIp } from '@/lib/ip-cheklov'
 
 export const dynamic = 'force-dynamic'
 
@@ -77,10 +80,26 @@ export async function POST(request) {
       )
     }
 
+    const ip = soravchiIp(request) || 'noma_lum'
+    const cheklov = await tezlikOshdimiDb(
+      `kalloid_stat:${ruxsat.user.id}:${ip}`,
+      [{ soni: 10, oynaMs: 15 * 60_000, xabar: 'Juda ko‘p urinish, 15 daqiqa kuting.' }],
+      prisma,
+    ).catch(() => null)
+    if (cheklov) {
+      return NextResponse.json({ ok: false, xato: cheklov }, { status: 429 })
+    }
+
     const body = await request.json().catch(() => ({}))
     const dars = await ensureKalloidDars(prisma)
 
     if (body?.amal === 'natijalarni_tozalash') {
+      if (!isAdminRole(ruxsat.user.role)) {
+        return NextResponse.json(
+          { ok: false, holat: 'taqiq', xato: 'Natijalarni tozalash faqat administrator uchun ruxsat etilgan.' },
+          { status: 403 },
+        )
+      }
       const token = request.cookies.get(STAT_COOKIE_NOMI)?.value || ''
       if (!statTokenTekshir(token, ruxsat.user.id, dars)) {
         return NextResponse.json(

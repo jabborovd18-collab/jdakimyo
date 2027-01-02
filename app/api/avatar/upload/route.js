@@ -7,6 +7,7 @@ import { put } from '@vercel/blob'
 import { xavfsizRasmKengaytmasi } from '@/lib/profil-tekshiruv'
 import { profilLogYoz } from '@/lib/profil-log'
 import { rasmSehrliBaytTuri } from '@/lib/xavfsiz'
+import { tezlikOshdimiDb } from '@/lib/tezlik-cheklov'
 
 export async function POST(request) {
   try {
@@ -23,6 +24,23 @@ export async function POST(request) {
         { error: 'Elektron doskada profil rasmini almashtirib bo\'lmaydi' },
         { status: 403 }
       )
+    }
+
+    const dbUser = await prisma.user.findUnique({
+      where: { id: session.user.id },
+      select: { isBanned: true },
+    })
+    if (!dbUser || dbUser.isBanned) {
+      return NextResponse.json({ error: 'Kirish cheklangan' }, { status: 403 })
+    }
+
+    const cheklov = await tezlikOshdimiDb(
+      `avatar_upload:${session.user.id}`,
+      [{ soni: 10, oynaMs: 60 * 60_000, xabar: 'Bir soatda ko‘pi bilan 10 marta rasm yuklash mumkin.' }],
+      prisma,
+    ).catch(() => null)
+    if (cheklov) {
+      return NextResponse.json({ error: cheklov }, { status: 429 })
     }
 
     // 2. Faylni olish

@@ -14,18 +14,19 @@ import {
   talabalarRoyxatiniAjrat,
   ustozRuxsatiniTekshir,
 } from '@/lib/oyinlar/kalloid-amaliy-server'
+import { isAdminRole } from '@/lib/roles'
 
 export const dynamic = 'force-dynamic'
 
 function asosiyOriginTop(request) {
-  const fwdHost = request.headers.get('x-forwarded-host') || request.headers.get('host')
-  if (fwdHost && !fwdHost.includes('undefined')) {
-    const cleanHost = fwdHost.split(',')[0].trim()
-    const fwdProto = request.headers.get('x-forwarded-proto')?.split(',')[0].trim()
-      || (cleanHost.startsWith('localhost') || cleanHost.startsWith('127.0.0.1') ? 'http' : 'https')
-    return `${fwdProto}://${cleanHost}`.replace(/\/$/, '')
-  }
   const envUrl = process.env.NEXTAUTH_URL || process.env.NEXT_PUBLIC_SITE_URL || ''
+  if (process.env.NODE_ENV === 'production' || !request) {
+    return String(envUrl || 'https://www.jdakimyo.uz').replace(/\/$/, '')
+  }
+  const host = request.headers.get('host')
+  if (host && (host.startsWith('localhost') || host.startsWith('127.0.0.1'))) {
+    return `http://${host}`.replace(/\/$/, '')
+  }
   return String(envUrl || 'https://www.jdakimyo.uz').replace(/\/$/, '')
 }
 
@@ -104,6 +105,15 @@ export async function POST(request) {
 
     const body = await request.json().catch(() => ({}))
     const amal = String(body?.amal || '').trim()
+    if (
+      ['sozlash', 'qayta_boshlash', 'ochirish'].includes(amal) &&
+      !isAdminRole(ruxsat.user?.role || session.user.role)
+    ) {
+      return NextResponse.json(
+        { ok: false, xato: 'Bu amal faqat administrator uchun ruxsat etilgan.' },
+        { status: 403 },
+      )
+    }
     let dars = await ensureKalloidDars(prisma)
 
     if (amal === 'sozlash') {

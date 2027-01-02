@@ -5,6 +5,7 @@ import { authOptions } from '@/app/api/auth/[...nextauth]/route'
 import { prisma } from '@/lib/prisma'
 import { createNotification } from '@/lib/bildirishnoma'
 import { ustozPaneliOchiqmi } from '@/lib/roles'
+import { tezlikOshdimiDb } from '@/lib/tezlik-cheklov'
 
 const SAFE_STUDENT_SELECT = {
   id: true,
@@ -165,6 +166,8 @@ export async function GET(request) {
       const st = statsByStudent.get(ts.student.id) || { count: 0, pctSum: 0, pctCount: 0 }
       return {
         ...ts,
+        // Email PII faqat talaba taklifni qabul qilib faol bo‘lgandan keyingina ochiladi
+        student: ts.holat === 'faol' ? ts.student : { ...ts.student, email: null },
         stats: {
           totalSubmissions: st.count,
           avgScore: st.pctCount > 0 ? Math.round(st.pctSum / st.pctCount) : null
@@ -209,6 +212,15 @@ export async function POST(request) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     }
 
+    const cheklov = await tezlikOshdimiDb(
+      `ustoz_talaba_add:${session.user.id}`,
+      [{ soni: 25, oynaMs: 60 * 60_000, xabar: 'Bir soatda ko‘pi bilan 25 ta taklif yuborish mumkin.' }],
+      prisma,
+    ).catch(() => null)
+    if (cheklov) {
+      return NextResponse.json({ error: cheklov }, { status: 429 })
+    }
+
     const data = await request.json()
     const identifier = data.identifier?.trim()
     const groupId = data.groupId || null
@@ -220,10 +232,11 @@ export async function POST(request) {
       )
     }
 
-    // Talabani topish (userId, username yoki email orqali)
+    // Talabani topish (admin/superadmin hisoblar chiqarib tashlanadi)
     const student = await prisma.user.findFirst({
       where: {
         isBanned: false,
+        role: { notIn: ['admin', 'superadmin'] },
         OR: [
           { id: identifier },
           { userId: identifier },
@@ -350,7 +363,9 @@ export async function POST(request) {
 
     return NextResponse.json({
       success: true,
-      teacherStudent,
+      teacherStudent: teacherStudent.holat === 'faol'
+        ? teacherStudent
+        : { ...teacherStudent, student: { ...teacherStudent.student, email: null } },
       message: `✓ ${student.fullName || student.username} ga taklif yuborildi (qabul qilishi kutilmoqda)`
     })
   } catch (error) {

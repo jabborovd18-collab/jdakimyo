@@ -1,5 +1,6 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  poweredByHeader: false,
   outputFileTracingIncludes: {
     // @sparticuz/chromium binary fayllarni fs orqali topadi; statik tracer bu
     // yo'lni ko'rmaydi, shuning uchun faqat PDF functionga aniq qo'shamiz.
@@ -138,10 +139,24 @@ const nextConfig = {
           { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains; preload' },
           {
             key: 'Content-Security-Policy',
-            value: cspYasa("'self' https://web.telegram.org https://webk.telegram.org https://webz.telegram.org"),
+            value: cspYasa("'self'"),
           },
           // Kamera faqat o'z domenimizda (/doska/skaner QR skaneri uchun) ruxsat etiladi
           { key: 'Permissions-Policy', value: 'camera=(self), microphone=(), geolocation=()' },
+        ],
+      },
+      {
+        // Telegram Mini App (/tg) iframe ichida ochilishi kerak — qolgan barcha sahifalar DENY
+        source: '/:path((?!tg(?:/|$)).*)',
+        headers: [{ key: 'X-Frame-Options', value: 'DENY' }],
+      },
+      {
+        source: '/tg/:path*',
+        headers: [
+          {
+            key: 'Content-Security-Policy',
+            value: cspYasa("'self' https://web.telegram.org https://webk.telegram.org https://webz.telegram.org"),
+          },
         ],
       },
       {
@@ -193,7 +208,7 @@ const nextConfig = {
         // Preview deploylari ham shu qoidaga tushadi va bu ATAYLAB:
         // tugallanmagan sahifa qidiruvga chiqmasligi kerak.
         source: '/:path*',
-        has: [{ type: 'host', value: '.*\.vercel\.app' }],
+        has: [{ type: 'host', value: '.*\\.vercel\\.app' }],
         headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }],
       },
       {

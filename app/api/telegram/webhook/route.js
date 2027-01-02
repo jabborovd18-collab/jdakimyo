@@ -19,7 +19,7 @@ import { vaqtBoyichaTeng, tasodifiyKod } from '@/lib/xavfsiz'
 export const maxDuration = 60;
 import {
   telegramYubor, tgHimoyala, telegramSozlanganmi, TUGMALAR, sarlavhaBelgisi,
-  tugmaJavobi, xabarniTahrirla,
+  tugmaJavobi, xabarniTahrirla, guruhAdminmi,
 } from '@/lib/telegram'
 import {
   TUGMA,
@@ -182,6 +182,21 @@ export async function POST(request) {
 
       if (/^\/iqtibos(@\w+)?$/.test(guruhMatn)) {
         await guruhgaIqtibos(String(chatId))
+        return NextResponse.json({ ok: true })
+      }
+
+      // Guruhda /arena va /oyinlar — Telegram cheklovi sabab `web_app` emas, xavfsiz bot start havolasi
+      if (/^\/(arena|oyinlar)(@\w+)?$/i.test(guruhMatn)) {
+        await telegramYubor(
+          String(chatId),
+          '<b>JDA Kimyo — O‘yinlar Arenasi</b>\n\n' +
+            '7 ta kimyo o‘yini, kunlik topshiriqlar va do‘stlar bilan bellashuvlar Telegram ichida!',
+          {
+            havolalar: [
+              { matn: 'Arenani ochish', url: `https://t.me/${BOT_NOMI}?start=arena` },
+            ],
+          },
+        )
         return NextResponse.json({ ok: true })
       }
 
@@ -478,13 +493,31 @@ async function saytTugmasi(cb) {
 
   // ── Guruh sozlamalari ──
   if (qiymat === TUGMA.guruhIqtibos || qiymat === TUGMA.guruhYangilik) {
+    const guruhId = String(chat?.id || '')
+    const bosganTgId = cb.from?.id
+    let ruxsat = await guruhAdminmi(guruhId, bosganTgId)
+    if (!ruxsat && bosganTgId) {
+      const ulanish = await prisma.telegramUlanish
+        .findUnique({
+          where: { chatId: String(bosganTgId) },
+          select: { user: { select: { role: true, isBanned: true } } },
+        })
+        .catch(() => null)
+      if (ulanish?.user && !ulanish.user.isBanned && isAdminRole(ulanish.user.role)) {
+        ruxsat = true
+      }
+    }
+    if (!ruxsat) {
+      return tugmaJavobi(cb.id, 'Faqat guruh adminlari o‘zgartira oladi', true)
+    }
+
     const maydon = qiymat === TUGMA.guruhIqtibos ? 'iqtibos' : 'yangilik'
-    const natija = await guruhSozlamaAlmashtir(String(chat?.id || ''), maydon)
+    const natija = await guruhSozlamaAlmashtir(guruhId, maydon)
     if (!natija.ok) return tugmaJavobi(cb.id, 'Guruh topilmadi', true)
 
     await tugmaJavobi(cb.id, natija.yoqildi ? 'Yoqildi' : 'O\'chirildi')
     // Xabar yangilanadi — holat darhol ko'rinsin
-    return guruhSozlamasi(String(chat.id))
+    return guruhSozlamasi(guruhId)
   }
 
   return tugmaJavobi(cb.id, '')
@@ -692,9 +725,14 @@ async function buyruqniBajar({ chatId, matn, username, ism }) {
         ism,
       })
     }
-    if (start[1] === 'arena' || start[1] === 'oyinlar' || start[1].startsWith('oyin_')) {
+    if (start[1].startsWith('chal_')) {
+      const chalKod = start[1].slice('chal_'.length).trim().toUpperCase()
+      return bellashuvBotHavola({ chatId, chalKod })
+    }
+    if (start[1] === 'arena' || start[1] === 'oyinlar' || start[1].startsWith('oyin_') || start[1].startsWith('ref_')) {
       const slug = start[1].startsWith('oyin_') ? start[1].slice('oyin_'.length).toLowerCase() : ''
-      return arena({ chatId, slug })
+      const refKod = start[1].startsWith('ref_') ? start[1].slice('ref_'.length).trim() : ''
+      return arena({ chatId, slug, refKod })
     }
     return bogla({ chatId, kod: start[1], username })
   }
@@ -738,6 +776,8 @@ async function buyruqniBajar({ chatId, matn, username, ism }) {
     case '/oyinlar':
     case '/oyin':
       return arena({ chatId, slug: (matn.split(/\s+/)[1] || '').toLowerCase() })
+    case '/rekord':
+      return rekordBotXabar({ chatId })
     case '/yordam':
     case '/help':
       return yordam({ chatId })
@@ -757,19 +797,95 @@ async function buyruqniBajar({ chatId, matn, username, ism }) {
  * faqat havolani beradi. Yon foyda: kanal obunachilari har
  * yangilanishdan avtomatik xabardor bo'ladi.
  */
-function arena({ chatId, slug = '' }) {
+function arena({ chatId, slug = '', refKod = '' }) {
   const tozaSlug = /^[a-z0-9-]+$/.test(String(slug || '')) ? String(slug) : ''
-  const webAppUrl = tozaSlug ? `${SAYT}/tg/oyin/${tozaSlug}` : `${SAYT}/tg`
+  const tozaRef = /^\d{6,12}$/.test(String(refKod || '')) ? String(refKod) : ''
+  const webAppUrl = tozaSlug
+    ? `${SAYT}/tg/oyin/${tozaSlug}`
+    : tozaRef
+      ? `${SAYT}/tg?ref=${tozaRef}`
+      : `${SAYT}/tg`
   return telegramYubor(
     chatId,
-    '🎮 <b>JDA Kimyo — O‘yinlar Arenasi</b>\n\n' +
-      'Elementlar 2048, Kimyoviy pazl, RedOX Arena, Krossvord va Sirli element — barchasi to‘g‘ridan-to‘g‘ri Telegram ichida!\n\n' +
-      'Har bir g‘alaba uchun <b>LP</b> yig‘ing, Ligalarga ko‘tariling va reytingda 1-o‘rinni egallang.',
+    tozaRef
+      ? '<b>JDA Kimyo — Do‘stingiz sizni taklif qildi!</b>\n\nO‘yinlar arenasida birinchi o‘yiningizni yakunlang va ikkalangiz ham <b>+3 LP</b> bonus oling.'
+      : '<b>JDA Kimyo — O‘yinlar Arenasi</b>\n\n' +
+          'Elementlar 2048, Formula Sprint, Kimyo Haqiqat, Kimyoviy pazl, RedOX Arena, Krossvord va Sirli element — barchasi to‘g‘ridan-to‘g‘ri Telegram ichida!\n\n' +
+          'Kunlik topshiriqlarni bajaring, <b>LP</b> yig‘ing va reytingda 1-o‘rinni egallang.',
     {
       havolalar: [
-        { matn: tozaSlug ? '▶️ O‘yinni ochish' : '🎮 O‘yinlarni boshlash', webAppUrl },
+        { matn: tozaSlug ? 'O‘yinni ochish' : 'O‘yinlarni boshlash', webAppUrl },
       ],
     },
+  )
+}
+
+async function bellashuvBotHavola({ chatId, chalKod }) {
+  const toza = /^[A-Z2-9]{6,12}$/.test(String(chalKod || '')) ? String(chalKod) : ''
+  if (!toza) return arena({ chatId })
+
+  const chal = await prisma.ilovaArenaBellashuv.findUnique({
+    where: { kod: toza },
+    select: { kod: true, oyinSlug: true, yaratuvchiBall: true, holat: true, tugaydiAt: true },
+  }).catch(() => null)
+
+  if (!chal) {
+    return telegramYubor(chatId, '<b>Bellashuv topilmadi</b>\n\nHavola eskirgan yoki noto‘g‘ri.', {
+      havolalar: [{ matn: 'Arenani ochish', webAppUrl: `${SAYT}/tg` }],
+    })
+  }
+  const oyinNom = chal.oyinSlug === 'kimyo-haqiqat' ? 'Kimyo Haqiqat' : 'Formula Sprint'
+  return telegramYubor(
+    chatId,
+    `<b>${oyinNom} — Bellashuv chaqiruvi!</b>\n\n` +
+      `Do‘stingiz <b>${chal.yaratuvchiBall} ball</b> to‘pladi. Aynan shu savollarda o‘ynab ko‘ring — g‘olibga <b>+2 LP</b> bonus!`,
+    {
+      havolalar: [
+        { matn: 'Bellashuvga kirish', webAppUrl: `${SAYT}/tg/oyin/${chal.oyinSlug}?chal=${chal.kod}` },
+      ],
+    },
+  )
+}
+
+async function rekordBotXabar({ chatId }) {
+  const ulangan = await prisma.telegramUlanish.findUnique({
+    where: { chatId },
+    select: { userId: true },
+  }).catch(() => null)
+
+  if (!ulangan?.userId) {
+    return telegramYubor(
+      chatId,
+      '<b>JDA Kimyo — Arena Rekordlari</b>\n\nHali o‘yinlar arenasida natijangiz yo‘q. Birinchi raundni hoziroq boshlang!',
+      { havolalar: [{ matn: 'O‘yinlarni boshlash', webAppUrl: `${SAYT}/tg` }] },
+    )
+  }
+
+  const [profil, row2048, modullar] = await Promise.all([
+    prisma.ilovaArenaProfil.findUnique({ where: { userId: ulangan.userId } }),
+    prisma.ilovaArena2048.findUnique({ where: { userId: ulangan.userId }, select: { engYuqoriBall: true } }),
+    prisma.ilovaArenaOyinHolat.findMany({
+      where: { userId: ulangan.userId },
+      select: { oyinSlug: true, engYuqoriBall: true },
+    }),
+  ])
+
+  const sprintBall = modullar.find((m) => m.oyinSlug === 'formula-sprint')?.engYuqoriBall || 0
+  const haqiqatBall = modullar.find((m) => m.oyinSlug === 'kimyo-haqiqat')?.engYuqoriBall || 0
+  const jamiLp = profil?.jamiLp || 0
+  const ligaKod = profil?.ligaKod || 'bronza'
+  const ligaNom = ligaKod.charAt(0).toUpperCase() + ligaKod.slice(1)
+  const streak = profil?.streakSoni || 0
+
+  return telegramYubor(
+    chatId,
+    '<b>Sizning Arena Rekordlaringiz</b>\n\n' +
+      `Umumiy LP: <b>${jamiLp} LP</b> (${ligaNom} ligasi)\n` +
+      `Olov seriyasi: <b>${streak} kun</b>\n` +
+      `Elementlar 2048: <b>${row2048?.engYuqoriBall || 0} ball</b>\n` +
+      `Formula Sprint: <b>${sprintBall} ball</b>\n` +
+      `Kimyo Haqiqat: <b>${haqiqatBall} ball</b>`,
+    { havolalar: [{ matn: 'Arenani ochish', webAppUrl: `${SAYT}/tg` }] },
   )
 }
 

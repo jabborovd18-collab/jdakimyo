@@ -6,6 +6,8 @@ import { prisma } from '@/lib/prisma'
 import { completeMission } from '@/lib/missions' // 🆕 Import
 import { xabarYubor } from '@/lib/bildirishnoma'
 import { dostTaklifQarori } from '@/lib/profil-tekshiruv'
+import { tezlikOshdimiDb } from '@/lib/tezlik-cheklov'
+import { korinadimi, tozala as maxfiylikTozala } from '@/lib/maxfiylik'
 
 // ─── GET: menga kelgan, javob kutayotgan do'stlik takliflari ───
 //
@@ -57,6 +59,21 @@ export async function POST(request) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
+    const sender = await prisma.user.findUnique({
+      where: { id: session.user.id },
+      select: { isBanned: true },
+    })
+    if (!sender || sender.isBanned) {
+      return NextResponse.json({ error: 'Hisobingiz bloklangan' }, { status: 403 })
+    }
+
+    const cheklov = await tezlikOshdimiDb(`friends_req:${session.user.id}`, [
+      { soni: 20, oynaMs: 3_600_000, xabar: 'Bir soatda juda ko‘p do‘stlik taklifi yuborildi.' },
+    ])
+    if (cheklov) {
+      return NextResponse.json({ error: cheklov }, { status: 429 })
+    }
+
     const body = await request.json().catch(() => ({}))
     const receiverId = typeof body?.receiverId === 'string' ? body.receiverId.trim() : ''
     const cleanMessage = typeof body?.message === 'string' ? body.message.trim().slice(0, 300) || null : null
@@ -80,7 +97,7 @@ export async function POST(request) {
     const [receiver, blok] = await Promise.all([
       prisma.user.findUnique({
         where: { id: receiverId },
-        select: { id: true, isBanned: true }
+        select: { id: true, isBanned: true, privacySettings: true }
       }),
       prisma.userBlock.findFirst({
         where: {
@@ -97,6 +114,13 @@ export async function POST(request) {
       return NextResponse.json(
         { error: 'Foydalanuvchi topilmadi' },
         { status: 404 }
+      )
+    }
+
+    if (!korinadimi(maxfiylikTozala(receiver.privacySettings), 'profil', { dost: false })) {
+      return NextResponse.json(
+        { error: 'Bu foydalanuvchi profili yopiq — taklif yuborib bo‘lmaydi' },
+        { status: 403 }
       )
     }
 

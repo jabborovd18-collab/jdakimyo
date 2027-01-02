@@ -8,6 +8,7 @@ import { authOptions } from '../../auth/[...nextauth]/route'
 import { prisma } from '@/lib/prisma'
 import { profilLogYoz, profilLoglarOlish } from '@/lib/profil-log'
 import { postJadvaliniTayyorla } from '@/lib/post-baza'
+import { tezlikOshdimiDb } from '@/lib/tezlik-cheklov'
 
 const SAFE_USER_SELECT = {
   id: true,
@@ -27,6 +28,13 @@ export async function GET(request) {
     }
     if (session.user.doskaTugaydi) {
       return NextResponse.json({ error: "Elektron doskada ma'lumotlarni eksport qilib bo'lmaydi" }, { status: 403 })
+    }
+
+    const cheklov = await tezlikOshdimiDb(`profil_export:${session.user.id}`, [
+      { soni: 3, oynaMs: 3_600_000, xabar: 'Eksport so‘rovlari limiti tugadi. Bir soatdan keyin urinib ko‘ring.' },
+    ])
+    if (cheklov) {
+      return NextResponse.json({ error: cheklov }, { status: 429 })
     }
 
     const userId = session.user.id
